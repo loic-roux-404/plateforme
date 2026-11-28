@@ -15,7 +15,7 @@ let
   # 1M-context variant.
   glmBaseUrl = "http://127.0.0.1:8080";
 
-  glmFlagship = "glm-5.3[1m]";
+  glmFlagship = "glm-5.4[1m]";
 
   # OpenCode Zen ids (litellm.nix zenModels) + Claude Code [1m] suffix. The
   # gateway strips the suffix before the upstream call (litellm.nix

@@ -60,6 +60,7 @@ let
   zenModels = [
     "kimi-k3.1-pro" # frontier tier: planning / complex reasoning only
     "deepseek-v4.1-flash" # workhorse tier
+    "kimi-k3" # glm-5.4 failover target (neon is Go-plan-absent)
     "qwen3.8-max"
     "qwen3.8-flash"
   ];
@@ -67,7 +68,7 @@ let
   # Z.ai coding catalog: exact-case ids referenced by .vscode/settings.json
   # and vscode-agent.nix (case-sensitive).
   glmModels = [
-    "GLM-5.3"
+    "GLM-5.4"
     "GLM-5.3-FLASH"
   ];
 
@@ -75,8 +76,8 @@ let
   # mapped onto the exact-case upstream ids above ([1m] = 1M-window
   # accounting on the Claude Code side only).
   glmAliases = [
-    (mkAlias "GLM-5.3" "glm-5.3")
-    (mkAlias "GLM-5.3" "glm-5.3[1m]")
+    (mkAlias "GLM-5.4" "glm-5.4")
+    (mkAlias "GLM-5.4" "glm-5.4[1m]")
     (mkAlias "GLM-5.3-FLASH" "glm-5.3-flash")
     (mkAlias "GLM-5.3-FLASH" "glm-5.3-flash[1m]")
   ];
@@ -98,17 +99,38 @@ let
         "kimi-k3.1-pro"
       ];
 
+  # Z.ai <-> Zen failover. Litellm fallbacks do not cascade (depth 1).
   fallbackPairs = [
     # Z.ai groups -> OpenCode Zen
-    [ "glm-5.3" "deepseek-v4.1-flash" ]
-    [ "glm-5.3[1m]" "deepseek-v4.1-flash" ]
-    [ "GLM-5.3" "deepseek-v4.1-flash" ]
-    [ "glm-5.3-flash" "qwen3.8-flash" ]
+    [
+      "glm-5.4"
+      "kimi-k3"
+    ]
+    [
+      "glm-5.4[1m]"
+      "kimi-k3"
+    ]
+    [
+      "GLM-5.4"
+      "kimi-k3"
+    ]
     # Zen groups -> Z.ai
-    [ "kimi-k3.1-pro" "glm-5.3" ]
-    [ "kimi-k3.1-pro[1m]" "glm-5.3" ]
-    [ "deepseek-v4.1-flash" "glm-5.3-flash" ]
-    [ "deepseek-v4.1-flash[1m]" "glm-5.3-flash" ]
+    [
+      "kimi-k3.1-pro"
+      "glm-5.4"
+    ]
+    [
+      "kimi-k3.1-pro[1m]"
+      "glm-5.4"
+    ]
+    [
+      "deepseek-v4.1-flash"
+      "glm-5.3-flash"
+    ]
+    [
+      "deepseek-v4.1-flash[1m]"
+      "glm-5.3-flash"
+    ]
   ];
 
   litellmConfig = (pkgs.formats.yaml { }).generate "litellm-config.yaml" {
@@ -141,9 +163,13 @@ let
   # Scope override keeps the rebuild to a2a-sdk + litellm; everything else
   # substitutes from cache. Drop when upstream a2a-sdk tests pass again.
   litellmPkg = unstablePkgs.litellm.override {
-    python3Packages = unstablePkgs.python3Packages.overrideScope (_: ps: {
-      a2a-sdk = ps.a2a-sdk.overridePythonAttrs (_: { doCheck = false; });
-    });
+    python3Packages = unstablePkgs.python3Packages.overrideScope (
+      _: ps: {
+        a2a-sdk = ps.a2a-sdk.overridePythonAttrs (_: {
+          doCheck = false;
+        });
+      }
+    );
   };
 
   # Secrets only ever exist in env vars of this wrapper (HM launchd has no

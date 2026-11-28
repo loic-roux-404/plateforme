@@ -54,27 +54,6 @@ lib.mkIf (osConfig.paas.aiStack.enable or true) {
               requestHeaders = proxyHeaders;
             }
             {
-              id = "qwen3.8-max";
-              name = "Qwen3.8 Max";
-              reasoningEffortFormat = "chat-completions";
-              supportsReasoningEffort = [
-                "low"
-                "medium"
-              ];
-              url = proxyUrl;
-              toolCalling = true;
-              vision = true;
-              maxInputTokens = 1048576;
-              maxOutputTokens = 16384;
-              streaming = true;
-              thinking = true;
-              modelOptions = {
-                temperature = 0.15;
-                top_p = 0.9;
-              };
-              requestHeaders = proxyHeaders;
-            }
-            {
               id = "deepseek-v4.1-flash";
               name = "DeepSeek V4.1 Flash";
               supportsReasoningEffort = [
@@ -96,53 +75,10 @@ lib.mkIf (osConfig.paas.aiStack.enable or true) {
               };
               requestHeaders = proxyHeaders;
             }
+
             {
-              id = "qwen3.8-flash";
-              name = "Qwen3.8 Flash";
-              supportsReasoningEffort = [
-                "low"
-                "medium"
-                "xhigh"
-              ];
-              reasoningEffortFormat = "chat-completions";
-              url = proxyUrl;
-              toolCalling = true;
-              vision = true;
-              maxInputTokens = 1048576;
-              maxOutputTokens = 131072;
-              streaming = true;
-              thinking = true;
-              modelOptions = {
-                temperature = 1.0;
-                top_p = 0.95;
-              };
-              requestHeaders = proxyHeaders;
-            }
-            {
-              id = "GLM-5.3-FLASH";
-              name = "GLM-5.3 Flash";
-              supportsReasoningEffort = [
-                "low"
-                "high"
-                "max"
-              ];
-              reasoningEffortFormat = "chat-completions";
-              url = proxyUrl;
-              toolCalling = true;
-              vision = false;
-              maxInputTokens = 1048576;
-              maxOutputTokens = 128000;
-              streaming = true;
-              thinking = true;
-              modelOptions = {
-                temperature = 1.0;
-                top_p = 0.95;
-              };
-              requestHeaders = proxyHeaders;
-            }
-            {
-              id = "GLM-5.3";
-              name = "GLM-5.3";
+              id = "GLM-5.4";
+              name = "GLM-5.4";
               supportsReasoningEffort = [
                 "low"
                 "high"
