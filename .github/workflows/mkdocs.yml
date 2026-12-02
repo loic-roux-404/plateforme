@@ -5,6 +5,7 @@ on:
     branches: [ "main" ]
     paths:
         - 'docs/**'
+        - mkdocs.yml
         - .github/workflows/mkdocs.yml
 
 permissions:

@@ -380,6 +380,8 @@ The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps ch
 
 13. **NixOS deploy may need a reboot (switchInhibitors)**: some generation changes refuse a live `switch-to-configuration` — e.g. dbus→broker (nixpkgs 26.11) fails the pre-switch `switchInhibitors` check. `tf-modules-nix/deploy` handles this automatically: on switch failure it retries via `nixos-rebuild boot` + remote reboot + wait-for-ssh + a confirming no-op switch. Expect ~5 min node downtime (single-node cluster down) the first time such a generation lands in an env; the local env will hit the same dbus cutover as contabo did.
 
+14. **Mermaid in the docs is Mermaid 9.3.0, rendered in the browser**: `mkdocs-material==9.0.6` has no bundled Mermaid; it loads `mermaid@9.3.0` from unpkg when a page contains a `mermaid` fence (`pymdownx.superfences` custom fence in `mkdocs.yml`). Diagram syntax must therefore stay 9.3-compatible: no `~~~` invisible links, no `architecture-beta`/`block-beta`, no reverse arrows (`a <== b`). The architecture diagram in `docs/index.md` (converted from the StarUML source `docs/images/archi.mdj`) uses rank hints written as plain `---` links hidden by `linkStyle <edge index> stroke:transparent` — renumber that index whenever an edge is added or removed. The page sets `hide: toc` and `docs/stylesheets/extra.css` drops the empty toc sidebar that 9.0.6 would otherwise keep (242px), so the diagram gets the full content width.
+
 ## Environment Variables
 
 | Variable | Purpose | Default |
