@@ -14,6 +14,7 @@ variable "subjects" {
     kind      = string
     name      = string
     api_group = optional(string)
+    namespace = optional(string)
   }))
   description = "RBAC subjects (e.g. the Dex user for GitHub Actions) granted the CI roles."
 }

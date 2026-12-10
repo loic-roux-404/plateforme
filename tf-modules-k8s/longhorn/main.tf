@@ -17,6 +17,11 @@ resource "kubernetes_secret_v1" "longhorn_s3_credentials" {
     AWS_SECRET_ACCESS_KEY = var.object_storage.secret_key
     AWS_ENDPOINTS         = trimsuffix(var.object_storage.s3_url, "/")
   }
+
+  # longhorn-manager writes the backup-target annotation at runtime.
+  lifecycle {
+    ignore_changes = [metadata[0].annotations]
+  }
 }
 
 resource "helm_release" "longhorn" {
@@ -59,7 +64,7 @@ resource "helm_release" "longhorn" {
       ingress = {
         enabled          = true
         ingressClassName = var.k8s_ingress_class
-        host             = "longhorn.${var.paas_base_domain}"
+        host             = var.hostname != "" ? var.hostname : "longhorn.${var.paas_base_domain}"
         tls              = true
         tlsSecret        = "longhorn-${replace(var.paas_base_domain, ".", "-")}-tls"
         annotations = merge(

@@ -2,7 +2,7 @@ variable "machine" {
   type = object({
     node_hostname = string
     node_id       = string
-    node_ip       = string  })
+  node_ip = string })
 }
 
 variable "object_storage" {
@@ -12,11 +12,11 @@ variable "object_storage" {
     s3_url     = string
     region     = optional(string, "eu2")
   })
-  sensitive   = true
+  sensitive = true
 }
 
 variable "github_team" {
-  type = string
+  type    = string
   default = "ops-team-staging"
 }
 
@@ -63,4 +63,20 @@ variable "nix_flake_reset" {
 
 variable "remote_k3s_config_location" {
   default = "/etc/rancher/rke2/rke2.yaml"
+}
+
+variable "netbird_setup_key" {
+  type      = string
+  sensitive = true
+  default   = ""
+}
+
+variable "ssh_allowlist" {
+  type    = list(string)
+  default = []
+}
+
+variable "api_endpoint" {
+  type    = string
+  default = ""
 }

@@ -21,11 +21,16 @@ variable "remote_k3s_config_location" {
 }
 
 variable "context_cluster_name" {
-  type = string
+  type    = string
   default = "default"
 }
 
 variable "context_user_name" {
-  type = string
+  type    = string
   default = "default"
+}
+
+variable "api_endpoint" {
+  type    = string
+  default = ""
 }

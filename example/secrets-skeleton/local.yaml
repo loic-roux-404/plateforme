@@ -6,6 +6,10 @@
 # additional_domains is dereferenced directly by network/local/env.hcl —
 # keep the key even when empty.
 additional_domains: []
+# Optional for the node's NetBird peer (local mesh testing):
+# netbird_setup_key: ""
+# Optional for Terraform-generated ephemeral CI keys when mesh + GitHub integration are on:
+# netbird_api_token: ""
 # Optional: supabase GitHub OAuth (tf-root-apps). Empty/unset = OAuth off.
 # supabase:
 #   github:

@@ -54,7 +54,7 @@ NIX=(nix --extra-experimental-features "nix-command flakes")
 command -v rtk >/dev/null 2>&1 && NIX=(rtk nix --extra-experimental-features "nix-command flakes")
 
 die() { echo "paas: $*" >&2; exit 1; }
-log() { printf '== %s\n' "$*"; }
+log() { printf '== %s\n' "$*" >&2; } # stderr: cmd_tg is piped into jq by cmd_login
 
 rev() { jq -r '.nodes.plateforme.locked.rev' "$LOCK"; }
 
@@ -107,9 +107,9 @@ cmd_login() {
   [[ -f "$ROOT/terragrunt/paas/local/terragrunt.hcl" ]] \
     || die "login needs the paas layer (terragrunt/paas/local unit missing)"
   local cmd
-  cmd="$(cmd_tg paas/local output -json oidc_login_setup_command_ops | jq -r .)"
-  [[ -n $cmd ]] || die "no oidc_login_setup_command_ops output — apply the paas layer first"
-  log "configuring kubectl context plateforme (oidc)"
+  cmd="$(cmd_tg paas/local output -json oidc_login_setup_command_ops | jq -r '. // empty')"
+  [[ -n $cmd ]] || die "no OIDC login output — Dex is the only kube login method; apply the paas layer first"
+  log "configuring kubectl context plateforme"
   eval "$cmd"
 }
 

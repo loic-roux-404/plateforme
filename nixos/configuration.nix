@@ -12,7 +12,7 @@ with config.paas;
 let
   userSshConfig = {
     authorizedKeys = {
-      keys = [ user.key ];
+      keys = [ user.key ] ++ user.emergencyKeys;
     };
   };
 in

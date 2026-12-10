@@ -148,6 +148,11 @@ data "external" "instantiate" {
 resource "terraform_data" "deploy" {
   triggers_replace = {
     derivation = data.external.instantiate.result["path"]
+
+    # Secrets live at a runtime path (sops.defaultSopsFile, validateSopsFiles=false),
+    # so a value-only rotation does not change the derivation. Without this trigger
+    # the new value never reaches the node until an unrelated switch or a reboot.
+    changed_secrets = data.local_sensitive_file.encrypted_secrets.content
   }
 
   # switch first; on failure (typically switchInhibitors, e.g. a dbus

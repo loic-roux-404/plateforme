@@ -28,7 +28,7 @@ Produce exact, ordered preflight / deployment / verification / rollback plans. C
 - All Terragrunt layers: `cloud`, `network`, `paas`, `apps`
 - NixOS image builds and deployment configs
 - Kubernetes platform and app health
-- OAuth2-proxy / Dex authentication wall verification
+- Admin Ingress gate verification (NetBird mesh allowlist) and Dex kube login
 
 ## Boundaries
 
@@ -50,7 +50,7 @@ Produce exact, ordered preflight / deployment / verification / rollback plans. C
 2. Identify the target environment (`local` or `contabo` / `prod`).
 3. Read the plan or task, then read affected Terragrunt `env.hcl` and module files. Run `agent-lsp` `blast_radius` on changed `*.tf` to map affected modules.
 4. Run read-only validation:
-   - `make login` (Dex OIDC kubeconfig from `oidc_login_setup_command_ops`) before any `kubectl`
+   - `make login` (the paas-layer login output: OIDC when `enable_dex` is true, the admin client certificate otherwise) before any `kubectl`
    - `terraform/*` MCP plan/validate for the target layer, else `terragrunt plan` / `terragrunt validate`
    - `kubernetes/*` MCP for `pods -A`, `svc -A`, `ingress -A`, `nodes` health, else `kubectl` equivalents
 5. Verify OAuth2 walls with `chrome-devtools` MCP:

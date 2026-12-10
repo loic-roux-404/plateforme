@@ -32,6 +32,8 @@ with config.paas;
     password = { neededForUsers = true; };
     dexClientId = {};
     githubActionsDexClientId = {};
+    netbirdSetupKey = lib.mkIf mesh.enable { };
+    sshAllowlist = lib.mkIf user.sshGate { };
   };
 
   services.rke2.configPath = lib.mkForce config.sops.templates."config.yaml".path;
@@ -43,6 +45,31 @@ with config.paas;
   systemd.services.rke2-server.restartTriggers = [
     (pkgs.writeText "rke2-server-config" config.sops.templates."config.yaml".content)
   ];
+
+  # Plan C: the node is a plain NetBird peer (no operator, no routing pods).
+  # services.netbird.enable stays UNSET (it would add a second client).
+  # nixpkgs 26.11 has no dns.management option: DNS management is a client
+  # config field. No sops-install-secrets.service dependency: that unit does
+  # not exist here (sops.useSystemdActivation = false) and secrets are already
+  # installed by the activation script before units start.
+  services.netbird = lib.mkIf mesh.enable {
+    clients.wt0 = {
+      interface = "wt0";
+      port = 51820;
+      # the node keeps its own resolvers (systemd-networkd + resolved)
+      config.DisableDNS = true;
+      # no NetBird DNS forwarder ports on wt0 (5353/22054); DNS is off
+      openInternalFirewall = false;
+      # openFirewall (default true) opens UDP 51820 for direct WireGuard peers
+      login = {
+        enable = true;
+        setupKeyFile = config.sops.secrets.netbirdSetupKey.path;
+      };
+    };
+  };
+
+  # the apiserver answers on the mesh (the public list drops 6443 in phase 3)
+  networking.firewall.interfaces.wt0.allowedTCPPorts = lib.mkIf mesh.enable [ 6443 ];
 
   networking = {
     useNetworkd = true;
@@ -91,6 +118,8 @@ ${lib.optionalString config.paas.kube.importLocalAcmeCa (
 
   sops.templates."config.yaml".content = ''
     with-node-id: true
+    # Multi-NIC nodes must pin kubelet/etcd to the service address.
+    node-ip: ${config.sops.placeholder.nodeIp}
     # MUST be explicit: the initial image boots rke2 with cluster-domain
     # ${dns.name} (legacy defaultKubeDistribConfigPath). Dropping it here made
     # kube-controller-manager mint SA tokens with iss svc.${dns.name} while the
@@ -113,10 +142,66 @@ ${lib.optionalString config.paas.kube.importLocalAcmeCa (
       # - "${config.networking.hostName}" perhaps re enable once wireguard is ready.
       - "${config.sops.placeholder.nodeIp}"
       - "${config.sops.placeholder.paasDomain}"
+      ${lib.optionalString mesh.enable ''- "${mesh.host}.mesh.${config.sops.placeholder.paasDomain}"''}
     ${lib.optionalString config.paas.kube.apiserverOidcAuthn ''
       kube-apiserver-extra-mount:
          - '${config.sops.templates."apiserver-auth-config.yaml".path}:/etc/apiserver-auth-config.yaml:ro'
       kube-apiserver-arg=authentication-config: "/etc/apiserver-auth-config.yaml"
     ''}
   '';
+
+  # Public SSH gate (Plan C). The ruleset is a sops template, like the rke2 config
+  # above: sops-nix renders it inside setupSecrets, substituting the transient
+  # secret `sshAllowlist` (a comma-separated list of IPv4 addresses or CIDRs,
+  # written by the network layer), so the addresses never enter the store.
+  # nft validates the result: the members of `elements = { ... }` are
+  # comma-separated and at least one is required, so an empty or malformed
+  # allowlist, or a bad entry, is rejected as a whole.
+  sops.templates."sshgate.nft" = lib.mkIf user.sshGate {
+    content = ''
+      destroy table inet sshgate
+      table inet sshgate {
+        set allowed {
+          type ipv4_addr
+          flags interval
+          # overlapping, nested or duplicate entries (a CIDR and an address inside
+          # it) are merged; without this nft rejects the whole ruleset and the gate
+          # would fail open on a valid-looking allowlist
+          auto-merge
+          elements = { ${config.sops.placeholder.sshAllowlist} }
+        }
+        chain input {
+          type filter hook input priority -10; policy accept;
+          ct state established,related accept
+          tcp dport 22 iifname != "ens18" accept
+          ip saddr @allowed tcp dport 22 accept
+          tcp dport 22 drop
+        }
+      }
+    '';
+  };
+
+  # Applied during activation after setupSecrets, not by a systemd unit: this
+  # repo installs sops secrets through an activation script, and activation
+  # re-runs on every switch, so a rotated allowlist takes effect on the deploy
+  # that carries it (tf-modules-nix/deploy switches on changed secrets).
+  # The gate only narrows: a rejected ruleset or a failed apply destroys the
+  # table, so port 22 stays open to every source. Off = destroy the table (a
+  # no-op when it does not exist).
+  system.activationScripts.ssh-gate = lib.stringAfter [ "setupSecrets" ] (
+    if user.sshGate then ''
+      echo "ssh-gate: narrowing public SSH to the sops allowlist"
+      if ! ${pkgs.nftables}/bin/nft -f ${config.sops.templates."sshgate.nft".path}; then
+        echo "ssh-gate: WARNING: empty or invalid allowlist, or failed apply; public SSH stays open to every source" >&2
+        ${pkgs.nftables}/bin/nft destroy table inet sshgate || true
+      fi
+    '' else ''
+      ${pkgs.nftables}/bin/nft destroy table inet sshgate || true
+    ''
+  );
+
+  # The template and the activation snippet use absolute store paths, but the
+  # operator still needs `sudo nft list/delete table inet sshgate` on PATH for
+  # the documented rollback (nftables.enable stays false: iptables-nft).
+  environment.systemPackages = lib.optionals user.sshGate [ pkgs.nftables ];
 }

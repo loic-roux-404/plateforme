@@ -47,6 +47,11 @@ module "deploy" {
     password                 = random_password.admin_password.bcrypt_hash
     paasDomain               = var.paas_base_domain
     githubActionsDexClientId = var.github_action_client_id
+    netbirdSetupKey          = var.netbird_setup_key
+    # sops values are strings; the YAML list would not be one. Comma-separated:
+    # the value is the body of an nft set (sops.templates."sshgate.nft", loaded
+    # by `nft -f`, which rejects a list that is not comma-separated or is empty)
+    sshAllowlist = join(", ", var.ssh_allowlist)
   }
 }
 
@@ -57,6 +62,7 @@ module "k3s_get_config" {
   source                     = "../tf-modules-cloud/k3s-get-config"
   ssh_connection             = var.ssh_connection
   node_hostname              = module.deploy.config.node_ip
+  api_endpoint               = var.api_endpoint
   remote_k3s_config_location = var.remote_k3s_config_location
 }
 

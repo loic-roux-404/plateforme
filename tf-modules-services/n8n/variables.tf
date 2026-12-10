@@ -13,9 +13,21 @@ variable "cert_manager_cluster_issuer" {
 }
 
 variable "ingress_annotations" {
-  description = "nginx-ingress annotations to enforce Dex login via oauth2-proxy"
+  description = "Gate annotations of the admin Ingress (the NetBird mesh source-range allowlist)"
   type        = map(string)
   default     = {}
+}
+
+variable "mesh_host" {
+  description = "Admin UI host inside the mesh zone; empty keeps the single public Ingress"
+  type        = string
+  default     = ""
+}
+
+variable "public_paths" {
+  description = "Paths kept on the public host when mesh_host is set (webhooks/forms carry their own auth)"
+  type        = list(string)
+  default     = ["/webhook", "/webhook-waiting", "/form", "/form-waiting"]
 }
 
 variable "k8s_ingress_class" {

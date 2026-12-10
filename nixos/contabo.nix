@@ -1,4 +1,7 @@
 { config, lib, ... }:
+let
+  inherit (config.paas) kube;
+in
 {
 
   boot.initrd.availableKernelModules = [
@@ -21,5 +24,25 @@
   systemd.network.networks."10-wan" = {
     matchConfig.Type = "ether";
     networkConfig.DHCP = "yes";
+  };
+
+  networking.firewall = {
+    # Plan C: only 22/80/443 stay public, plus 6443 while the migration is in
+    # place. Phase 3 step 4 removes 6443 from BOTH lists (also contabo-master-0).
+    allowedTCPPorts = lib.mkForce [ 22 80 443 6443 ];
+    # Single node: no cross-node VXLAN (8472). 51820 = NetBird WireGuard; the
+    # client's openFirewall (default true) adds it to this same option, so an
+    # empty mkForce here would silently drop direct peer connections.
+    allowedUDPPorts = lib.mkForce [ 51820 ];
+    # Pods reach the apiserver and the kubelet through the node's own address,
+    # arriving on a veth interface, never on wt0. These accepts replace 6443 and
+    # 10250 in the global list above (single node: loopback stays open for etcd
+    # and the rke2 supervisor). Never match the public NIC: with the loose
+    # reverse-path check a spoofed private source address would be accepted.
+    # extraInputRules would be a silent no-op with the iptables backend.
+    extraCommands = lib.concatMapStringsSep "\n" (
+      cidr:
+      "iptables -A nixos-fw -s ${cidr} ! -i ens18 -p tcp -m multiport --dports 6443,10250 -j nixos-fw-accept"
+    ) [ kube.podCIDR kube.serviceCIDR ];
   };
 }

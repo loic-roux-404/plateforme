@@ -45,7 +45,9 @@ $(TERRAGRUNT_FILES):
 ENV?=local
 
 login:
-	@terragrunt --working-dir terragrunt/paas/$(ENV) output -json oidc_login_setup_command_ops | jq -r .
+	@cmd="$$(terragrunt --working-dir terragrunt/paas/$(ENV) output -json oidc_login_setup_command_ops | jq -r '. // empty')"; \
+	[[ -n $$cmd ]] || { echo "no OIDC login output — Dex is the only kube login method; apply the paas layer first" >&2; exit 1; }; \
+	printf '%s\n' "$$cmd"
 
 cntb-login:
 	@eval "$$(sops -d secrets/prod.yaml | yq -o shell '.contabo_credentials')" && \

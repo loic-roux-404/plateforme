@@ -37,7 +37,7 @@
   "chat.byokUtilityModelDefault": "copilot",
   "chat.agentHost.byokModels.enabled": true,
   "chat.utilitySmallModel": "customendpoint/deepseek-v4.1-flash",
-  "chat.utilityModel": "customendpoint/GLM-5.4",
+  "chat.utilityModel": "customendpoint/glm-5.4",
   "inlineChat.defaultModel": "DeepSeek V4.1 Flash (customendpoint)",
   "search.useIgnoreFiles": true,
   "search.useGlobalIgnoreFiles": false,
@@ -64,5 +64,5 @@
     "**/secrets": true,
     "**/.sops.yaml": true
   },
-  "chat.disableAIFeatures": false
+  "chat.disableAIFeatures": true
 }

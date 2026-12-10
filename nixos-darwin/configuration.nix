@@ -216,7 +216,9 @@ with config.paas;
     package = lib.mkDefault pkgs.darwin.linux-builder;
     ephemeral = lib.mkDefault false;
     config = (
-      { lib, ... }:
+      # `pkgs` must be taken here: without it every `pkgs.` below resolves to
+      # the Darwin package set of the outer module (htop was a Mach-O binary)
+      { lib, pkgs, ... }:
       {
 
         virtualisation.docker.enable = true;
@@ -252,10 +254,27 @@ with config.paas;
           after = [ "network-online.target" ];
           wants = [ "network-online.target" ];
           serviceConfig.Type = "oneshot";
-          # plain HTTP on purpose: TLS fails while the clock is still wrong
+          # plain HTTP on purpose: TLS fails while the clock is still wrong.
+          # curl by store path: a system unit's PATH holds no curl, and the bare
+          # call failed every hour ("curl: command not found") since this unit exists.
+          # captive.apple.com answers from a CDN cache (max-age of one year): its
+          # Date is the time the copy was made, so Age is added. The clock is only
+          # stepped forward, so a stale answer can never move it back.
           script = ''
-            d=$(curl -fsI --max-time 10 http://captive.apple.com | sed -n 's/^[Dd]ate: //p' | tr -d '\r')
-            [ -n "$d" ] && date -s "$d"
+            headers=$(${pkgs.curl}/bin/curl -fsI --max-time 10 http://captive.apple.com | tr -d '\r')
+            d=$(printf '%s\n' "$headers" | sed -n 's/^[Dd]ate: //p')
+            a=$(printf '%s\n' "$headers" | sed -n 's/^[Aa]ge: //p')
+            t=
+            if [ -n "$d" ]; then
+              t=$(date -u -d "$d + ''${a:-0} seconds" +%s 2>/dev/null) || t=
+            fi
+            [ -n "$t" ] || { echo "vm-time-sync: no usable Date header from the time source" >&2; exit 1; }
+            now=$(date -u +%s)
+            if ((t > now + 5)); then
+              date -u -s "@$t"
+            elif ((t < now - 5)); then
+              echo "vm-time-sync: time source is $((now - t)) s behind this clock; not stepping back" >&2
+            fi
           '';
         };
         systemd.timers.vm-time-sync = {

@@ -27,5 +27,5 @@ variable "per_repo_variables" {
 }
 
 variable "ignored_repos" {
-  default = [".github", "plateforme"]
+  default = [".github", "plateforme", "secrets"]
 }

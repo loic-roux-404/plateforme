@@ -13,7 +13,7 @@ The stack uses:
 - **Terraform/Terragrunt** for infrastructure provisioning and Kubernetes app deployment
 - **SOPS + age** for secrets management
 - **RKE2** as the Kubernetes distribution
-- **Dex + oauth2-proxy** for authentication
+- **Dex** for authentication (kube login only) and **NetBird** for network access (the only gate on the admin UIs)
 - **cert-manager** for TLS certificates
 - **Longhorn** for persistent storage
 
@@ -24,12 +24,13 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 ## Repository Structure
 
 ```
+├── .github/actions/setup-kube-dex/ # CI NetBird join + Dex kubeconfig (ephemeral setup key)
 ├── flake.nix                 # Nix flake: system configs, dev shells, packages
 ├── Makefile                  # Build orchestration (nix, terragrunt)
 ├── root.hcl                  # Terragrunt root config (state backend, inputs)
 ├── nixos/                    # NixOS system configurations
 │   ├── configuration.nix     # Base NixOS config (kernel, network, RKE2)
-│   ├── deploy.nix            # Deployment config (SOPS secrets, RKE2 templates)
+│   ├── deploy.nix            # Deployment config (SOPS secrets, RKE2 templates, SSH gate)
 │   ├── contabo.nix           # Contabo-specific settings
 │   ├── contabo-master-0.nix  # Contabo master node settings
 │   ├── qcow-compressed.nix   # QCOW2 image build config
@@ -42,6 +43,8 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 │   ├── vscode-agent.nix      # VS Code chat language models (via local litellm proxy)
 │   └── user-default.nix      # Default user settings (homebrew, shell)
 ├── nixos-options/            # Custom NixOS option definitions (paas.*)
+├── tests/                    # Shell tests for the node scripts
+│   └── ssh-gate.sh           #   SSH gate ruleset: docker integration on the linux-builder
 ├── nix-lib/                  # Nix library functions
 │   └── mkDarwinSystem.nix    # Darwin system builder (takes secretsSopsFile param)
 ├── sops-defaults/            # Example encrypted sops file (placeholders) so
@@ -70,7 +73,6 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 │   ├── internal-ca/          # Internal CA for local dev
 │   ├── longhorn/             # Persistent storage
 │   ├── metrics-server/       # Metrics server
-│   ├── oauth2-proxy/         # OAuth2 proxy for app auth
 │   └── pinniped/             # (empty, placeholder)
 ├── tf-modules-nix/           # Terraform modules for Nix deployment
 │   └── deploy/               # NixOS deployment via SOPS + SSH
@@ -100,6 +102,7 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 │                              #   includes `paas` script + terragrunt/ units
 │                              #   (cloud+network; paas/apps = milestone 2)
 └── docs/                     # MkDocs documentation
+    └── 5-mesh-access.md      #   NetBird mesh access operator runbook
 ```
 
 ## Build & Development Commands
@@ -160,6 +163,29 @@ nix build .#nixosConfigurations.initial-contabo  # initial contabo image
 nix build .#nixosConfigurations.deploy-contabo   # deploy contabo image
 ```
 
+### Tests
+
+```bash
+# Public SSH gate (sops template `sshgate.nft`, nixos/deploy.nix): Docker
+# integration on the linux-builder daemon. The ruleset is read from the NixOS
+# configuration and rendered like sops-nix: allowed address connects, any other
+# is dropped, an invalid, one-per-line or empty list never loads, clear reopens.
+tests/ssh-gate.sh
+
+# Service module ingress modes (mock providers, no cluster). Run from a scratch
+# copy: terraform init writes a lock file the module directories do not track.
+cp -R tf-modules-services /tmp/paas-tf-modules-services
+terraform -chdir=/tmp/paas-tf-modules-services/n8n init -backend=false && terraform -chdir=/tmp/paas-tf-modules-services/n8n test
+terraform -chdir=/tmp/paas-tf-modules-services/supabase init -backend=false && terraform -chdir=/tmp/paas-tf-modules-services/supabase test
+
+# Paas root gates (mock providers, no cluster or GitHub org): enable_mesh must
+# be true, the admin Ingresses carry only the mesh allowlist, and the CI setup
+# key needs only the NetBird token. Same scratch-copy rule, plus the sibling
+# modules the root sources.
+mkdir -p /tmp/paas-tf-root/tf-modules-cloud && cp -R tf-root-paas tf-modules-k8s tf-modules-github /tmp/paas-tf-root/ && cp -R tf-modules-cloud/contabo-s3 /tmp/paas-tf-root/tf-modules-cloud/
+terraform -chdir=/tmp/paas-tf-root/tf-root-paas init -backend=false && terraform -chdir=/tmp/paas-tf-root/tf-root-paas test
+```
+
 ### Terragrunt (4-layer apply sequence)
 
 > **Wrapper-first (2026-11)**: canonical deployment runs from the **private
@@ -191,12 +217,12 @@ make terragrunt/apps/contabo
 # Get outputs (e.g., kubeconfig)
 make terragrunt/network/contabo 1='output -json k3s_config | yq -p json -o yaml'
 
-# Login to the cluster (kubectl via Dex OIDC)
+# Login to the cluster (kubectl)
 make login                 # local env (default)
 make login ENV=contabo     # production
 ```
 
-> **kubectl access**: `make login` runs the Terraform-generated `oidc_login_setup_command_ops` output from `tf-root-paas` — it configures the `oidc` user (kubectl oidc-login exec plugin against `https://dex.<paas_base_domain>`), the `plateforme` cluster (`https://<paas_base_domain>:6443` + CA), and activates the `plateforme` context. Run it before any `kubectl` command. Requires the paas layer to be applied (state present).
+> **kubectl access**: `make login` prints a Terraform-generated kubectl setup command from `tf-root-paas` (`eval "$(make login ENV=contabo)"` applies it). Dex is the only kube login method: it prints `oidc_login_setup_command_ops`, the `oidc` user (kubectl oidc-login exec plugin against `https://dex.<paas_base_domain>`) and the `plateforme` cluster at `k3s_endpoint` (the `kube.mesh.<paas_base_domain>` hostname when set) + CA. It activates the `plateforme` context. With the mesh on, the command first joins the machine to NetBird: it runs `sudo netbird up` (browser login) when the machine is not a connected peer. Run it before any `kubectl` command; it requires the paas layer to be applied (state present). There is no certificate or ServiceAccount fallback; `enable_dex` must stay true.
 
 ### Secrets Management
 
@@ -231,6 +257,7 @@ The macOS host runs several `launchd` daemons (configured in `nixos-darwin/confi
 - **pebble**: Local ACME server used as the cert-manager issuer in the `local` Let's Encrypt environment. Its root CA is imported into the macOS system keychain on activation.
 - **litellm**: Local LLM gateway on `127.0.0.1:4000` exposing OpenCode Zen and the Z.ai GLM coding plan behind both OpenAI (`/v1/chat/completions`) and Anthropic-compatible (`/v1/messages`) endpoints. It is the **only** proxy for provider endpoints — no other adapter or translator sits in front of a provider. Unlike the daemons above it is a **user LaunchAgent managed by home-manager** (`launchd.agents.litellm` in `nixos-darwin/litellm.nix`, label `org.nix-community.home.litellm`), because it needs to read the user-scoped SOPS secrets; logs go to `~/Library/Logs/Litellm/`. No auth on the proxy (localhost trust); restart with `launchctl kickstart -k gui/$(id -u)/org.nix-community.home.litellm`. Claude Code and VS Code chat both use it instead of direct provider APIs. Only chat-completions-capable model ids can be served: litellm forwards that protocol upstream, so Responses-only ids (`muse-*`, `grok-4.x`, `gpt-*-luna`, `claude-haiku-5-5`, …) are not available at all.
 - **rtk-proxy**: rtk LLM proxy (BUSL-1.1, separate release archive from the Apache-2.0 `rtk` CLI; packaged in `nixos-darwin/rtk-proxy.nix`) as a **user LaunchAgent** (`org.nix-community.home.rtk-proxy`) on `127.0.0.1:8080`. Claude Code points at it (`claude-code.nix` `ANTHROPIC_BASE_URL`); it normalises tool output / cache-aligns and forwards to litellm (`RTK_PROXY_ANTHROPIC_UPSTREAM = http://127.0.0.1:4000`), so litellm stays the only provider-facing proxy. Logs `~/Library/Logs/RtkProxy/`; restart `launchctl kickstart -k gui/$(id -u)/org.nix-community.home.rtk-proxy`; usage stats `rtk llm-proxy stats`. Do not run `rtk llm-proxy service`/`start` self-management — the agent owns the daemon (KeepAlive wins anyway).
+- **netbird**: the NetBird peer CLI, a home-manager package (`nixos-darwin/home-manager.nix`) and not a daemon, so `make bootstrap` installs it. The login command starts it with `sudo netbird up` when the machine is not a connected peer; it is not registered as a service, so the next login starts it again after a reboot.
 
 #### Linux builder VM networking
 
@@ -295,7 +322,7 @@ sudo ps -Ao pid,command | grep '[q]emu-system'    # VM process
 - **Module composition**: `tf-root-*` modules compose `tf-modules-*` into deployable stacks
 - **Helm releases**: Kubernetes apps deployed via `helm_release` with `atomic = true` and `take_ownership = true`
 - **Kubernetes provider**: Uses `kubernetes_*` resources (not `kubectl` provisioner)
-- **kubectl access**: Never look for or copy kubeconfig files manually. Cluster access is always via `make login` (or `make login ENV=contabo`) before any `kubectl` command. For debugging when OIDC auth fails, use the admin kubeconfig procedure in `/memories/repo/oauth2-proxy-subpath-bug.md`.
+- **kubectl access**: Never look for or copy kubeconfig files manually. Cluster access is always via `make login` (or `make login ENV=contabo`) before any `kubectl` command — Dex OIDC, the only kube login method. There is no certificate or ServiceAccount fallback.
 
 ### Generated credentials & outputs
 
@@ -346,7 +373,7 @@ The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps ch
 - **RKE2**: Single-node cluster with Canal CNI
 - **Ingress**: NGINX ingress controller
 - **TLS**: cert-manager with Let's Encrypt (staging/prod) or internal CA (local)
-- **Auth**: Dex OIDC → oauth2-proxy → apps (GitHub org/team based)
+- **Auth**: Dex OIDC for kube login only (GitHub org/team based). Admin UIs are gated by the NetBird mesh allowlist (`100.64.0.0/10`) and by nothing else; oauth2-proxy was removed. Public routes rely on the app's own auth (n8n webhook auth, Supabase API keys and JWT).
 - **Storage**: Longhorn with S3 backup target
 - **DNS**: CoreDNS wildcard for internal hosts (local), Gandi for production
 
@@ -382,6 +409,24 @@ The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps ch
 
 14. **Mermaid in the docs is Mermaid 9.3.0, rendered in the browser**: `mkdocs-material==9.0.6` has no bundled Mermaid; it loads `mermaid@9.3.0` from unpkg when a page contains a `mermaid` fence (`pymdownx.superfences` custom fence in `mkdocs.yml`). Diagram syntax must therefore stay 9.3-compatible: no `~~~` invisible links, no `architecture-beta`/`block-beta`, no reverse arrows (`a <== b`). The architecture diagram in `docs/index.md` (converted from the StarUML source `docs/images/archi.mdj`) uses rank hints written as plain `---` links hidden by `linkStyle <edge index> stroke:transparent` — renumber that index whenever an edge is added or removed. The page sets `hide: toc` and `docs/stylesheets/extra.css` drops the empty toc sidebar that 9.0.6 would otherwise keep (242px), so the diagram gets the full content width.
 
+15. **`networking.firewall.extraInputRules` is a silent no-op with the iptables backend**: this repo runs iptables-nft (`networking.nftables.enable` stays false), and `extraInputRules` is only honoured by the nftables backend. Express rules with `networking.firewall.extraCommands` in iptables syntax and end them with `-j nixos-fw-accept` so they land before the final refuse rule — `nixos/contabo.nix` does this for the pod/service CIDR access to 6443 and 10250.
+
+16. **`sops-install-secrets.service` does not exist in this repo**: `sops.useSystemdActivation` is false, so secrets are installed by the activation scripts `setupSecrets` / `setupSecretsForUsers`, re-run at every boot and every `nixos-rebuild switch`. Never put that unit name in `After=`/`Requires=` or `login.systemdDependencies` (a `Requires=` on a missing unit fails the transaction); order activation scripts with `lib.stringAfter [ "setupSecrets" ]` instead (the SSH gate does).
+
+17. **A secret-value-only deploy never reaches the node without the `changed_secrets` trigger**: SOPS secrets live at a runtime path (`sops.defaultSopsFile`, `validateSopsFiles = false`), so a value-only rotation does not change the toplevel derivation and `tf-modules-nix/deploy` would skip `nixos-rebuild switch`. `terraform_data.deploy.triggers_replace` includes `data.local_sensitive_file.encrypted_secrets.content` for this reason — removing it silently drops rotated secrets (e.g. `sshAllowlist`).
+
+18. **Dex is the only kube login method**: `enable_dex` must stay true. Do not disable Dex or `paas.kube.apiserverOidcAuthn` while enabling the mesh: the admin UIs move to NetBird, but people and CI keep authenticating through Dex. GitHub-hosted runners join NetBird with the ephemeral `NETBIRD_SETUP_KEY`, then use `setup-kube-dex` (Dex token exchange).
+
+19. **The admin-host allowlist sends both annotation keys on purpose**: `nginx.ingress.kubernetes.io/allowlist-source-range` is the primary key since ingress-nginx 1.9.1 and `whitelist-source-range` its alias; unknown annotation keys are silently ignored, so an older controller would drop a single-key gate without any error. `tf-root-paas` emits both with the same value, and `use-forwarded-headers` must stay false so the allowlist compares the real peer address.
+
+20. **supabase's chart Ingress rewrites everything to `/` unless overridden**: the chart default annotation `nginx.ingress.kubernetes.io/rewrite-target: /` must be set to `null`, or every request to the public API lands on Studio. Its Kong Service is `supabase-supabase-kong` (release + `nameOverride`), not `supabase-kong`; and the values key is `ingress.className` (`class` is ignored), as is appsmith's `className`.
+
+21. **The prod firewall lists live in two files**: `nixos/contabo.nix` (global lists + the CIDR `extraCommands`) and `nixos/contabo-master-0.nix` (`interfaces.ens18.allowedTCPPorts`). `lib.mkForce` replaces a list, and `interfaces.<name>.*` only adds, so both files must be edited together whenever 6443 enters or leaves the public surface. Leave `nixos/configuration.nix` alone: the local VM reaches its own apiserver through that list.
+
+22. **Apply the paas layer before the apps layer after a pin bump**: `tf-root-apps` requires `admin_ingress_annotations`, which only exists in the paas layer's outputs (it replaced `oauth2_proxy_ingress_annotations`). The variable has no default on purpose: an apps apply against a paas state that predates the rename must fail ("No value for required variable") instead of rendering the admin Ingresses with no gate at all.
+
+23. **The admin UIs have a single gate**: oauth2-proxy was removed, so `enable_mesh` must stay `true` (validation rejects `false`) and `admin_ingress_annotations` holds only the mesh allowlist. The CI setup key (`netbird_setup_key.ci`) needs an existing NetBird group `ci`: Terraform reads it, it does not create it. While the group is missing, the paas plan stops with `Error: No match` on `data.netbird_group.ci`; create the group by hand (runbook Phase 1), or apply once with `-var netbird_api_token=` to leave the key out.
+
 ## Environment Variables
 
 | Variable | Purpose | Default |
@@ -399,6 +444,8 @@ The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps ch
 - [docs/1-install.md](docs/1-install.md) - Installation guide
 - [docs/2-help.md](docs/2-help.md) - FAQ and troubleshooting
 - [docs/3-example.md](docs/3-example.md) - New-user bootstrap via the example wrapper template
+- [docs/4-distribution.md](docs/4-distribution.md) - Wrapper-repo distribution contract
+- [docs/5-mesh-access.md](docs/5-mesh-access.md) - NetBird mesh access operator runbook (Plan C)
 - [docs/index.md](docs/index.md) - Architecture overview
 
 ## Related Skills
@@ -447,7 +494,7 @@ Configured in `.vscode/mcp.json` and available to agents that list them in `tool
 | Server | Purpose |
 |--------|---------|
 | `kubernetes` | Read-only cluster state (pods, services, ingress) via `kubectl`-style MCP |
-| `chrome-devtools` | Browser automation for OAuth2-wall checks and UI validation |
+| `chrome-devtools` | Browser automation for UI validation and ingress checks |
 | `terraform` | Terraform/Terragrunt plan, validate, and inspect via MCP |
 | `agent-lsp` | LSP orchestration for Nix, Terraform, YAML, Bash, JSON, Dockerfile, Helm, Markdown |
 | `github` | GitHub API for repo/team/secret debugging (uses `GITHUB_TOKEN` env var) |

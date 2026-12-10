@@ -103,6 +103,59 @@ in
       description = "SSH public key for paas.";
     };
 
+    user.emergencyKeys = lib.mkOption {
+      default = [ ];
+      type = lib.types.listOf lib.types.str;
+      description = ''
+        Extra SSH public keys authorized next to `paas.user.key` (the
+        emergency/rescue keys). They go through the shared `userSshConfig` in
+        `nixos/configuration.nix`, so they open `admin` and `reader` alike.
+        A public key is not a secret. Generate the pair with
+        `ssh-keygen -t ed25519 -a 100 -f ~/.ssh/id_ed25519_paas-rescue -C paas-rescue`
+        and keep the private key in the password manager and on an offline backup.
+      '';
+    };
+
+    user.sshGate = lib.mkOption {
+      default = false;
+      type = lib.types.bool;
+      description = ''
+        Narrow public SSH (TCP 22 on the public NIC) to the IPv4 addresses of the
+        transient sops secret `sshAllowlist` (a comma-separated list of addresses or
+        CIDRs, written by the network layer). The ruleset is the sops template
+        `sshgate.nft` (nixos/deploy.nix), rendered by sops-nix and loaded by the
+        activation script `ssh-gate` after `setupSecrets` with `nft -f`, so it is
+        re-applied at every boot and every switch. `nft` validates the allowlist.
+        The gate only narrows: empty or missing allowlist, or a failed apply,
+        leaves port 22 open to every source (keys + fail2ban). SSH on wt0 (the
+        mesh) is not gated. IPv4 only: SSH over IPv6 to the public address is
+        dropped while the gate is on.
+      '';
+    };
+
+    mesh.enable = lib.mkOption {
+      default = false;
+      type = lib.types.bool;
+      description = ''
+        Join the NetBird mesh as a plain WireGuard peer (no operator, no routing).
+        On: `services.netbird.clients.wt0` enrols with the transient sops secret
+        `netbirdSetupKey` (uploaded by the network layer), NetBird DNS management is
+        off (`config.DisableDNS`), the apiserver is accepted on wt0:6443, and `tls-san`
+        gains `<paas.mesh.host>.mesh.<paasDomain>`.
+      '';
+    };
+
+    mesh.host = lib.mkOption {
+      default = "kube";
+      type = lib.types.str;
+      description = ''
+        Name of the kube-apiserver host inside the mesh zone. Rendered as
+        `<host>.mesh.<paas base domain>` where the domain is the transient sops secret
+        `paasDomain` (the Terraform input `paas_base_domain`), never `dns.name`, which
+        is not guaranteed to be the real domain.
+      '';
+    };
+
     kube.config = lib.mkOption {
       type = lib.types.path;
       description = "Kubeconfig path";
@@ -221,6 +274,8 @@ in
   config = with config.paas; {
     paas.defaultKubeDistribConfigPath = pkgs.writeText "server-config.yaml" ''
       with-node-id: true
+      # Multi-NIC nodes must pin kubelet/etcd to the service address.
+      node-ip: ${kube.addr}
       cluster-domain: ${dns.name}
       advertise-address: ${kube.addr}
       node-external-ip: ${kube.addr}

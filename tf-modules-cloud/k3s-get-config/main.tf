@@ -35,7 +35,7 @@ locals {
 }
 
 output "k3s_endpoint" {
-  value = var.node_hostname
+  value = var.api_endpoint != "" ? var.api_endpoint : var.node_hostname
 }
 
 output "kube_config" {

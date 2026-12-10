@@ -125,6 +125,7 @@ resource "kubernetes_role_binding_v1" "ci_edit" {
     content {
       kind      = subject.value.kind
       name      = subject.value.name
+      namespace = subject.value.namespace
       api_group = subject.value.api_group
     }
   }

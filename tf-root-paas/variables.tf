@@ -24,7 +24,7 @@ variable "github_token" {
   sensitive = true
   type      = string
   # empty when enable_github_integration = false (local)
-  default   = ""
+  default = ""
 }
 
 variable "github_client_id" {
@@ -117,7 +117,6 @@ variable "services_subdomains" {
     "promtail",
     "prometheus",
     "karma",
-    "oauth2",
     "supabase",
     "appsmith"
   ]
@@ -168,4 +167,66 @@ variable "enable_github_integration" {
     when false (dex serves static clients only).
   EOT
   default     = true
+}
+
+variable "enable_dex" {
+  type        = bool
+  default     = true
+  description = <<-EOT
+    Dex is the only kube login method, for people (GitHub teams) and CI (token
+    exchange). It must stay enabled; the ServiceAccount token and
+    admin-certificate login paths were removed on purpose. It does not gate the
+    admin UIs: they rely on the NetBird mesh allowlist (enable_mesh).
+  EOT
+
+  validation {
+    condition     = var.enable_dex
+    error_message = "Dex is the only kube login method and must remain enabled."
+  }
+}
+
+variable "enable_mesh" {
+  type        = bool
+  default     = false
+  description = <<-EOT
+    Admin UIs (longhorn here, n8n/supabase/appsmith in the apps layer) move to
+    <app>.mesh.<paas_base_domain> behind an ingress-nginx source-range allowlist
+    for 100.64.0.0/10 (the node is a plain NetBird peer, so ingress-nginx sees the
+    client's mesh address). It must be true: the allowlist is the only gate on
+    the admin UIs (oauth2-proxy was removed), so no environment may run without
+    it. Local env: true.
+  EOT
+  validation {
+    condition     = var.enable_mesh
+    error_message = "Admin UIs would be public: enable_mesh (mesh allowlist) must be true; oauth2-proxy was removed."
+  }
+}
+
+variable "netbird_api_token" {
+  type        = string
+  sensitive   = true
+  default     = ""
+  description = "NetBird Management API personal access token used to create the ephemeral CI setup key. The key is created whenever it is set with enable_mesh; the GitHub integration only decides whether it is written to the org's repos."
+
+  validation {
+    condition     = var.netbird_api_token != "" || !var.enable_mesh || !var.enable_github_integration
+    error_message = "netbird_api_token is required when enable_mesh and enable_github_integration are both true."
+  }
+}
+
+variable "netbird_ci_group" {
+  type        = string
+  default     = "ci"
+  description = "Existing NetBird group assigned to peers created by the CI setup key."
+}
+
+variable "netbird_ci_rotation_hours" {
+  type        = number
+  default     = 12
+  description = "Rotate the CI setup key on the next apply after this many hours. Must stay below the 24-hour key lifetime."
+
+  validation {
+    condition     = var.netbird_ci_rotation_hours >= 1 && var.netbird_ci_rotation_hours < 24
+    error_message = "netbird_ci_rotation_hours must be between 1 and 23."
+  }
 }

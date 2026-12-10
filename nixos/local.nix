@@ -9,19 +9,25 @@ with config.paas;
   # records and the pebble/minio gateway reachability on every VM reset.
   # Keep in sync with paas.kube.addr on the darwin host (dnsmasq wildcard).
   paas.kube.addr = "192.168.2.100";
+  # NetBird is part of every environment, including local testing.
+  paas.mesh.enable = true;
+  # enp0s8 is the SLiRP NAT NIC; DHCP supplies the outbound default route.
+  # vmnet-shared stays host-only, with the stable address used by host services.
+  networking.interfaces.enp0s8.useDHCP = true;
   networking.interfaces.enp0s9 = {
     useDHCP = lib.mkForce false;
-    ipv4.addresses = [{ address = kube.addr; prefixLength = 24; }];
-  };
-  networking.defaultGateway = {
-    address = "192.168.2.1";
-    interface = "enp0s9";
+    ipv4.addresses = [
+      {
+        address = kube.addr;
+        prefixLength = 24;
+      }
+    ];
   };
 
   # The apiserver (a host process) resolves the dex issuer itself: CoreDNS
   # host-rewrite patches only cover in-cluster lookups.
   networking.extraHosts = ''
-    ${kube.addr} dex.${dns.name} ${dns.name} oauth2.${dns.name} longhorn.${dns.name}
+    ${kube.addr} dex.${dns.name} ${dns.name} longhorn.${dns.name}
   '';
 
   # Pebble-issued ingress certs (dex) verified by the apiserver during OIDC

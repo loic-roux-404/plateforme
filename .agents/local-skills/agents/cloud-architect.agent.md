@@ -61,7 +61,7 @@ Design and plan changes across the whole platform: cloud VMs, network, PaaS, and
 
 1. Identify the target environment (`local` or `contabo` / `prod`) and read the affected Terragrunt `env.hcl` and module files. Run `agent-lsp` `blast_radius` on changed `*.tf` to map affected modules.
 2. Run read-only validation:
-   - `make login` (Dex OIDC kubeconfig from `oidc_login_setup_command_ops`) before any `kubectl`
+   - `make login` (the paas-layer login output: OIDC when `enable_dex` is true, the admin client certificate otherwise) before any `kubectl`
    - `terraform/*` MCP plan/validate for the target layer, else `terragrunt plan` / `terragrunt validate`
    - `kubernetes/*` MCP for `pods -A`, `svc -A`, `ingress -A`, `nodes` health, else `kubectl` equivalents
 3. Verify OAuth2 walls with `chrome-devtools` MCP:

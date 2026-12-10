@@ -60,13 +60,13 @@ let
   zenModels = [
     "kimi-k3.1-pro" # frontier tier: planning / complex reasoning only
     "deepseek-v4.1-flash" # workhorse tier
-    "kimi-k3" # glm-5.4 failover target (neon is Go-plan-absent)
+    "glm-5.4" # workhorse tier; exact-case Z.ai GLM-5.4 is the failover
     "qwen3.8-max"
     "qwen3.8-flash"
   ];
 
-  # Z.ai coding catalog: exact-case ids referenced by .vscode/settings.json
-  # and vscode-agent.nix (case-sensitive).
+  # Z.ai coding catalog: exact-case GLM-5.4 is the Zen GLM 5.4 failover;
+  # GLM-5.3-FLASH backs the lowercase Claude Code aliases below.
   glmModels = [
     "GLM-5.4"
     "GLM-5.3-FLASH"
@@ -74,10 +74,9 @@ let
 
   # Lowercase aliases for Claude Code env remaps (ANTHROPIC_DEFAULT_*_MODEL),
   # mapped onto the exact-case upstream ids above ([1m] = 1M-window
-  # accounting on the Claude Code side only).
+  # accounting on the Claude Code side only). Lowercase glm-5.4 belongs to
+  # Zen; Z.ai keeps the exact-case GLM-5.4 id to avoid duplicate groups.
   glmAliases = [
-    (mkAlias "GLM-5.4" "glm-5.4")
-    (mkAlias "GLM-5.4" "glm-5.4[1m]")
     (mkAlias "GLM-5.3-FLASH" "glm-5.3-flash")
     (mkAlias "GLM-5.3-FLASH" "glm-5.3-flash[1m]")
   ];
@@ -95,26 +94,27 @@ let
         }
       )
       [
+        "glm-5.4"
         "deepseek-v4.1-flash"
         "kimi-k3.1-pro"
       ];
 
   # Z.ai <-> Zen failover. Litellm fallbacks do not cascade (depth 1).
   fallbackPairs = [
-    # Z.ai groups -> OpenCode Zen
+    # GLM 5.4 on both providers: lowercase = Zen, exact-case = Z.ai.
     [
       "glm-5.4"
-      "kimi-k3"
+      "GLM-5.4"
     ]
     [
       "glm-5.4[1m]"
-      "kimi-k3"
+      "GLM-5.4"
     ]
     [
       "GLM-5.4"
-      "kimi-k3"
+      "glm-5.4"
     ]
-    # Zen groups -> Z.ai
+    # Other Zen groups -> Z.ai
     [
       "kimi-k3.1-pro"
       "glm-5.4"

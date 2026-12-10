@@ -62,6 +62,14 @@ locals {
     main = {
       count = 1
 
+      # the chart's own default is empty; it then derives N8N_EDITOR_BASE_URL
+      # from the first ingress host (the public one), so mesh mode pins it
+      editorBaseUrl = var.mesh_host != "" ? "https://${var.mesh_host}/" : ""
+      extraEnvVars = var.mesh_host != "" ? {
+        N8N_WEBHOOK_URL = "https://${var.n8n_hostname}/"
+        N8N_PROXY_HOPS  = "1"
+      } : {}
+
       persistence = {
         enabled      = true
         accessMode   = "ReadWriteOnce"
@@ -88,6 +96,11 @@ locals {
     worker = {
       mode = "queue"
 
+      extraEnvVars = var.mesh_host != "" ? {
+        N8N_WEBHOOK_URL = "https://${var.n8n_hostname}/"
+        N8N_PROXY_HOPS  = "1"
+      } : {}
+
       livenessProbe = {
         initialDelaySeconds = 240
         periodSeconds       = 30
@@ -108,6 +121,8 @@ locals {
     ingress = {
       enabled   = true
       className = var.k8s_ingress_class
+      # mesh mode: the public host keeps only the public paths and carries no
+      # gate (the admin Ingress n8n-admin has the gate annotations)
       annotations = merge(
         {
           "kubernetes.io/ingress.class"                 = var.k8s_ingress_class
@@ -115,12 +130,17 @@ locals {
           "nginx.ingress.kubernetes.io/proxy-body-size" = "50m"
           "nginx.ingress.kubernetes.io/ssl-redirect"    = "true"
         },
-        var.ingress_annotations
+        var.mesh_host != "" ? {} : var.ingress_annotations
       )
       hosts = [
         {
           host = var.n8n_hostname
-          paths = [
+          paths = var.mesh_host != "" ? [
+            for p in var.public_paths : {
+              path     = p
+              pathType = "Prefix"
+            }
+            ] : [
             {
               path     = "/"
               pathType = "Prefix"
@@ -151,6 +171,58 @@ resource "helm_release" "n8n" {
   atomic        = true
 
   values = [yamlencode(local.n8n_helm_values)]
+}
+
+# The chart Ingress cannot carry the admin host (its hosts[].paths are global),
+# so the mesh-only editor entry is a separate object on its own host and cert.
+resource "kubernetes_ingress_v1" "n8n_admin" {
+  count = var.mesh_host != "" ? 1 : 0
+
+  metadata {
+    name      = "n8n-admin"
+    namespace = kubernetes_namespace_v1.n8n.metadata[0].name
+    annotations = merge(
+      {
+        "kubernetes.io/ingress.class"                 = var.k8s_ingress_class
+        "cert-manager.io/cluster-issuer"              = var.cert_manager_cluster_issuer
+        "nginx.ingress.kubernetes.io/proxy-body-size" = "50m"
+        "nginx.ingress.kubernetes.io/ssl-redirect"    = "true"
+      },
+      var.ingress_annotations
+    )
+  }
+
+  spec {
+    ingress_class_name = var.k8s_ingress_class
+
+    rule {
+      host = var.mesh_host
+
+      http {
+        path {
+          path      = "/"
+          path_type = "Prefix"
+
+          backend {
+            service {
+              # release name == chart name, so the chart's fullname helper
+              # renders the Service as `n8n`
+              name = "n8n"
+
+              port {
+                number = 5678
+              }
+            }
+          }
+        }
+      }
+    }
+
+    tls {
+      hosts       = [var.mesh_host]
+      secret_name = "${var.mesh_host}-tls"
+    }
+  }
 }
 
 output "n8n_encryption_key" {

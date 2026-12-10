@@ -25,7 +25,6 @@ flowchart LR
       certmgr["cert-manager"]
       cacert["CA Cert"]
       apps["apps"]
-      oauth2["oauth2-proxy"]
       dex["dex"]
       helm["helm - rke2"]
       ingress["ingress nginx"]
@@ -37,8 +36,6 @@ flowchart LR
   ca ==>|"if not prod"| cacert
   github ---|"abstract oauth2"| dex
   kubectl -.->|"auth via kubectl<br/>oidc login plugin"| dex
-  apps -.-> oauth2
-  oauth2 -.-> dex
   reflector --- certmgr
   helm ==> certmgr
   helm ==> dex
@@ -54,7 +51,7 @@ flowchart LR
   tf ---|"auth"| dex
   %% Layout hint only: keeps apps out of column 0 so the cluster sits beside Terraform.
   tf --- apps
-  linkStyle 19 stroke:transparent
+  linkStyle 17 stroke:transparent
 ```
 
 - `──` solid line: communication path (runtime exchange)

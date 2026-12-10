@@ -77,8 +77,8 @@ lib.mkIf (osConfig.paas.aiStack.enable or true) {
             }
 
             {
-              id = "GLM-5.4";
-              name = "GLM-5.4";
+              id = "glm-5.4";
+              name = "GLM-5.4 (Zen)";
               supportsReasoningEffort = [
                 "low"
                 "high"
@@ -88,8 +88,8 @@ lib.mkIf (osConfig.paas.aiStack.enable or true) {
               url = proxyUrl;
               toolCalling = true;
               vision = false;
-              maxInputTokens = 1048576;
-              maxOutputTokens = 128000;
+              maxInputTokens = 1000000;
+              maxOutputTokens = 131072;
               streaming = true;
               thinking = true;
               modelOptions = {

@@ -4,8 +4,9 @@ locals {
   wrapper      = dirname(dirname(find_in_parent_folders("root.hcl")))
   secret_vars  = yamldecode(sops_decrypt_file("${local.wrapper}/local.yaml"))
   input_vars = {
-    gandi_token = ""
-    machine     = local.dependencies.dependency.cloud.outputs
+    gandi_token       = ""
+    machine           = local.dependencies.dependency.cloud.outputs
+    netbird_setup_key = try(local.secret_vars.netbird_setup_key, "")
     # host minio via the vmnet bridge gateway: reachable BOTH from terraform
     # (macOS) and from longhorn inside the VM (loopback would break the pod)
     object_storage = {

@@ -1,17 +1,32 @@
+# Dex is count-gated on enable_dex: migrate the existing single-instance state
+# instead of destroying and recreating it.
+moved {
+  from = module.dex
+  to   = module.dex[0]
+}
+
 module "cluster_infos" {
   source = "../tf-modules-k8s/cluster-infos"
 }
 
 locals {
   github = var.enable_github_integration
+  # The CI key needs only NetBird. Writing it to the org's repos still needs
+  # the GitHub integration (AGENTS pitfall 10: local must not fan out).
+  netbird_ci = var.enable_mesh && var.netbird_api_token != ""
   # team names come from the real org when the integration is on; local
-  # placeholders keep dex static clients / oauth2-proxy wiring shaped the same
+  # placeholders keep the dex static clients shaped the same
   ops_team_name  = local.github ? module.github_ops[0].team_name : "local-ops-team"
   apps_team_name = local.github ? module.github_apps[0].team_name : "local-apps-team"
   repositories   = local.github ? module.github_org_repos_config[0].repositories : []
 
-  dex_hostname            = "dex.${var.paas_base_domain}"
-  all_services_subdomains = concat(["dex", "longhorn"], var.services_subdomains)
+  dex_hostname = "dex.${var.paas_base_domain}"
+  # ACME's HTTP-01 self-check runs inside cert-manager: mesh admin hosts need
+  # the same CoreDNS rewrite as their public counterparts.
+  mesh_services = var.enable_mesh ? [
+    for item in concat(["longhorn"], var.services_subdomains) : "${item}.mesh"
+  ] : []
+  all_services_subdomains = concat(["dex", "longhorn"], var.services_subdomains, local.mesh_services)
   ingress_hosts_internals = [for item in local.all_services_subdomains : "${item}.${var.paas_base_domain}"]
 
   # Bucket names must be lowercase, 3-63 chars, DNS-compliant.
@@ -42,6 +57,17 @@ locals {
 
   cert_manager_acme_url         = local.letsencrypt_envs_dynamic[var.cert_manager_letsencrypt_env]
   cert_manager_acme_ca_cert_url = local.letsencrypt_envs_ca_certs_dynamic[var.cert_manager_letsencrypt_env]
+
+  # Admin UI gate. allowlist-source-range is the primary key since ingress-nginx
+  # 1.9.1, whitelist-source-range its alias; unknown annotation keys are silently
+  # ignored, so send both: an older controller would otherwise silently lose the
+  # gate. The node is a plain NetBird peer, so the real peer address is the
+  # client's 100.64.0.0/10 address (use-forwarded-headers must stay false).
+  # The allowlist is the only gate on the admin UIs: oauth2-proxy was removed.
+  admin_ingress_annotations = var.enable_mesh ? {
+    "nginx.ingress.kubernetes.io/allowlist-source-range" = "100.64.0.0/10"
+    "nginx.ingress.kubernetes.io/whitelist-source-range" = "100.64.0.0/10"
+  } : {}
 }
 
 data "http" "paas_internal_acme_ca" {
@@ -66,7 +92,8 @@ module "longhorn" {
   cert_manager_cluster_issuer = module.cert_manager.issuer
   object_storage              = var.object_storage
   backup_bucket               = module.contabo_s3_longhorn.bucket_name
-  ingress_annotations         = module.oauth2_proxy_apps.ingress_annotations
+  hostname                    = var.enable_mesh ? "longhorn.mesh.${var.paas_base_domain}" : ""
+  ingress_annotations         = local.admin_ingress_annotations
   # local dev runs on a 16 GiB VM: the 25% default reserve blocks every new
   # replica once containerd images fill the disk
   storage_minimal_available_percentage = var.cert_manager_letsencrypt_env == "local" ? 5 : 25
@@ -119,6 +146,7 @@ resource "random_password" "github_action_client_secret" {
 }
 
 module "dex" {
+  count                = var.enable_dex ? 1 : 0
   depends_on           = [module.cert_manager.reflector_metadata_name]
   source               = "../tf-modules-k8s/dex"
   dex_namespace        = var.dex_namespace
@@ -136,12 +164,6 @@ module "dex" {
   dex_extra_volume_mounts     = module.cert_manager.root_ca_config_map_volume_mounts
   dex_extra_volumes           = module.cert_manager.root_ca_config_map_volume
   static_clients = [{
-    id           = local.apps_team_name
-    name         = local.apps_team_name
-    secret       = random_password.github_ops_client_secret.result
-    redirectURIs = ["https://oauth2.${var.paas_base_domain}/oauth2/callback"]
-    public       = false
-    }, {
     id   = local.ops_team_name
     name = local.ops_team_name
     redirectURIs = [
@@ -160,7 +182,7 @@ module "dex" {
 }
 
 resource "kubernetes_cluster_role_binding_v1" "dex_github_cluster_admin" {
-  for_each = local.github ? toset(["${var.github_organization}:${local.ops_team_name}"]) : toset([])
+  for_each = local.github && var.enable_dex ? toset(["${var.github_organization}:${local.ops_team_name}"]) : toset([])
 
   metadata {
     name = "kubeapps-${replace(each.value, ":", "-")}-cluster-admin"
@@ -185,23 +207,53 @@ module "contabo_s3" {
   bucket_name = each.value
 }
 
+data "netbird_group" "ci" {
+  count = local.netbird_ci ? 1 : 0
+  name  = var.netbird_ci_group
+}
+
+resource "time_rotating" "netbird_ci_key" {
+  count = local.netbird_ci ? 1 : 0
+
+  rotation_hours = var.netbird_ci_rotation_hours
+}
+
+resource "netbird_setup_key" "ci" {
+  count = local.netbird_ci ? 1 : 0
+
+  # The timestamp changes on rotation, forcing a new key and a fresh GitHub secret.
+  name        = "github-actions-${time_rotating.netbird_ci_key[0].unix}"
+  type        = "reusable"
+  ephemeral   = true
+  revoked     = false
+  auto_groups = [data.netbird_group.ci[0].id]
+  # 24 hours is the shortest lifetime NetBird accepts; rotation runs twice in that window.
+  expiry_seconds = 86400
+  usage_limit    = 100
+}
+
 module "github_org_repos_config" {
   count               = local.github ? 1 : 0
   source              = "../tf-modules-github/repos-config"
   github_token        = var.github_token
   github_organization = var.github_organization
-  repo_secrets = {
-    DEX_CLIENT_SECRET = random_password.github_action_client_secret.result
-    DEX_CLIENT_ID     = var.github_action_client_id
-    KUBE_CA           = base64encode(var.k3s_config.cluster_ca_certificate)
-    S3_ACCESS_KEY     = var.object_storage.access_key
-    S3_SECRET_KEY     = var.object_storage.secret_key
-  }
+  repo_secrets = merge(
+    {
+      KUBE_CA           = base64encode(var.k3s_config.cluster_ca_certificate)
+      S3_ACCESS_KEY     = var.object_storage.access_key
+      S3_SECRET_KEY     = var.object_storage.secret_key
+      DEX_CLIENT_SECRET = random_password.github_action_client_secret.result
+      DEX_CLIENT_ID     = var.github_action_client_id
+    },
+    local.github && local.netbird_ci ? {
+      NETBIRD_SETUP_KEY = netbird_setup_key.ci[0].key
+    } : {},
+  )
 
   repo_variables = {
-    "${var.repo_variables_prefix}dex_url"     = "https://${local.dex_hostname}"
-    "${var.repo_variables_prefix}k8s_api_url" = "https://${var.paas_base_domain}:${var.k3s_port}"
+    "${var.repo_variables_prefix}k8s_api_url" = "https://${var.k3s_endpoint}:${var.k3s_port}"
     "${var.repo_variables_prefix}s3_endpoint" = var.object_storage.s3_url != "" ? var.object_storage.s3_url : "https://${var.object_storage.region}.contabostorage.com"
+    "${var.repo_variables_prefix}dex_url"     = "https://${local.dex_hostname}"
   }
 
   per_repo_variables = {
@@ -225,28 +277,13 @@ module "ci_rbac" {
     toset([var.arc_namespace]),
   )
 
-  subjects = [{
-    kind = "User"
-    name = var.github_organization
-  }]
+  subjects = [{ kind = "User", name = var.github_organization }]
 }
 
-module "oauth2_proxy_apps" {
-  source                      = "../tf-modules-k8s/oauth2-proxy"
-  client_name                 = module.dex.dex_clients[0].name
-  client_id                   = module.dex.dex_clients[0].id
-  client_secret               = module.dex.dex_clients[0].secret
-  dex_namespace               = var.dex_namespace
-  dex_hostname                = local.dex_hostname
-  cookie_domains              = [".${var.paas_base_domain}"]
-  cert_manager_cluster_issuer = module.cert_manager.issuer
-  oauth2_hostname             = "oauth2.${var.paas_base_domain}"
-  github_org                  = var.github_organization
-  github_team                 = var.github_apps_team
-  redirect_uris               = module.dex.dex_clients[0].redirectURIs
-  oauth2_volume_mounts        = module.cert_manager.root_ca_config_map_volume_mounts
-  oauth2_volumes              = module.cert_manager.root_ca_config_map_volume
-  k8s_ingress_class           = var.k8s_ingress_class
+output "netbird_ci_setup_key" {
+  sensitive   = true
+  description = "Ephemeral NetBird setup key for CI runners. Already published as the NETBIRD_SETUP_KEY repo secret when the GitHub integration is on; publish it by hand otherwise."
+  value       = local.netbird_ci ? netbird_setup_key.ci[0].key : null
 }
 
 output "cert_manager_cluster_issuer" {
@@ -255,11 +292,11 @@ output "cert_manager_cluster_issuer" {
 
 output "dex_clients" {
   sensitive = true
-  value     = module.dex.dex_clients
+  value     = var.enable_dex ? module.dex[0].dex_clients : []
 }
 
 output "dex_hostname" {
-  value = module.dex.dex_hostname
+  value = var.enable_dex ? module.dex[0].dex_hostname : null
 }
 
 output "github_apps_team" {
@@ -270,22 +307,28 @@ output "github_ops_team" {
   value = local.ops_team_name
 }
 
-output "oauth2_proxy_ingress_annotations" {
+output "admin_ingress_annotations" {
   sensitive = true
-  value     = module.oauth2_proxy_apps.ingress_annotations
+  value     = local.admin_ingress_annotations
+}
+
+output "enable_mesh" {
+  value = var.enable_mesh
 }
 
 locals {
   dex_client_ops = [
-    for client in module.dex.dex_clients :
+    for client in module.dex[0].dex_clients :
     client
     if client.id == local.ops_team_name
   ][0]
-}
 
-output "oidc_login_setup_command_ops" {
-  sensitive = true
-  value     = <<EOF
+  # The admin UIs are reached over the NetBird mesh. The first login on a
+  # machine starts the client and opens the SSO login in a browser.
+  oidc_login_setup_command_ops = <<EOF
+%{if var.enable_mesh}
+if [ ! -S /var/run/netbird/sock ] || ! netbird status 2>/dev/null | grep -q 'Management: Connected'; then sudo netbird up; fi
+%{endif~}
 kubectl config set-credentials oidc \
   --exec-api-version=client.authentication.k8s.io/v1 \
   --exec-interactive-mode=Never \
@@ -298,11 +341,16 @@ kubectl config set-credentials oidc \
   --exec-arg="--oidc-extra-scope=groups" \
   --exec-arg="--oidc-extra-scope=email";
 
-kubectl config set-cluster plateforme --server=https://${var.paas_base_domain}:6443;
+kubectl config set-cluster plateforme --server=https://${var.k3s_endpoint}:${var.k3s_port};
 kubectl config set clusters.plateforme.certificate-authority-data '${base64encode(var.k3s_config.cluster_ca_certificate)}';
 
 kubectl config set-context plateforme --user=oidc --cluster=plateforme;
 
 kubectl config use-context plateforme;
 EOF
+}
+
+output "oidc_login_setup_command_ops" {
+  sensitive = true
+  value     = local.oidc_login_setup_command_ops
 }

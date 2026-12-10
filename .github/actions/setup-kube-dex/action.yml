@@ -1,0 +1,70 @@
+# Kubeconfig from Dex, reached over the NetBird mesh.
+#
+# The runner first joins NetBird with the ephemeral CI setup key published by
+# tf-root-paas as the repo secret NETBIRD_SETUP_KEY. It then runs the existing
+# setup-kube-oidc action: the GitHub OIDC token is exchanged at Dex and the
+# kubeconfig is written with the cluster, user and context names used today.
+#
+# Dex is the only kube login method: there is no ServiceAccount-token or
+# admin-certificate fallback in this action.
+name: 'Kubeconfig from Dex over NetBird'
+description: 'Joins NetBird with a temporary setup key, then exchanges the GitHub OIDC token at Dex'
+inputs:
+  netbird-setup-key:
+    description: 'Ephemeral NetBird setup key (the NETBIRD_SETUP_KEY repo secret)'
+    required: true
+  netbird-management-url:
+    description: 'NetBird management URL. Set this only for a self-hosted NetBird.'
+    required: false
+    default: 'https://api.netbird.io:443'
+  netbird-version:
+    description: 'NetBird client release to install on the runner.'
+    required: false
+    default: '0.82.0'
+  dex-url:
+    description: 'Dex URL'
+    required: true
+  k8s-api-url:
+    description: 'Kubernetes API URL, e.g. https://kube.mesh.<paas_base_domain>:6443'
+    required: true
+  dex-client-id:
+    description: 'Dex client ID'
+    required: false
+    default: 'apps-github-actions'
+  dex-client-secret:
+    description: 'Dex client secret (the DEX_CLIENT_SECRET repo secret)'
+    required: true
+  kube-ca:
+    description: 'Kubernetes CA data (base64, the KUBE_CA repo secret)'
+    required: true
+  kubeconfig-path:
+    description: 'Path to write the generated kubeconfig file. Expand ~ to HOME; relative paths are resolved from the action working directory.'
+    required: false
+    default: '~/.kube/config'
+outputs:
+  dex-token:
+    description: 'The Dex token'
+    value: ${{ steps.kubeconfig.outputs.dex-token }}
+  kubeconfig-path:
+    description: 'Path to the written kubeconfig file'
+    value: ${{ steps.kubeconfig.outputs.kubeconfig-path }}
+runs:
+  using: 'composite'
+  steps:
+    - name: Join NetBird
+      uses: ankurk91/netbird-action@a2bfe6fd69eed50daa9387dfb3d86e5092f25557
+      with:
+        setup-key: ${{ inputs.netbird-setup-key }}
+        management-url: ${{ inputs.netbird-management-url }}
+        version: ${{ inputs.netbird-version }}
+
+    - name: Get Tokens and Kubeconfig
+      id: kubeconfig
+      uses: ./.github/actions/setup-kube-oidc
+      with:
+        dex-url: ${{ inputs.dex-url }}
+        k8s-api-url: ${{ inputs.k8s-api-url }}
+        dex-client-id: ${{ inputs.dex-client-id }}
+        dex-client-secret: ${{ inputs.dex-client-secret }}
+        kube-ca: ${{ inputs.kube-ca }}
+        kubeconfig-path: ${{ inputs.kubeconfig-path }}

@@ -1,12 +1,21 @@
 { lib, ... }: {
   # networking.hostName = lib.mkForce "contabo-master-0";
   # system.preSwitchChecks = lib.mkForce {};
+  # Plan C: the prod node is a plain NetBird peer. deploy-contabo includes this
+  # file (flake.nix); the local VM enables it in local.nix.
+  paas.mesh.enable = true;
 
   networking = {
     interfaces.ens18.useDHCP = true;
     firewall = {
       interfaces.ens18 = {
-        allowedTCPPorts = lib.mkDefault [ 80 443 22 4240 8472 2379 6443 ];
+        # Same list as nixos/contabo.nix; phase 3 step 4 removes 6443 in both.
+        allowedTCPPorts = lib.mkForce [
+          22
+          80
+          443
+          6443
+        ];
       };
     };
   };

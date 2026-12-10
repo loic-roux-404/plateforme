@@ -94,8 +94,8 @@ resource "helm_release" "appsmith" {
       }
 
       ingress = {
-        enabled          = true
-        ingressClassName = var.k8s_ingress_class
+        enabled   = true
+        className = var.k8s_ingress_class
         hosts = [{
           host = var.domain
         }]

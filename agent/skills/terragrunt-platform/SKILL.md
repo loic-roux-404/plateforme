@@ -58,7 +58,7 @@ make terragrunt/network/contabo
 # Wait for RKE2 bootstrap (documented: ~180s)
 sleep 180
 
-# 3. Deploy platform services: Dex, cert-manager, oauth2-proxy
+# 3. Deploy platform services: Dex, cert-manager
 make terragrunt/paas/contabo
 
 # 4. Configure GitHub repos and OIDC variables

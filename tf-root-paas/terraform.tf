@@ -1,4 +1,6 @@
 terraform {
+  required_version = ">= 1.9" # cross-variable validation in variable "enable_mesh"
+
   required_providers {
     helm = {
       source  = "hashicorp/helm"
@@ -20,6 +22,14 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 5.0"
     }
+    time = {
+      source  = "hashicorp/time"
+      version = "~> 0.13"
+    }
+    netbird = {
+      source  = "netbirdio/netbird"
+      version = "0.0.11"
+    }
   }
 }
 
@@ -29,6 +39,12 @@ terraform {
 provider "github" {
   owner = var.github_organization
   token = var.github_token != "" ? var.github_token : null
+}
+
+# NetBird CI setup keys. With the mesh on, the token alone creates the key;
+# the GitHub integration only decides whether it is written to the org's repos.
+provider "netbird" {
+  token = var.netbird_api_token
 }
 
 # Contabo S3-compatible object storage via the AWS provider.

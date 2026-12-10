@@ -34,7 +34,7 @@ Review Terraform, Terragrunt, Nix, Helm, Kubernetes, and SOPS changes. Combines 
 2. Read the diff or plan under review.
 3. Load relevant skills only if not already loaded: `terraform-engineer`, `terragrunt-platform`, `nix-platform`, `sops-secrets-platform`, `libvirt`.
 4. Run non-mutating checks:
-   - `make login` (Dex OIDC kubeconfig from `oidc_login_setup_command_ops`) before any `kubectl`
+   - `make login` (the paas-layer login output: OIDC when `enable_dex` is true, the admin client certificate otherwise) before any `kubectl`
    - `terragrunt plan` / `terraform plan`
    - `terragrunt validate` / `terraform validate`
    - `kubectl get pods -A`, `kubectl get svc -A`, `kubectl get ingress -A` (read-only)

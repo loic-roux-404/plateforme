@@ -1,5 +1,8 @@
 locals {
   darwin_cmdline = var.darwin ? [
+    # SLiRP supplies outbound NAT; vmnet-shared is host-only.
+    "-netdev", "user,id=nat.0",
+    "-device", "virtio-net-pci,netdev=nat.0,addr=0x8,mac=de:ad:be:ef:00:02",
     "-netdev", "vmnet-shared,id=shared.0",
     "-device", "virtio-net-pci,netdev=shared.0,addr=0x9,mac=de:ad:be:ef:00:01"
   ] : []

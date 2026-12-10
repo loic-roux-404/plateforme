@@ -34,8 +34,8 @@ lib.mkIf (osConfig.paas.aiStack.enable or true) {
 
     settings = {
       # "opusplan" alias: plan mode → Opus class, everything else → Sonnet
-      # class. Both classes remap to kimi-k3.1-pro; provider-level failover
-      # lives in litellm.nix fallbacks, not here.
+      # class. Opus maps to kimi-k3.1-pro; Sonnet maps to Zen glm-5.4.
+      # Provider-level failover to Z.ai lives in litellm.nix, not here.
       model = "opusplan";
 
       env = {
@@ -104,7 +104,7 @@ lib.mkIf (osConfig.paas.aiStack.enable or true) {
         ];
         deny = [
           # SOPS ciphertext and local tfstate (plaintext secrets inside)
-          "Read(./secrets/**)"
+          "Read(./secrets/*.y*ml)"
           "Read(./.terragrunt/**)"
           "Read(./.env)"
           "Bash(sops -d:*)"

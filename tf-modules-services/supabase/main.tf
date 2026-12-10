@@ -88,6 +88,10 @@ locals {
 
   db_service_name = "supabase-supabase-db" # release.name + "-supabase-db"
 
+  # chart helper: release `supabase` + kong nameOverride `supabase-kong` →
+  # `supabase-supabase-kong` (the release name does not contain the override)
+  kong_service_name = "supabase-supabase-kong"
+
   generated_values = {
     secret = {
       jwt = {
@@ -250,10 +254,19 @@ locals {
 
     ingress = {
       enabled = true
-      annotations = {
-        "cert-manager.io/cluster-issuer" = var.cert_manager_cluster_issuer
-      }
-      class = var.k8s_ingress_class
+      annotations = merge(
+        {
+          "cert-manager.io/cluster-issuer" = var.cert_manager_cluster_issuer
+          # the chart default map carries `rewrite-target: /`, which would
+          # rewrite every public API request to / (Studio); null drops it
+          "nginx.ingress.kubernetes.io/rewrite-target" = null
+        },
+        var.mesh_host != "" ? {
+          "nginx.ingress.kubernetes.io/proxy-body-size"    = "50m"
+          "nginx.ingress.kubernetes.io/proxy-read-timeout" = "3600"
+        } : {}
+      )
+      className = var.k8s_ingress_class
       tls = [
         {
           secretName = "${var.domain}-tls"
@@ -263,7 +276,12 @@ locals {
       hosts = [
         {
           host = "${var.domain}"
-          paths = [
+          paths = var.mesh_host != "" ? [
+            for p in var.public_paths : {
+              path     = p
+              pathType = "Prefix"
+            }
+            ] : [
             {
               path     = "/"
               pathType = "Prefix"
@@ -303,12 +321,63 @@ resource "helm_release" "supabase" {
   ]
 }
 
+# The chart Ingress cannot carry a second host, so the mesh-only Studio entry
+# is a separate object on its own host and cert (sharing the public TLS secret
+# would make two cert-manager Certificates fight over one Secret).
+resource "kubernetes_ingress_v1" "supabase_admin" {
+  count = var.mesh_host != "" ? 1 : 0
+
+  metadata {
+    name      = "supabase-admin"
+    namespace = kubernetes_namespace_v1.supabase.metadata[0].name
+    annotations = merge(
+      {
+        "cert-manager.io/cluster-issuer"           = var.cert_manager_cluster_issuer
+        "nginx.ingress.kubernetes.io/ssl-redirect" = "true"
+      },
+      var.ingress_annotations
+    )
+  }
+
+  spec {
+    ingress_class_name = var.k8s_ingress_class
+
+    rule {
+      host = var.mesh_host
+
+      http {
+        path {
+          path      = "/"
+          path_type = "Prefix"
+
+          backend {
+            service {
+              name = local.kong_service_name
+
+              port {
+                number = 8000
+              }
+            }
+          }
+        }
+      }
+    }
+
+    tls {
+      hosts       = [var.mesh_host]
+      secret_name = "${var.mesh_host}-tls"
+    }
+  }
+}
+
 output "supabase_database_password" {
-  value = random_password.supabase_db_password
+  value     = random_password.supabase_db_password
+  sensitive = true
 }
 
 output "supabase_database_user" {
-  value = random_password.supabase_db_user
+  value     = random_password.supabase_db_user
+  sensitive = true
 }
 
 output "supabase_db_service_name" {

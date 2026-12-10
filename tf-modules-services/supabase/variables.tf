@@ -22,6 +22,24 @@ variable "cert_manager_cluster_issuer" {
   type = string
 }
 
+variable "mesh_host" {
+  description = "Admin UI host inside the mesh zone; empty keeps the single public Ingress"
+  type        = string
+  default     = ""
+}
+
+variable "public_paths" {
+  description = "Supabase API paths kept on the public host when mesh_host is set (Studio stays behind the gate)"
+  type        = list(string)
+  default     = ["/auth/v1", "/rest/v1", "/storage/v1", "/realtime/v1", "/functions/v1"]
+}
+
+variable "ingress_annotations" {
+  description = "Gate annotations of the admin Ingress (mesh allowlist when mesh mode is on)"
+  type        = map(string)
+  default     = {}
+}
+
 variable "smtp_host" {
   description = "SMTP host service name"
   type        = string

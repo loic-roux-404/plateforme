@@ -1,5 +1,5 @@
 variable "k8s_ingress_annotations" {
-  description = "nginx-ingress annotations to enforce Dex login via oauth2-proxy"
+  description = "nginx-ingress annotations gating the admin Ingress (the NetBird mesh source-range allowlist)"
   type        = map(string)
   default     = {}
 }
