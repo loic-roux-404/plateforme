@@ -159,6 +159,7 @@
             ./nixos-darwin/rtk-proxy.nix
             ./nixos-darwin/claude-code.nix
             ./nixos-darwin/vscode-agent.nix
+            ./nixos-darwin/trail-code.nix
           ];
         });
 
