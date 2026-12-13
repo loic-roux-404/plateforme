@@ -61,18 +61,10 @@ resource "helm_release" "longhorn" {
       longhornUI = {
         replicas = var.longhorn_ui_replicas
       }
+      # Admin UI only: exposed by the NetBird reverse proxy (paas layer),
+      # which dials longhorn-frontend directly. No ingress, no mesh cert.
       ingress = {
-        enabled          = true
-        ingressClassName = var.k8s_ingress_class
-        host             = var.hostname != "" ? var.hostname : "longhorn.${var.paas_base_domain}"
-        tls              = true
-        tlsSecret        = "longhorn-${replace(var.paas_base_domain, ".", "-")}-tls"
-        annotations = merge(
-          {
-            "cert-manager.io/cluster-issuer" = var.cert_manager_cluster_issuer
-          },
-          var.ingress_annotations
-        )
+        enabled = false
       }
     })
   ]

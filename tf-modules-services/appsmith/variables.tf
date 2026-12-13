@@ -1,22 +1,3 @@
-variable "k8s_ingress_annotations" {
-  description = "nginx-ingress annotations gating the admin Ingress (the NetBird mesh source-range allowlist)"
-  type        = map(string)
-  default     = {}
-}
-
-variable "cert_manager_cluster_issuer" {
-  type = string
-}
-
-variable "k8s_ingress_class" {
-  type    = string
-  default = "nginx"
-}
-
-variable "domain" {
-  type = string
-}
-
 variable "chart_version" {
   default = "3.9.1"
 }

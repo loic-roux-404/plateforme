@@ -60,18 +60,15 @@ variable "github_username" {
   type = string
 }
 
-variable "admin_ingress_annotations" {
-  description = "Gate annotations of every admin UI Ingress: the NetBird mesh source-range allowlist. It is the only gate on the admin UIs (oauth2-proxy was removed)."
-  type        = map(string)
-  # Required on purpose: it arrives from the paas layer's outputs. An apps
-  # apply against a paas state that predates the rename must fail loudly
-  # instead of rendering the admin Ingresses with no gate at all.
-}
-
 variable "enable_mesh" {
-  description = "Move the admin UIs to <app>.mesh.<paas_base_domain> behind the mesh allowlist (arrives from the paas layer output)."
+  description = "Admin UIs live on <app>.mesh.<paas_base_domain> behind the NetBird reverse proxy (paas layer output). Must be true: no admin ingress fallback exists."
   type        = bool
   default     = false
+
+  validation {
+    condition     = var.enable_mesh
+    error_message = "Admin UIs would be public: enable_mesh must be true (the NetBird reverse proxy is the only admin path)."
+  }
 }
 
 variable "n8n_public_paths" {

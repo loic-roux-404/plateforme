@@ -72,6 +72,7 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 │   ├── dex/                  # OIDC authentication
 │   ├── internal-ca/          # Internal CA for local dev
 │   ├── longhorn/             # Persistent storage
+│   ├── netbird-proxy/        # BYOP NetBird reverse proxy pod (NetBird-Only admin access)
 │   ├── metrics-server/       # Metrics server
 │   └── pinniped/             # (empty, placeholder)
 ├── tf-modules-nix/           # Terraform modules for Nix deployment
@@ -102,7 +103,9 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 │                              #   includes `paas` script + terragrunt/ units
 │                              #   (cloud+network; paas/apps = milestone 2)
 └── docs/                     # MkDocs documentation
-    └── 5-mesh-access.md      #   NetBird mesh access operator runbook
+    ├── 5-mesh-access.md      #   NetBird admin access (reverse-proxy direction)
+    ├── 6-nix-options.md      #   paas.* NixOS options reference (mesh enrolment, SSH gate)
+    └── 7-ci-access.md        #   CI cluster access (setup key, setup-kube-dex)
 ```
 
 ## Build & Development Commands
@@ -179,7 +182,7 @@ terraform -chdir=/tmp/paas-tf-modules-services/n8n init -backend=false && terraf
 terraform -chdir=/tmp/paas-tf-modules-services/supabase init -backend=false && terraform -chdir=/tmp/paas-tf-modules-services/supabase test
 
 # Paas root gates (mock providers, no cluster or GitHub org): enable_mesh must
-# be true, the admin Ingresses carry only the mesh allowlist, and the CI setup
+# be true, the operator class is mandatory (no allowlist fallback), and the CI setup
 # key needs only the NetBird token. Same scratch-copy rule, plus the sibling
 # modules the root sources.
 mkdir -p /tmp/paas-tf-root/tf-modules-cloud && cp -R tf-root-paas tf-modules-k8s tf-modules-github /tmp/paas-tf-root/ && cp -R tf-modules-cloud/contabo-s3 /tmp/paas-tf-root/tf-modules-cloud/
@@ -256,7 +259,7 @@ The macOS host runs several `launchd` daemons (configured in `nixos-darwin/confi
 - **minio**: Local S3-compatible server on `127.0.0.1:9000` (console `:9001`, creds `minioadmin`/`minioadmin`). Used as the Longhorn backup target in the local environment: `tf-root-paas` passes it as `object_storage` → `tf-modules-k8s/longhorn` creates the `longhorn-s3-credentials` secret and sets `backupTarget = s3://...`.
 - **pebble**: Local ACME server used as the cert-manager issuer in the `local` Let's Encrypt environment. Its root CA is imported into the macOS system keychain on activation.
 - **litellm**: Local LLM gateway on `127.0.0.1:4000` exposing OpenCode Zen and the Z.ai GLM coding plan behind both OpenAI (`/v1/chat/completions`) and Anthropic-compatible (`/v1/messages`) endpoints. It is the **only** proxy for provider endpoints — no other adapter or translator sits in front of a provider. Unlike the daemons above it is a **user LaunchAgent managed by home-manager** (`launchd.agents.litellm` in `nixos-darwin/litellm.nix`, label `org.nix-community.home.litellm`), because it needs to read the user-scoped SOPS secrets; logs go to `~/Library/Logs/Litellm/`. No auth on the proxy (localhost trust); restart with `launchctl kickstart -k gui/$(id -u)/org.nix-community.home.litellm`. Claude Code and VS Code chat both use it instead of direct provider APIs. Only chat-completions-capable model ids can be served: litellm forwards that protocol upstream, so Responses-only ids (`muse-*`, `grok-4.x`, `gpt-*-luna`, `claude-haiku-5-5`, …) are not available at all.
-- **rtk-proxy**: rtk LLM proxy (BUSL-1.1, separate release archive from the Apache-2.0 `rtk` CLI; packaged in `nixos-darwin/rtk-proxy.nix`) as a **user LaunchAgent** (`org.nix-community.home.rtk-proxy`) on `127.0.0.1:8080`. Claude Code points at it (`claude-code.nix` `ANTHROPIC_BASE_URL`); it normalises tool output / cache-aligns and forwards to litellm (`RTK_PROXY_ANTHROPIC_UPSTREAM = http://127.0.0.1:4000`), so litellm stays the only provider-facing proxy. Logs `~/Library/Logs/RtkProxy/`; restart `launchctl kickstart -k gui/$(id -u)/org.nix-community.home.rtk-proxy`; usage stats `rtk llm-proxy stats`. Do not run `rtk llm-proxy service`/`start` self-management — the agent owns the daemon (KeepAlive wins anyway).
+- **rtk-proxy**: rtk LLM proxy (BUSL-1.1, separate release archive from the Apache-2.0 `rtk` CLI; packaged in `nixpkgs/rtk-proxy.nix`, wired by `nixos-darwin/rtk-proxy.nix`) as a **user LaunchAgent** (`org.nix-community.home.rtk-proxy`) on `127.0.0.1:8080`. Claude Code points at it (`claude-code.nix` `ANTHROPIC_BASE_URL`); it normalises tool output / cache-aligns and forwards to litellm (`RTK_PROXY_ANTHROPIC_UPSTREAM = http://127.0.0.1:4000`), so litellm stays the only provider-facing proxy. Logs `~/Library/Logs/RtkProxy/`; restart `launchctl kickstart -k gui/$(id -u)/org.nix-community.home.rtk-proxy`; usage stats `rtk llm-proxy stats`. Do not run `rtk llm-proxy service`/`start` self-management — the agent owns the daemon (KeepAlive wins anyway).
 - **netbird**: the NetBird peer CLI, a home-manager package (`nixos-darwin/home-manager.nix`) and not a daemon, so `make bootstrap` installs it. The login command starts it with `sudo netbird up` when the machine is not a connected peer; it is not registered as a service, so the next login starts it again after a reboot.
 
 #### Linux builder VM networking
@@ -373,7 +376,7 @@ The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps ch
 - **RKE2**: Single-node cluster with Canal CNI
 - **Ingress**: NGINX ingress controller
 - **TLS**: cert-manager with Let's Encrypt (staging/prod) or internal CA (local)
-- **Auth**: Dex OIDC for kube login only (GitHub org/team based). Admin UIs are gated by the NetBird mesh allowlist (`100.64.0.0/10`) and by nothing else; oauth2-proxy was removed. Public routes rely on the app's own auth (n8n webhook auth, Supabase API keys and JWT).
+- **Auth**: Dex OIDC for kube login only (GitHub org/team based). Admin UIs have one gate: NetBird identity — NetBird Reverse Proxy (BYOP pod `tf-modules-k8s/netbird-proxy`, paas layer) with NetBird-Only Access (groups `ops`/`ci`), direct-upstream targets on the admin ClusterIP Services. No admin ingress, no operator routing peer; the four services are `restful_resource` objects (the netbird provider lacks `private`/`access_groups`). See `docs/5-mesh-access.md`. Public routes rely on the app's own auth (n8n webhook auth, Supabase API keys and JWT).
 - **Storage**: Longhorn with S3 backup target
 - **DNS**: CoreDNS wildcard for internal hosts (local), Gandi for production
 
@@ -417,15 +420,23 @@ The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps ch
 
 18. **Dex is the only kube login method**: `enable_dex` must stay true. Do not disable Dex or `paas.kube.apiserverOidcAuthn` while enabling the mesh: the admin UIs move to NetBird, but people and CI keep authenticating through Dex. GitHub-hosted runners join NetBird with the ephemeral `NETBIRD_SETUP_KEY`, then use `setup-kube-dex` (Dex token exchange).
 
-19. **The admin-host allowlist sends both annotation keys on purpose**: `nginx.ingress.kubernetes.io/allowlist-source-range` is the primary key since ingress-nginx 1.9.1 and `whitelist-source-range` its alias; unknown annotation keys are silently ignored, so an older controller would drop a single-key gate without any error. `tf-root-paas` emits both with the same value, and `use-forwarded-headers` must stay false so the allowlist compares the real peer address.
+19. *(Removed 2026-12-13: the admin-host source-IP allowlist was deleted — NetBird identity is the gate. Historical note: unknown ingress-nginx annotation keys are silently ignored, which is why the old gate sent both `allowlist-source-range` and its `whitelist-source-range` alias.)*
 
 20. **supabase's chart Ingress rewrites everything to `/` unless overridden**: the chart default annotation `nginx.ingress.kubernetes.io/rewrite-target: /` must be set to `null`, or every request to the public API lands on Studio. Its Kong Service is `supabase-supabase-kong` (release + `nameOverride`), not `supabase-kong`; and the values key is `ingress.className` (`class` is ignored), as is appsmith's `className`.
 
 21. **The prod firewall lists live in two files**: `nixos/contabo.nix` (global lists + the CIDR `extraCommands`) and `nixos/contabo-master-0.nix` (`interfaces.ens18.allowedTCPPorts`). `lib.mkForce` replaces a list, and `interfaces.<name>.*` only adds, so both files must be edited together whenever 6443 enters or leaves the public surface. Leave `nixos/configuration.nix` alone: the local VM reaches its own apiserver through that list.
 
-22. **Apply the paas layer before the apps layer after a pin bump**: `tf-root-apps` requires `admin_ingress_annotations`, which only exists in the paas layer's outputs (it replaced `oauth2_proxy_ingress_annotations`). The variable has no default on purpose: an apps apply against a paas state that predates the rename must fail ("No value for required variable") instead of rendering the admin Ingresses with no gate at all.
+22. **Apply the paas layer before the apps layer after a pin bump**: `tf-root-apps` takes `enable_mesh` from the paas layer output and validates it true. An apps apply against a paas state that predates the reverse-proxy path must fail instead of deploying admin UIs with no gate. (History: this gate was `admin_ingress_class`, before that `admin_ingress_annotations`, before that `oauth2_proxy_ingress_annotations` — all removed.)
 
-23. **The admin UIs have a single gate**: oauth2-proxy was removed, so `enable_mesh` must stay `true` (validation rejects `false`) and `admin_ingress_annotations` holds only the mesh allowlist. The CI setup key (`netbird_setup_key.ci`) needs an existing NetBird group `ci`: Terraform reads it, it does not create it. While the group is missing, the paas plan stops with `Error: No match` on `data.netbird_group.ci`; create the group by hand (runbook Phase 1), or apply once with `-var netbird_api_token=` to leave the key out.
+23. **The admin UIs have a single gate**: NetBird identity via the reverse proxy. `enable_mesh` must stay `true` and requires both `netbird_api_token` and `netbird_proxy_token` (validations reject otherwise). The operator, internal ingress, `admin_ingress_class` plumbing, `paas-admin` group/policy and supabase `mesh_host` were removed 2026-12-13; n8n `mesh_host` stays required (it pins `editorBaseUrl`). The CI setup key (`netbird_setup_key.ci`) needs an existing NetBird group `ci`: Terraform reads it, it does not create it. While the group is missing, the paas plan stops with `Error: No match` on `data.netbird_group.ci`; create the group by hand.
+
+24. **Reverse-proxy first apply: token, then cluster, then services**: the proxy token is `restful_operation.proxy_token` (magodo/restful 0.26.0, `use_sensitive_output`), NOT `restful_resource`: `plain_token` exists only in the POST response, and `restful_resource` always reads back after create/update (the list model has no `plain_token`, so the value is silently lost). The operation never reads back, so the token persists in state; rotation = taint the operation. `sensitive_output` is a dynamic type: attribute access fails while unknown, so a fresh state needs `-target=restful_operation.proxy_token` first, then the full apply. The account cluster only appears in `netbird_reverse_proxy_clusters` after the proxy pod connects; the data source `depends_on` the proxy module so a fresh state defers the read to apply time, and the service precondition fails loudly if the cluster is missing (check the pod: token, `NB_PROXY_DOMAIN`, management connection). Services are `restful_resource` (the netbird provider has no `private`/`access_groups` fields): dashboard edits are overwritten on the next apply, not merged. Operator peer membership is code-managed via `netbird_ops_peers` (NetBird Cloud has no GitHub IdP group sync). Prod: import a hand-made mesh zone/ops group instead of creating. Off-mesh `*.mesh` requests cannot resolve (private DNS) or get 403, never an admin page. Runbook: `docs/5-mesh-access.md`.
+
+25. **Ghost public controller pod**: a pod whose container is gone from containerd while kubelet still reports `Running` (empty `CNI-HOSTPORT-DNAT` chain) refuses node :443 — force-delete the pod so the daemonset recreates it. Cause unknown; watch for recurrence. (Historical, internal ingress deleted 2026-12-13: a second ingress-nginx needs its own `controller.ingressClassResource.controllerValue` — controllers match IngressClasses by `spec.controller`, not by class name, and `spec.controller` is immutable.)
+
+26. **CoreDNS rollout deadlock on the single node**: the internal-ca CoreDNS ConfigMap change rolls the deployment; the new pod stays `Pending` (required pod anti-affinity, one node) while the old pod hangs `Terminating` (health-plugin lameduck loop). Cluster DNS then refuses connections and every ACME http-01 self-check times out. Fix: `kubectl delete pod -n kube-system <old-coredns-pod> --force --grace-period=0`; the replacement schedules and the challenges clear on their next retry.
+
+27. **Stuck-Terminating longhorn-manager poisons every PVC operation**: the manager pod serves the `longhorn-admission-webhook` Service; when it hangs `Terminating` (same node-level pattern as pitfall 26) the webhook has no endpoints, PVC deletes/patches hang on `pvc-protection`, and every helm install that needs a PVC times out with pods `Pending: persistentvolumeclaim … is being deleted`. Fix: force-delete the manager pod (daemonset recreates, endpoints return), patch the stale PVC finalizers to null, `helm uninstall` any `pending-install` release left by a killed apply, then re-apply. Never retry the install before clearing the PVCs — the retry budget burns on the same symptom.
 
 ## Environment Variables
 
@@ -445,7 +456,9 @@ The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps ch
 - [docs/2-help.md](docs/2-help.md) - FAQ and troubleshooting
 - [docs/3-example.md](docs/3-example.md) - New-user bootstrap via the example wrapper template
 - [docs/4-distribution.md](docs/4-distribution.md) - Wrapper-repo distribution contract
-- [docs/5-mesh-access.md](docs/5-mesh-access.md) - NetBird mesh access operator runbook (Plan C)
+- [docs/5-mesh-access.md](docs/5-mesh-access.md) - NetBird admin access (chosen direction: reverse proxy, no admin ingress)
+- [docs/6-nix-options.md](docs/6-nix-options.md) - `paas.*` NixOS options reference (node enrolment, SSH gate, cluster shape)
+- [docs/7-ci-access.md](docs/7-ci-access.md) - CI cluster access (ephemeral setup key, setup-kube-dex, cms-hugo test pattern)
 - [docs/index.md](docs/index.md) - Architecture overview
 
 ## Related Skills

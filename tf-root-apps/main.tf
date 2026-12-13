@@ -7,9 +7,8 @@ module "n8n" {
   count                       = var.enable_n8n ? 1 : 0
   n8n_hostname                = local.n8n_hostname
   cert_manager_cluster_issuer = var.cert_manager_cluster_issuer
-  mesh_host                   = var.enable_mesh ? "n8n.mesh.${var.paas_base_domain}" : ""
+  mesh_host                   = "n8n.mesh.${var.paas_base_domain}"
   public_paths                = var.n8n_public_paths
-  ingress_annotations         = var.admin_ingress_annotations
   storage_class               = var.storage_class
   postgres_persistence_size   = var.n8n_postgres_persistence_size
   n8n_persistence_size        = var.n8n_persistence_size
@@ -36,9 +35,7 @@ module "supabase" {
   cert_manager_cluster_issuer = var.cert_manager_cluster_issuer
   storage_class               = var.storage_class
 
-  mesh_host           = var.enable_mesh ? "supabase.mesh.${var.paas_base_domain}" : ""
-  public_paths        = var.supabase_public_paths
-  ingress_annotations = var.enable_mesh ? var.admin_ingress_annotations : {}
+  public_paths = var.supabase_public_paths
 
   # GitHub OAuth for Supabase application users (GoTrue). Credentials come from
   # the SOPS-encrypted env YAML. Enabled only when credentials are present so
@@ -50,13 +47,10 @@ module "supabase" {
 }
 
 module "appsmith" {
-  source                      = "../tf-modules-services/appsmith"
-  count                       = var.enable_appsmith ? 1 : 0
-  domain                      = var.enable_mesh ? "appsmith.mesh.${var.paas_base_domain}" : "appsmith.${var.paas_base_domain}"
-  k8s_ingress_annotations     = var.admin_ingress_annotations
-  cert_manager_cluster_issuer = var.cert_manager_cluster_issuer
-  storage_class               = var.storage_class
-  mongodb_replica_count       = var.appsmith_mongodb_replica_count
+  source                = "../tf-modules-services/appsmith"
+  count                 = var.enable_appsmith ? 1 : 0
+  storage_class         = var.storage_class
+  mongodb_replica_count = var.appsmith_mongodb_replica_count
 }
 
 output "n8n_encryption_key" {

@@ -1,11 +1,13 @@
-# Plan-level proof of the two ingress modes without a cluster. The chart
-# values are asserted through local.generated_values: the random_passwords
-# feed other keys, so helm_release values would be unknown at plan time.
+# Plan-level proof of the public ingress without a cluster. The chart values
+# are asserted through local.generated_values: the random_passwords feed
+# other keys, so helm_release values would be unknown at plan time. Studio
+# is served by the NetBird reverse proxy (paas layer) dialing the Kong
+# Service — this module renders no admin Ingress at all.
 mock_provider "kubernetes" {}
 mock_provider "helm" {}
 mock_provider "random" {}
 
-run "off_mode_keeps_single_public_ingress" {
+run "public_ingress_carries_only_api_paths" {
   command = plan
 
   variables {
@@ -15,59 +17,6 @@ run "off_mode_keeps_single_public_ingress" {
     smtp_port                   = 587
     smtp_user                   = "supabase"
     smtp_pass                   = "test"
-  }
-
-  assert {
-    condition     = length(local.generated_values.ingress.hosts[0].paths) == 1
-    error_message = "off mode must keep exactly one public path"
-  }
-
-  assert {
-    condition     = local.generated_values.ingress.hosts[0].paths[0].path == "/"
-    error_message = "off mode must keep the root path on the public host"
-  }
-
-  assert {
-    condition     = local.generated_values.ingress.hosts[0].paths[0].pathType == "Prefix"
-    error_message = "every chart ingress path needs pathType"
-  }
-
-  assert {
-    condition     = local.generated_values.ingress.className == "nginx"
-    error_message = "the chart key is className, not class"
-  }
-
-  assert {
-    condition     = local.generated_values.ingress.annotations["nginx.ingress.kubernetes.io/rewrite-target"] == null
-    error_message = "the chart default rewrite-target: / must be nulled or the public API is rewritten to Studio"
-  }
-
-  assert {
-    condition     = local.generated_values.ingress.annotations["cert-manager.io/cluster-issuer"] == "letsencrypt-prod"
-    error_message = "the public ingress must keep the cert-manager issuer"
-  }
-
-  assert {
-    condition     = length(kubernetes_ingress_v1.supabase_admin) == 0
-    error_message = "off mode must not create the admin ingress"
-  }
-}
-
-run "mesh_mode_splits_public_and_admin" {
-  command = plan
-
-  variables {
-    domain                      = "supabase.example.com"
-    cert_manager_cluster_issuer = "letsencrypt-prod"
-    smtp_host                   = "smtp-relay"
-    smtp_port                   = 587
-    smtp_user                   = "supabase"
-    smtp_pass                   = "test"
-    mesh_host                   = "supabase.mesh.example.com"
-    ingress_annotations = {
-      "nginx.ingress.kubernetes.io/allowlist-source-range" = "100.64.0.0/10"
-      "nginx.ingress.kubernetes.io/whitelist-source-range" = "100.64.0.0/10"
-    }
   }
 
   assert {
@@ -92,8 +41,18 @@ run "mesh_mode_splits_public_and_admin" {
   }
 
   assert {
+    condition     = local.generated_values.ingress.className == "nginx"
+    error_message = "the chart key is className, not class; the public ingress keeps the public class"
+  }
+
+  assert {
     condition     = local.generated_values.ingress.annotations["nginx.ingress.kubernetes.io/rewrite-target"] == null
-    error_message = "the chart default rewrite-target: / must stay nulled in mesh mode"
+    error_message = "the chart default rewrite-target: / must be nulled or the public API is rewritten to Studio"
+  }
+
+  assert {
+    condition     = local.generated_values.ingress.annotations["cert-manager.io/cluster-issuer"] == "letsencrypt-prod"
+    error_message = "the public ingress must keep the cert-manager issuer"
   }
 
   assert {
@@ -108,46 +67,11 @@ run "mesh_mode_splits_public_and_admin" {
 
   assert {
     condition     = !contains(keys(local.generated_values.ingress.annotations), "nginx.ingress.kubernetes.io/allowlist-source-range")
-    error_message = "the public API routes must not carry the mesh allowlist"
+    error_message = "the source-IP allowlist was removed: NetBird is the gate"
   }
 
   assert {
-    condition     = length(kubernetes_ingress_v1.supabase_admin) == 1
-    error_message = "mesh mode must create the admin ingress"
-  }
-
-  assert {
-    condition     = kubernetes_ingress_v1.supabase_admin[0].spec[0].rule[0].host == "supabase.mesh.example.com"
-    error_message = "the admin ingress must use the mesh host"
-  }
-
-  assert {
-    condition     = kubernetes_ingress_v1.supabase_admin[0].spec[0].rule[0].http[0].path[0].path == "/"
-    error_message = "the admin ingress must route the Studio at /"
-  }
-
-  assert {
-    condition     = kubernetes_ingress_v1.supabase_admin[0].spec[0].rule[0].http[0].path[0].path_type == "Prefix"
-    error_message = "the admin ingress path needs pathType = Prefix"
-  }
-
-  assert {
-    condition     = kubernetes_ingress_v1.supabase_admin[0].spec[0].rule[0].http[0].path[0].backend[0].service[0].name == "supabase-supabase-kong"
-    error_message = "the admin ingress must target the Kong Service (release + nameOverride)"
-  }
-
-  assert {
-    condition     = kubernetes_ingress_v1.supabase_admin[0].spec[0].rule[0].http[0].path[0].backend[0].service[0].port[0].number == 8000
-    error_message = "the admin ingress must target Kong port 8000"
-  }
-
-  assert {
-    condition     = kubernetes_ingress_v1.supabase_admin[0].spec[0].tls[0].secret_name == "supabase.mesh.example.com-tls"
-    error_message = "the admin ingress must own its TLS secret (never the public one)"
-  }
-
-  assert {
-    condition     = kubernetes_ingress_v1.supabase_admin[0].metadata[0].annotations["nginx.ingress.kubernetes.io/allowlist-source-range"] == "100.64.0.0/10"
-    error_message = "the admin ingress must carry the mesh allowlist"
+    condition     = local.kong_service_name == "supabase-supabase-kong"
+    error_message = "the reverse-proxy target (paas layer) dials this Kong Service name — release + nameOverride"
   }
 }

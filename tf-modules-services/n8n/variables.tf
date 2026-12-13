@@ -12,16 +12,14 @@ variable "cert_manager_cluster_issuer" {
   type = string
 }
 
-variable "ingress_annotations" {
-  description = "Gate annotations of the admin Ingress (the NetBird mesh source-range allowlist)"
-  type        = map(string)
-  default     = {}
-}
-
 variable "mesh_host" {
-  description = "Admin UI host inside the mesh zone; empty keeps the single public Ingress"
+  description = "Admin UI host inside the mesh zone (required: the editor is never public). Served by the NetBird reverse proxy; pins editorBaseUrl."
   type        = string
-  default     = ""
+
+  validation {
+    condition     = var.mesh_host != ""
+    error_message = "mesh_host is required: the n8n editor must live on the mesh host behind the NetBird reverse proxy."
+  }
 }
 
 variable "public_paths" {

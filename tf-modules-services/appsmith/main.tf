@@ -93,28 +93,10 @@ resource "helm_release" "appsmith" {
         APPSMITH_SIGNUP_DISABLED           = "false"
       }
 
+      # Admin UI only: exposed by the NetBird reverse proxy (paas layer),
+      # which dials the appsmith Service directly. No ingress, no mesh cert.
       ingress = {
-        enabled   = true
-        className = var.k8s_ingress_class
-        hosts = [{
-          host = var.domain
-        }]
-
-        annotations = merge(
-          var.k8s_ingress_annotations,
-          {
-            "cert-manager.io/cluster-issuer"             = var.cert_manager_cluster_issuer
-            "nginx.ingress.kubernetes.io/rewrite-target" = "/"
-          }
-        )
-
-        tls = true
-        certManagerTls = [
-          {
-            hosts      = [var.domain]
-            secretName = "${var.domain}-tls"
-          }
-        ]
+        enabled = false
       }
 
       resources = var.appsmith_resources

@@ -1,5 +1,7 @@
 # Plan-level proof of the admin-UI gate without a cluster or a GitHub org:
-# oauth2-proxy is gone, so the mesh allowlist is the only gate.
+# NetBird-Only reverse-proxy services are the only admin path (the internal
+# ingress, the operator path, the source-IP allowlist and oauth2-proxy were
+# all removed).
 mock_provider "kubernetes" {}
 mock_provider "helm" {}
 mock_provider "random" {}
@@ -8,6 +10,7 @@ mock_provider "aws" {}
 mock_provider "time" {}
 mock_provider "netbird" {}
 mock_provider "http" {}
+mock_provider "restful" {}
 
 # The mocked cluster lookup answers null; the gateway IP is derived from it.
 override_module {
@@ -27,6 +30,19 @@ override_resource {
   }
 }
 
+# The account cluster only exists after the BYOP proxy connects; pin the
+# lookup so the service precondition is evaluable at plan time.
+override_data {
+  target          = data.netbird_reverse_proxy_clusters.mesh[0]
+  override_during = plan
+  values = {
+    clusters = [{
+      address           = "mesh.kube.test"
+      connected_proxies = 1
+    }]
+  }
+}
+
 # Known ACME URLs: the local env derives them from the mocked cluster IPs,
 # which would make the http data source count unknown at plan time.
 variables {
@@ -38,8 +54,7 @@ variables {
     client_key             = "key"
   }
   cert_manager_letsencrypt_env = "staging"
-  # The token is required when the integration and the mesh are both on.
-  enable_github_integration = false
+  enable_github_integration    = false
 }
 
 run "mesh_off_is_rejected" {
@@ -52,21 +67,62 @@ run "mesh_off_is_rejected" {
   expect_failures = [var.enable_mesh]
 }
 
-run "admin_ingresses_carry_only_the_mesh_allowlist" {
+run "mesh_without_the_api_token_is_rejected" {
   command = plan
 
   variables {
-    enable_mesh = true
+    enable_mesh       = true
+    netbird_api_token = ""
+  }
+
+  expect_failures = [var.netbird_api_token]
+}
+
+run "reverse_proxy_is_the_only_gate" {
+  command = plan
+
+  variables {
+    enable_mesh       = true
+    netbird_api_token = "test-token"
+    netbird_ops_peers = ["test-mac-peer"]
   }
 
   assert {
-    # A map never equals an object literal in HCL: compare the keys instead.
-    condition = (
-      length(local.admin_ingress_annotations) == 2 &&
-      local.admin_ingress_annotations["nginx.ingress.kubernetes.io/allowlist-source-range"] == "100.64.0.0/10" &&
-      local.admin_ingress_annotations["nginx.ingress.kubernetes.io/whitelist-source-range"] == "100.64.0.0/10"
-    )
-    error_message = "the admin Ingresses must carry the mesh allowlist and no other gate."
+    condition     = length(restful_operation.proxy_token) == 1
+    error_message = "the BYOP proxy token must be created by Terraform (no manual dashboard step)."
+  }
+
+  assert {
+    condition     = length(netbird_group.ops[0].peers) == 1 && contains(netbird_group.ops[0].peers, "test-mac-peer")
+    error_message = "the operator peer must be managed into the ops group."
+  }
+
+  assert {
+    condition     = length(restful_resource.admin_service) == 4
+    error_message = "one NetBird-Only service per admin UI (longhorn, appsmith, n8n, supabase)."
+  }
+
+  assert {
+    condition     = alltrue([for s in restful_resource.admin_service : s.body.private == true && length(s.body.access_groups) == 2])
+    error_message = "every admin service must be private with the ops+ci access groups."
+  }
+
+  assert {
+    condition = alltrue([
+      for s in restful_resource.admin_service :
+      s.body.targets[0].target_type == "cluster" && s.body.targets[0].options.direct_upstream == true
+    ])
+    error_message = "admin targets must be the proxy cluster with direct_upstream (no mesh routing, no ingress)."
+  }
+
+  assert {
+    condition     = length(netbird_dns_zone.mesh) == 1 && length(netbird_group.ops) == 1
+    error_message = "the mesh zone and the ops group must be managed here (the operator module is gone)."
+  }
+
+  assert {
+    condition     = length(module.netbird_proxy) == 1
+    error_message = "the BYOP proxy pod must be deployed with the mesh on."
   }
 
   assert {
@@ -84,7 +140,8 @@ run "login_command_joins_the_mesh" {
   command = plan
 
   variables {
-    enable_mesh = true
+    enable_mesh       = true
+    netbird_api_token = "test-token"
   }
 
   assert {
@@ -113,20 +170,5 @@ run "ci_key_needs_only_the_mesh_and_the_token" {
   assert {
     condition     = length(module.github_org_repos_config) == 0
     error_message = "no repo secret may be written without the GitHub integration."
-  }
-}
-
-run "no_ci_key_without_the_token" {
-  command = plan
-
-  variables {
-    enable_mesh               = true
-    enable_github_integration = false
-    netbird_api_token         = ""
-  }
-
-  assert {
-    condition     = length(netbird_setup_key.ci) == 0
-    error_message = "the CI key must not be created without the NetBird token."
   }
 }
