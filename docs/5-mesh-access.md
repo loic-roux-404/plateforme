@@ -1,356 +1,258 @@
-# Mesh access: NetBird network, Dex identity
+# NetBird admin access
 
-Operator runbook for Plan C. The code that supports it is in this repository;
-**nothing here is applied by the code change**. NetBird is only the network path
-and the only gate on the admin UIs: oauth2-proxy was removed. Dex stays the
-single kube login method for people and CI. The local libvirt environment runs
-with the mesh on as well.
+Admin UIs (n8n editor, Supabase Studio, appsmith, Longhorn) are reachable
+**only by NetBird peers in the `ops`/`ci` groups**, with TLS and friendly
+hostnames. Public apps keep their own auth on the public ingress; kubectl
+keeps the `wt0` + Dex path; SSH is gated separately (see
+[6. Nix options](6-nix-options.md)); CI access has its own page
+([7. CI access](7-ci-access.md)).
 
-Read the whole page before Phase 3. Phase 0 (the dump, only needed for a
-rebuild) and the in-place-versus-rebuild decision are not repeated here.
+## URLs
 
-## What the code does
+Mesh hostnames resolve **only while your machine is a connected NetBird
+peer in `ops` (people) or `ci` (runners)** — NetBird serves them through
+private DNS. Off the mesh the names do not resolve to the proxy, and the
+public ingress returns 404 for them: there is no admin Ingress at all.
 
-| Piece | Where | Behaviour |
+### Testing (local libvirt environment)
+
+| Service | URL | Gate |
 |---|---|---|
-| `paas.mesh.enable` (default false) | `nixos-options/default.nix` | Enrols the node in NetBird as a plain WireGuard peer via `services.netbird.clients.wt0` (setup key from the SOPS secret `netbirdSetupKey`), adds `<paas.mesh.host>.mesh.<paas_base_domain>` to the apiserver `tls-san`, and accepts 6443 on `wt0`. `paas.mesh.enable = true` is set for prod in `nixos/contabo-master-0.nix` (deploy-contabo only). |
-| `paas.user.emergencyKeys` (default `[]`) | `nixos-options/default.nix`, used in `nixos/configuration.nix` | Extra SSH public keys authorized next to `paas.user.key`, for `admin` and `reader` alike (shared `userSshConfig`). A public key is not a secret. |
-| `paas.user.sshGate` (default false) | `nixos-options/default.nix`, `nixos/deploy.nix` | Activation script `ssh-gate` (after `setupSecrets`) loads the sops template `sshgate.nft` (`nixos/deploy.nix`) with `nft -f`: an nft table `inet sshgate` that allows TCP 22 only from the IPv4 addresses in the SOPS secret `sshAllowlist` (a comma-separated list; `nft` rejects any other shape) and from every interface other than `ens18`, i.e. the mesh. Off, empty or a failed apply leaves port 22 open to every source. |
-| Prod firewall | `nixos/contabo.nix` and `nixos/contabo-master-0.nix` | `allowedTCPPorts = lib.mkForce [ 22 80 443 6443 ]`, `allowedUDPPorts = lib.mkForce [ 51820 ]`, plus `extraCommands` accepting 6443/10250 from the pod and service CIDRs on any interface but `ens18`. Both files carry the TCP list. |
-| `enable_dex` (must stay true) | `tf-root-paas` | Dex is the only kube login method. The ServiceAccount-token and admin-certificate paths are removed; validation rejects `enable_dex = false`. Dex does not gate the admin UIs. |
-| `enable_mesh` (default false, must be true) | `tf-root-paas`, `tf-root-apps` | Admin UIs move to `<app>.mesh.<paas_base_domain>` with `allowlist-source-range` **and** `whitelist-source-range` = `100.64.0.0/10`. The allowlist is the only gate on the admin UIs (oauth2-proxy was removed), so validation rejects `enable_mesh = false`. The apps layer refuses a `/` path in `n8n_public_paths` / `supabase_public_paths`. |
-| Split Ingresses | `tf-modules-services/{n8n,supabase}`, `tf-modules-services/appsmith`, `tf-modules-k8s/longhorn` | Public host carries only the public paths; a second Ingress (`n8n-admin`, `supabase-admin`) or the appsmith/longhorn Ingress carries `/` on the `mesh.` host with the allowlist. |
-| CI access | `tf-root-paas` | When `enable_mesh` is on and `netbird_api_token` is set, creates an ephemeral NetBird setup key in group `ci` (reusable, 12-hour rotation, 24-hour expiry) and exposes it as the sensitive output `netbird_ci_setup_key`. With the GitHub integration on, it is also published as repo secret `NETBIRD_SETUP_KEY`. CI then authenticates to Kubernetes only through the Dex GitHub token exchange. `K8S_API_URL` is built from `k3s_endpoint` (the mesh host when `api_endpoint` is set). |
-| `*.mesh` DNS | `tf-modules-cloud/gandi` | Public wildcard `*.mesh.<paas_base_domain>` → the node's public IP, so Let's Encrypt HTTP-01 can issue the admin-host certificates. Mesh devices resolve those names through the NetBird custom zone instead. |
-| Endpoint | `tf-modules-cloud/k3s-get-config`, `tf-root-network` input `api_endpoint` | `k3s_endpoint` = `api_endpoint` when set, else the node address. `make login` configures the Dex OIDC kubeconfig at that endpoint. |
-| Operator machine | `tf-root-paas` output `oidc_login_setup_command_ops` | With the mesh on, `make login` (or `paas login`) first joins the machine to NetBird with `sudo netbird up`, which opens the SSO login in a browser when the machine is not a connected peer. It then configures the Dex kubeconfig. `make bootstrap` installs the client. |
+| appsmith | `https://appsmith.mesh.kube.test/` | NetBird `ops`/`ci` |
+| Longhorn UI | `https://longhorn.mesh.kube.test/` | NetBird `ops`/`ci` |
+| n8n editor | `https://n8n.mesh.kube.test/` | NetBird `ops`/`ci` |
+| Supabase Studio | `https://supabase.mesh.kube.test/` | NetBird `ops`/`ci` + Kong basic auth |
+| n8n webhooks/forms | `https://n8n.kube.test/webhook…`, `/form…` | public, n8n's own auth |
+| Supabase API | `https://supabase.kube.test/auth/v1…`, `/rest/v1…` | public, API keys/JWT |
+| Dex (kube login) | `https://dex.kube.test` | public OIDC |
+| Kubernetes API | `https://kube.mesh.kube.test:6443` | NetBird peer + Dex OIDC |
 
-Hosts after Phase 4:
+Local TLS is issued by the host's pebble CA; its root is imported into the
+macOS keychain at activation. If pebble's CA rotates, re-import the root
+(`curl -sk https://192.168.2.1:15000/roots/0`) or browsers/curl will not
+trust the mesh certificates.
 
-| Hostname | Paths | Reached by | Auth |
-|---|---|---|---|
-| `n8n.<domain>` | `/webhook`, `/webhook-waiting`, `/form`, `/form-waiting` | everyone | n8n's own (Header, Basic, JWT, HMAC) |
-| `n8n.mesh.<domain>` | `/` | mesh only | n8n local account |
-| `supabase.<domain>` | `/auth/v1`, `/rest/v1`, `/storage/v1`, `/realtime/v1`, `/functions/v1` | everyone | Kong `apikey` / JWT |
-| `supabase.mesh.<domain>` | `/` | mesh only | Kong basic-auth |
-| `appsmith.mesh.<domain>` | `/` | mesh only | form login |
-| `longhorn.mesh.<domain>` | `/` | mesh only | none: the allowlist is the gate |
-| `kube.mesh.<domain>` | no Ingress, TCP 6443 on `wt0` | mesh only | Dex OIDC (kubectl) or Dex GitHub token exchange (CI) |
+### Production (Contabo)
 
-## Phase 1 — NetBird account
+Same scheme with your Gandi domain (`paas_base_domain`, e.g.
+`kube.example.com`):
 
-In the NetBird dashboard, before touching the node:
-
-1. Groups: `servers` (the node), `ops` (people, by hand), `ci` (runners).
-2. DNS → Custom Zones: zone `mesh.<paas_base_domain>`, distribution group `ops` (add `ci` if runners must resolve it). Add the `kube` A record once the node has its address (Phase 3, step 2).
-3. DNS → Nameservers: one nameserver group with the same distribution group. macOS, Windows and mobile clients only apply NetBird DNS when at least one nameserver is configured; Linux clients always do.
-4. Settings → Clients: **Enable Lazy Connections off**. Accounts created on NetBird v0.74.0 or later have it on by default, and a lazy laptop tears down idle tunnels.
-5. Setup keys: one **reusable** key with auto-assigned group `servers` for the node (no expiry). The CI key is not created by hand: `tf-root-paas` creates a reusable + ephemeral key in group `ci`, rotates it on apply, and publishes it as the GitHub secret `NETBIRD_SETUP_KEY`. An ephemeral peer is removed after about 10 minutes offline; the generated key allows up to 100 runner registrations before rotation.
-6. Settings → Authentication: peer session expiration applies only to peers that signed in with SSO. Setup-key peers are exempt, so the node and CI do not expire.
-7. Policies: the default policy is enough for one operator. If you write your own, delete the default — a custom policy only adds to it.
-
-## Phase 3 — the node joins, the apiserver moves, 6443 closes
-
-The edits below are in **this** repository (`nixos/*`); the values are in the
-wrapper. Commit and publish the plateforme revision first, then bump the
-wrapper pin (`make update`) — the deploy builds `deploy-contabo` from the
-pinned revision, so an unpinned edit never reaches the node.
-
-Rebuilding a fresh node instead of migrating in place? Do the step-4 edit
-(remove 6443 from both firewall lists) **before** `paas build initial-contabo`:
-the committed lists keep 6443 open because the in-place migration needs it
-until step 4. Everything else in this page is the same either way.
-
-### 1. Emergency key, setup key, first apply
-
-Generate the rescue pair once, outside the repository:
-
-```bash
-ssh-keygen -t ed25519 -a 100 -f ~/.ssh/id_ed25519_paas-rescue -C paas-rescue
-```
-
-Keep the private key in the password manager and on an offline backup; the
-public key may live in the repo. Authorize it in `nixos/contabo.nix` (part of
-both Contabo images):
-
-```nix
-  paas.user.emergencyKeys = [
-    "ssh-ed25519 AAAA… paas-rescue"
-  ];
-```
-
-Put the Phase 1 key and your home IPv4 address in the wrapper's `prod.yaml`:
-
-```yaml
-netbird_setup_key: "<reusable setup key, group servers>"
-ssh_allowlist:
-  - "<your home public IPv4>"
-```
-
-`sops prod.yaml` in the wrapper. The network unit reads both keys through
-`terragrunt/network/contabo/env.hcl`. plateforme's in-repo copy already has the
-two inputs; check that the wrapper's own copy has them too (add them if not):
-
-```hcl
-    netbird_setup_key = try(local.secret_vars.netbird_setup_key, "")
-    ssh_allowlist     = try(local.secret_vars.ssh_allowlist, [])
-```
-
-Both are `try(...)`-guarded, so a value missing from `prod.yaml` is just empty.
-Do **not** add `api_endpoint` yet — step 3 does that.
-
-Apply the network layer, with the gate still off and OIDC still on:
-
-```bash
-paas tg network/contabo apply -auto-approve     # in-repo tree: make terragrunt/network/contabo
-```
-
-This deploy enrols the node (`netbird-wt0.service`, `netbird-wt0-login.service`),
-adds the mesh SAN to the apiserver certificate (the rke2 restart trigger
-regenerates it) and authorizes the rescue key. An empty `netbird_setup_key`
-makes `netbird-wt0-login.service` fail and the node stays off the mesh; fill
-`prod.yaml` before this apply.
-
-Test the rescue key on the public address while the gate is off:
-
-```bash
-ssh -4 -i ~/.ssh/id_ed25519_paas-rescue -o IdentitiesOnly=yes admin@<public ip>
-```
-
-### 2. Read the mesh address, create the `kube` record
-
-```bash
-ssh admin@<public ip> sudo netbird-wt0 status --ipv4     # -> 100.x.y.z
-ssh admin@<public ip> sudo systemctl status netbird-wt0 netbird-wt0-login
-```
-
-In the NetBird custom zone `mesh.<paas_base_domain>`, add the A record `kube` →
-that `100.x.y.z`.
-
-### 3. Point the endpoint at the mesh, prove the mesh path
-
-Set the endpoint in `terragrunt/network/contabo/env.hcl` (`input_vars`):
-
-```hcl
-    api_endpoint = "kube.mesh.${local.secret_vars.paas_base_domain}"
-```
-
-Apply the network layer again, then the paas layer once. The paas apply is
-the first proof that Terraform reaches the apiserver over the mesh: expect no
-resource change, only the provider endpoint and the outputs following
-`k3s_endpoint`. It also rewrites the repo variable `K8S_API_URL` to the mesh
-host, so GitHub-hosted jobs that talk to the cluster fail from here until
-Phase 6 wires them to the mesh — do Phase 6 first if CI must keep running.
-
-```bash
-paas tg paas/contabo apply -auto-approve        # in-repo tree: make terragrunt/paas/contabo
-```
-
-Then configure the Dex kubeconfig and test it. `make login` uses the
-`oidc_login_setup_command_ops` output and configures the cluster at
-`k3s_endpoint` (the mesh host):
-
-```bash
-eval "$(make login ENV=contabo)"
-kubectl --context plateforme get nodes
-kubectl --context plateforme -n kube-system get pods
-
-openssl s_client -connect kube.mesh.<domain>:6443 -servername kube.mesh.<domain> </dev/null 2>/dev/null \
-  | openssl x509 -noout -text | grep -A1 'Subject Alternative Name'
-# the SAN list must contain kube.mesh.<domain>
-```
-
-The SAN is there because the first apply added it to `tls-san`; the rke2
-restart trigger regenerates the serving certificate on that switch. There is no
-identity switch in this plan: Dex stays the kube login method.
-
-Do not continue if the mesh endpoint is unreachable or the pods are not
-Running.
-
-### 4. Three gates, then remove 6443 from both lists
-
-Before 6443 leaves the public interface, check:
-
-1. **Escape hatch.** Open a tunnel to the node's loopback apiserver and confirm
-   it answers:
-   ```bash
-   ssh -N -L 6443:127.0.0.1:6443 admin@<public ip>
-   curl -k https://127.0.0.1:6443/readyz        # in a second terminal: any HTTP answer, no connection error
-   ```
-2. **The mesh path survives reboots.** Reboot twice and run
-   `kubectl --context plateforme get nodes` after each boot (this exercises the
-   public `*.mesh` A record, the NetBird zone, the tunnel and the certificate).
-3. **CI is decided.** Either Phase 6 is wired (ephemeral key + `setup-kube-dex`),
-   or CI still needs the public port — then postpone this step.
-
-Edit **both** files: `nixos/contabo.nix`
-(`allowedTCPPorts = lib.mkForce [ 22 80 443 6443 ];` → `[ 22 80 443 ]`) and
-`nixos/contabo-master-0.nix` (`interfaces.ens18.allowedTCPPorts`). The
-`extraCommands` rules keep 6443/10250 reachable from the pod and service CIDRs;
-loopback stays open for etcd and the rke2 supervisor. Apply the network layer.
-
-Verify from the internet: 6443 times out. On the node
-(`kubectl --context plateforme -n kube-system get pods`), everything stays
-Running.
-
-### 5. Rescue system (optional, maintenance window)
-
-Rehearse the Contabo rescue system (`cntb rescue`) or the VNC console once. It
-reboots the node; the console password comes from SOPS after the first deploy.
-Keep it next to the rescue key.
-
-### 6. Switch the SSH gate on
-
-Hold an emergency-key SSH session open for the whole deploy. Set, in
-`nixos/contabo.nix`:
-
-```nix
-  paas.user.sshGate = true;
-```
-
-Apply the network layer. The activation script re-reads `sshAllowlist` from
-SOPS and rebuilds the table (`ssh-gate: narrowing public SSH to the sops
-allowlist` in the activation log). Verify:
-
-```bash
-ssh -4 -i ~/.ssh/id_ed25519_paas-rescue -o IdentitiesOnly=yes admin@<public ip>
-ssh admin@<public ip> sudo nft list table inet sshgate
-```
-
-SSH on the mesh (`wt0`) is not gated. A connection from an address outside the
-list times out; an allowlist change needs a new deploy (from the mesh if the
-new address is not yet in the list).
-
-## Phase 4 — mesh admin gates, Dex stays
-
-There is no identity switch. Keep `enable_dex = true`; do not touch
-`paas.kube.apiserverOidcAuthn`.
-
-1. Paas layer: in `terragrunt/paas/contabo/env.hcl` (`input_vars`), keep Dex
-   on and enable the mesh admin gates:
-
-   ```hcl
-       enable_dex  = true
-       enable_mesh = true
-   ```
-
-   Put the NetBird Management API personal access token in the wrapper's
-   `prod.yaml` as `netbird_api_token`. It creates the ephemeral CI key, and is
-   required as soon as the mesh and the GitHub integration are both on.
-2. Apply the paas layer, then use the Dex kubeconfig as usual. `make bootstrap`
-   installs the NetBird client on the operator machine, and the login command
-   joins that machine to NetBird first (browser login when it is not a
-   connected peer yet):
-
-   ```bash
-   eval "$(make login ENV=contabo)"
-   kubectl --context plateforme get --raw=/readyz    # ok
-   kubectl --context plateforme -n kube-system get pods
-   ```
-
-   Dex stays as the kube login method. The oauth2-proxy release, its Ingress
-   and its Dex static client are removed; the admin Ingresses keep the mesh
-   allowlist as their only gate. The ephemeral CI key is created and written to
-   the `NETBIRD_SETUP_KEY` repo secret, and `K8S_API_URL` is rewritten to the
-   mesh host. cert-manager leaves the `oauth2.<domain>-tls` Secret behind; no
-   Ingress uses it any more, so delete it by hand:
-
-   ```bash
-   kubectl --context plateforme -n dex delete secret oauth2.<domain>-tls
-   ```
-3. Apps layer: apply.
-
-## Phase 5 — the admin hosts, one at a time
-
-For each of n8n, supabase, appsmith and Longhorn: add its A record to the
-NetBird zone (Phase 1), apply the apps layer (Longhorn is in the paas layer),
-then check from a laptop on the mesh and once with the NetBird app switched
-off.
-
-| Check | On the mesh | Off the mesh |
+| Service | URL | Gate |
 |---|---|---|
-| `dig +short <app>.mesh.<domain>` | the node's `100.x` address | the public IP |
-| `curl -sI https://<app>.mesh.<domain>/ \| head -1` | 200, or the app's login redirect | 403 |
-| `curl -sI https://n8n.<domain>/ \| head -1` | 404 | 404 |
-| `curl -sI https://n8n.<domain>/webhook/<id>` without the header | 401 | 401 |
-| `curl -sI https://supabase.<domain>/rest/v1/` without `apikey` | 401 | 401 |
-| `curl -sI https://<site>.<domain>/` (namespace `cms-hugo`) | 200 | 200 |
+| appsmith | `https://appsmith.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` |
+| Longhorn UI | `https://longhorn.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` |
+| n8n editor | `https://n8n.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` |
+| Supabase Studio | `https://supabase.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` + Kong basic auth |
+| n8n webhooks/forms | `https://n8n.<paas_base_domain>/webhook…` | public, n8n's own auth |
+| Supabase API | `https://supabase.<paas_base_domain>/auth/v1…` | public, API keys/JWT |
+| Dex (kube login) | `https://dex.<paas_base_domain>` | public OIDC |
+| Kubernetes API | `https://kube.mesh.<paas_base_domain>:6443` | NetBird peer + Dex OIDC |
 
-A 403 is the allowlist working. A laptop with NetBird off resolving the public
-address looks like an outage; check the NetBird tray before debugging the app.
+Join the mesh first: `make login` (or `make login ENV=contabo`) starts
+`sudo netbird up` when the machine is not a connected peer, then prints
+the Dex kubeconfig setup. The operator machine's peer is managed into the
+`ops` group by Terraform (`netbird_ops_peers`); CI runners join `ci` with
+the ephemeral setup key.
 
-## Phase 6 — CI
+## Architecture
 
-`tf-root-paas` creates the ephemeral CI key and stores it as the GitHub secret
-`NETBIRD_SETUP_KEY`. It requires `netbird_api_token` in the wrapper's SOPS file
-and an existing NetBird group named by `netbird_ci_group` (default `ci`).
-Terraform does not create that group (Phase 1 does): while it is missing, the
-paas plan stops with `Error: No match` on `data.netbird_group.ci`.
-The key is reusable, ephemeral, rotates every 12 hours on apply, and expires after
-24 hours. Run a paas apply at least twice a day to rotate it before expiry.
+There is **no ingress controller and no operator routing peer in the
+admin path**. A BYOP (bring-your-own-proxy) NetBird reverse-proxy pod runs
+in the cluster, joins the mesh as its own peer, and terminates TLS for
+the mesh hostnames. NetBird-Only Access checks the caller's peer group
+before any request reaches a backend; the proxy then dials the admin
+ClusterIP Service directly over cluster DNS (`direct_upstream`).
 
-Without the GitHub integration (the local environment), nothing is written to
-GitHub. Publish the key to the repository under test by hand. The pipe keeps
-the value out of the terminal, and it must be run again after every rotation:
+```mermaid
+flowchart LR
+    subgraph clients [Clients]
+        mac["Operator Mac<br/>(ops peer)"]
+        ci["CI runner<br/>(ci peer)"]
+        off["Off-mesh caller"]
+    end
+
+    subgraph cloud [NetBird Cloud]
+        mgmt["Management + private DNS<br/>mesh.&lt;domain&gt; zone"]
+    end
+
+    subgraph node [Single-node RKE2 cluster]
+        proxy["netbird-proxy pod<br/>BYOP, embedded peer<br/>TLS: cert-manager multi-SAN cert"]
+        svc["Admin ClusterIP Services<br/>appsmith / longhorn-frontend<br/>n8n:5678 / supabase-kong:8000"]
+        pub["Public ingress-nginx<br/>dex + n8n webhooks + Supabase API"]
+        api["kube-apiserver :6443"]
+        wt0["Node wt0 peer"]
+    end
+
+    mac -- "WireGuard<br/>https://app.mesh.&lt;domain&gt;" --> proxy
+    ci -- "WireGuard<br/>https://app.mesh.&lt;domain&gt;" --> proxy
+    mgmt -- "group membership + private DNS" --> proxy
+    proxy -- "direct_upstream<br/>cluster DNS, HTTP" --> svc
+    off -- "https://app.mesh.&lt;domain&gt;<br/>404 / no resolution" --> pub
+    mac -- "public paths" --> pub
+    mac -- "kubectl via wt0 + Dex" --> wt0
+    wt0 --> api
+```
+
+Request path for an admin UI:
+
+```mermaid
+sequenceDiagram
+    participant P as Operator peer (ops)
+    participant D as NetBird private DNS
+    participant X as netbird-proxy pod
+    participant S as Admin ClusterIP Service
+
+    P->>D: resolve appsmith.mesh.<domain>
+    D-->>P: proxy mesh IP (100.94.x.x)
+    P->>X: HTTPS over WireGuard (peer identity)
+    X->>X: map source to peer, check ops/ci groups
+    alt peer in ops or ci
+        X->>S: HTTP direct_upstream (cluster DNS)
+        S-->>X: response
+        X-->>P: 200/302 + identity headers upstream
+    else peer outside groups
+        X-->>P: 403
+    end
+```
+
+### Components
+
+- **BYOP proxy pod** (`tf-modules-k8s/netbird-proxy`, paas layer):
+  `netbirdio/reverse-proxy` in embedded mode (`NB_PROXY_PRIVATE=true`).
+  NetBird Cloud's shared proxy clusters do not advertise the `Private`
+  capability; an account cluster with an embedded peer does. The proxy
+  token is created by Terraform (`restful_operation.proxy_token`) from
+  the management PAT.
+- **NetBird-Only Access**: the proxy resolves the caller back to a NetBird
+  peer through its WireGuard tunnel and checks the service's access
+  groups (`ops`, `ci`). No login page, no source-IP guess. Peers outside
+  the groups get 403; off-mesh callers cannot reach the proxy at all.
+  Identity headers (`X-NetBird-User`, `X-NetBird-Groups`) are stamped on
+  upstream requests; the management API auto-generates the ACL policy
+  from the access groups.
+- **Direct upstream targets**: private services target the proxy cluster
+  itself (`target_type: cluster`, `options.direct_upstream: true`). The
+  in-cluster proxy dials `longhorn-frontend.longhorn-system`,
+  `appsmith.appsmith`, `n8n.n8n:5678`,
+  `supabase-supabase-kong.supabase:8000` over cluster DNS. WebSocket and
+  SSE are supported on HTTP services.
+- **Domains and TLS**: built-in account-cluster domains
+  `{sub}.{NB_PROXY_DOMAIN}` with `NB_PROXY_DOMAIN=mesh.<paas_base_domain>`
+  — no CNAME verification, no public DNS. One multi-SAN cert-manager
+  `Certificate` (all four admin hosts) feeds the proxy in static cert
+  mode; cert-manager's http-01 solver creates transient public challenge
+  Ingresses per SAN, so issuance works without any admin public ingress.
+  Rotation hot-reloads. The mesh DNS zone and the `ops` group are
+  Terraform-managed in `tf-root-paas`; `kube.mesh.<domain>` keeps its A
+  record for kubectl.
+- **Terraform layout**: the four services are `restful_resource` objects
+  (magodo/restful) against the management API — the `netbirdio/netbird`
+  provider has no `private`/`access_groups` fields. Zone, ops group, CI
+  setup key and the proxy token operation live in `tf-root-paas`; the
+  network layer keeps only the node deploy, `wt0` peer and SSH gate.
+
+## What each service is
+
+| Service | What it does | Signing in |
+|---|---|---|
+| **appsmith** | Low-code internal tools: drag-and-drop UIs over your databases and APIs. | First visit creates the admin account (signup is open until the first account exists — disable it afterwards, see development notes). |
+| **Longhorn UI** | Storage dashboard for the cluster's persistent volumes: replicas, snapshots, S3 backups. | No application login — the NetBird group check is the only gate. |
+| **n8n editor** | Workflow automation builder. The editor is mesh-only; webhooks and forms stay public with n8n's own auth. | Owner account created on first visit; credentials live in the n8n database. |
+| **Supabase Studio** | Postgres dashboard + API management for the Supabase stack. The REST/Auth/Storage APIs stay public with keys/JWT. | Kong basic auth in front of Studio; username/password are generated Terraform outputs (below). |
+
+Generated credentials are never hardcoded. After an apps apply, retrieve
+them from the layer's outputs (wrapper `paas` script shown; the in-repo
+Makefile equivalent is `make terragrunt/apps/<env> 1='output -json <key>'`):
 
 ```bash
-paas tg paas/local output -raw netbird_ci_setup_key | gh secret set NETBIRD_SETUP_KEY --repo <owner>/<repo>
+paas tg apps/local output -json supabase_dashboard_username
+paas tg apps/local output -json supabase_dashboard_password
+paas tg apps/local output -json n8n_encryption_key   # needed to restore imported credentials
 ```
 
-GitHub-hosted runners use `setup-kube-dex`: it joins NetBird with that key,
-then exchanges the GitHub OIDC token at Dex and writes the kubeconfig. Dex is
-the only kube login method here too — there is no static ServiceAccount token.
+## Accessing the mesh with NetBird
 
-```yaml
-      - name: Get Tokens and Kubeconfig over the mesh
-        id: tokens
-        uses: loic-roux-404/plateforme/.github/actions/setup-kube-dex@main
-        with:
-          netbird-setup-key: ${{ secrets.NETBIRD_SETUP_KEY }}
-          netbird-version: 0.82.0          # keep in step with the node client
-          dex-url: ${{ vars.DEX_URL }}
-          k8s-api-url: ${{ vars.K8S_API_URL }}   # https://kube.mesh.<domain>:6443
-          dex-client-id: ${{ secrets.DEX_CLIENT_ID }}
-          dex-client-secret: ${{ secrets.DEX_CLIENT_SECRET }}
-          kube-ca: ${{ secrets.KUBE_CA }}
+The NetBird CLI is installed by `make bootstrap` (home-manager package).
+It is not a daemon: each login starts it, and a reboot stops it until the
+next login.
+
+```bash
+# 1. Join the mesh (opens a browser for SSO; needs sudo once per boot)
+sudo netbird up
+
+# 2. Confirm you are a connected peer
+netbird status          # Management: Connected, Signal: Connected, NetBird IP: 100.94.x.x
+
+# 3. Confirm private DNS resolves a mesh host to the proxy's mesh IP
+dig +short appsmith.mesh.kube.test        # expect 100.94.x.x, NOT 192.168.2.100
+
+# 4. Open the UI
+open https://appsmith.mesh.kube.test/
+
+# Leave the mesh (admin URLs stop resolving)
+sudo netbird down
 ```
 
-The job needs `id-token: write` and `contents: read`. The action writes the
-kubeconfig (default `~/.kube/config`, override with `kubeconfig-path`) and
-exposes `kubeconfig-path` and `dex-token` outputs. An ephemeral peer is removed
-after about 10 minutes offline, so hosted runners do not accumulate as machines.
+`make login` (or `make login ENV=contabo`) wraps steps 1–2 for kubectl: it
+starts NetBird when needed and prints the Dex kubeconfig setup command.
+Your peer must be in `ops` — Terraform manages the operator peer id there
+(`netbird_ops_peers` in the paas unit's `env.hcl`); a new machine means
+adding its peer id (dashboard Peers page) and applying the paas layer.
 
-In-cluster runners need no NetBird. They use the same Dex exchange with
-`k8s-api-url: https://kubernetes.default.svc:443` (`setup-kube-oidc` directly,
-without the NetBird join). They cannot repair a cluster that is down, so keep
-the hosted path.
+Troubleshooting, in order of likelihood:
 
-## Rollback and gotchas
+| Symptom | Cause | Fix |
+|---|---|---|
+| `dig` returns the public IP or nothing | daemon down, or peer not in `ops`/`ci` | `sudo netbird up`; check group membership in the dashboard |
+| curl/browser hangs, `netbird status` not Connected | daemon stopped (reboot) | `sudo netbird up` |
+| 403 from the proxy | peer connected but outside `ops`/`ci` | add the peer to the group (Terraform for operator machines) |
+| TLS "unable to get local issuer" locally | keychain trusts a stale pebble CA | re-import the root: `curl -sk https://192.168.2.1:15000/roots/0 > /tmp/pebble-ca.pem && sudo security add-trusted-cert -d -r trustAsRoot -k /Library/Keychains/System.keychain /tmp/pebble-ca.pem` |
+| 404 on a mesh host | you are off-mesh (public ingress has no admin Ingress) | join the mesh; 404 off-mesh is the design |
+| 502 from the proxy | the app behind the service is not deployed | apply the apps layer for that app |
+| browser resolves public IP while `dig` is fine | browser DNS-over-HTTPS bypasses NetBird DNS | disable secure DNS for the test |
 
-- **Gate off**: `sudo nft delete table inet sshgate` reopens port 22 to every
-  source immediately; also set `paas.user.sshGate = false`, or the next
-  activation recreates it.
-- **6443 back**: put it in the two lists of `nixos/contabo.nix` and
-  `nixos/contabo-master-0.nix`, then apply the network layer. Deploying needs
-  SSH only, on the public interface or the mesh.
-- **`use-forwarded-headers` must stay false.** If it is switched on, a client
-  can forge an address in `100.64.0.0/10` and walk through the allowlist.
-- **The admin UIs have one gate only.** oauth2-proxy was removed, so an admin
-  Ingress without the two allowlist annotations is public. `enable_mesh` cannot
-  be false (validation rejects it), and `tf-root-paas/paas.tftest.hcl` checks
-  that `admin_ingress_annotations` holds the allowlist and nothing else.
-- **A `/` on a public host reopens the admin UI.** The `n8n_public_paths` and
-  `supabase_public_paths` validations refuse it at plan time; do not bypass
-  them with a different variable.
-- **The `mesh.` names are not secret.** The wildcard record and certificate
-  transparency logs expose them.
-- **The rescue key is generated by the operator** and stored outside the repo
-  (password manager + offline backup). The repo only ever holds the public key.
-- **A stale allowlist blocks the deployment path too.** If the home address
-  changes, deploy from the mesh; if the mesh is also down, use the rescue
-  system or the console.
-- **IPv4 only.** The gate drops SSH over IPv6 to the public address; connect
-  with `ssh -4` or over the mesh.
-- **The node is one NetBird peer**: kubectl, SSH over the mesh and every admin
-  UI share it. Port 22 with the rescue key is the only door that does not
-  depend on NetBird.
+Proxy-side inspection (needs kubectl access):
+
+```bash
+kubectl --context plateforme -n netbird logs deploy/netbird-proxy --tail=50
+kubectl --context plateforme -n netbird get certificate,secret
+```
+
+## Development notes (improving the stack)
+
+Parked improvements, roughly in value order:
+
+1. **Pebble CA rotation trust**: activation now imports `roots/0` (it
+   used to import `intermediates/0` as a trust anchor, which goes stale
+   on every CA rotation). Rotation still needs a re-bootstrap or the
+   manual import above — automate it (a launchd watcher on
+   `/roots/0` fingerprint, or an activation hook on pebble restart).
+2. **Proxy identity persistence**: upstream 0.82 keeps the embedded peer
+   identity in memory; every restart registers new peers. Track NetBird
+   proxy releases for a state-path option, then mount a PVC again; until
+   then, alert on account peer-count growth.
+3. **Provider gap**: `netbirdio/netbird` has no `private`/`access_groups`
+   on reverse-proxy services (checked 0.0.11 and `main`). File/upvote an
+   upstream issue; migrate the four `restful_resource` services back to
+   the native provider when it ships — removes the restful dependency
+   and its drift semantics.
+4. **Ghost-pod watchdog**: the single node developed a kubelet/containerd
+   desync (pods `Running` with dead containers, stuck `Terminating`),
+   which cascaded into CoreDNS, longhorn webhook and CSI failures. A
+   node reboot clears it; a watchdog comparing kubelet phases against
+   `crictl ps` reality would catch it before helm timeouts do.
+5. **appsmith signup**: disable public signup after the first admin
+   account exists (chart env/setting), so mesh access is not the only
+   account-creation gate.
+6. **Identity headers → app authz**: `X-NetBird-User`/`X-NetBird-Groups`
+   arrive on every proxied request; they can feed per-app authorization
+   later. Trust them only behind the NetBird-Only service — a client that
+   reaches a backend directly can forge them.
+7. **Prod TLS**: the local http-01 trick needs the mesh SANs to resolve
+   publicly for Let's Encrypt. Decide in the prod window: public A
+   records for the mesh names (404 off-mesh, challenge-only ingresses)
+   vs DNS-01 with a Gandi webhook for cert-manager.
+8. **CI parity as a permanent test**: the cms-hugo temporary-workflow
+   pattern (runner joins `ci`, reaches an admin host, Dex exchange)
+   should become a scheduled workflow, plus a negative test with a peer
+   outside `ops`/`ci` expecting 403.
