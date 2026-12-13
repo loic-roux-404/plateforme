@@ -176,7 +176,7 @@ variable "enable_dex" {
     Dex is the only kube login method, for people (GitHub teams) and CI (token
     exchange). It must stay enabled; the ServiceAccount token and
     admin-certificate login paths were removed on purpose. It does not gate the
-    admin UIs: they rely on the NetBird mesh allowlist (enable_mesh).
+    admin UIs: they rely on the NetBird reverse proxy (enable_mesh).
   EOT
 
   validation {
@@ -189,16 +189,16 @@ variable "enable_mesh" {
   type        = bool
   default     = false
   description = <<-EOT
-    Admin UIs (longhorn here, n8n/supabase/appsmith in the apps layer) move to
-    <app>.mesh.<paas_base_domain> behind an ingress-nginx source-range allowlist
-    for 100.64.0.0/10 (the node is a plain NetBird peer, so ingress-nginx sees the
-    client's mesh address). It must be true: the allowlist is the only gate on
-    the admin UIs (oauth2-proxy was removed), so no environment may run without
-    it. Local env: true.
+    Admin UIs (longhorn here, n8n/supabase/appsmith in the apps layer) live on
+    <app>.mesh.<paas_base_domain>, served by the NetBird reverse proxy (BYOP
+    pod) with NetBird-Only Access (access groups ops/ci). No admin ingress
+    exists. It must be true: no environment may run with public admin UIs
+    (oauth2-proxy, the source-IP allowlist and the internal ingress were all
+    removed). Local env: true.
   EOT
   validation {
     condition     = var.enable_mesh
-    error_message = "Admin UIs would be public: enable_mesh (mesh allowlist) must be true; oauth2-proxy was removed."
+    error_message = "Admin UIs would be public: enable_mesh (NetBird reverse proxy) must be true."
   }
 }
 
@@ -206,12 +206,35 @@ variable "netbird_api_token" {
   type        = string
   sensitive   = true
   default     = ""
-  description = "NetBird Management API personal access token used to create the ephemeral CI setup key. The key is created whenever it is set with enable_mesh; the GitHub integration only decides whether it is written to the org's repos."
+  description = "NetBird Management API personal access token: mesh DNS zone, ops group, reverse-proxy services and the ephemeral CI setup key. Required whenever enable_mesh is true; the GitHub integration only decides whether the CI key is written to the org's repos."
 
   validation {
-    condition     = var.netbird_api_token != "" || !var.enable_mesh || !var.enable_github_integration
-    error_message = "netbird_api_token is required when enable_mesh and enable_github_integration are both true."
+    condition     = var.netbird_api_token != "" || !var.enable_mesh
+    error_message = "enable_mesh requires netbird_api_token (mesh zone, reverse-proxy services, CI setup key)."
   }
+}
+
+variable "netbird_ops_peers" {
+  description = <<-EOT
+    Peer ids managed into the ops group (the operator machine). NetBird
+    Cloud has no GitHub IdP group sync, so membership is code-managed here;
+    CI peers join ci via the setup key. Find the id in the dashboard Peers
+    page or via the API.
+  EOT
+  type        = list(string)
+  default     = []
+}
+
+variable "netbird_management_url" {
+  description = "NetBird management REST API base URL (restful provider)"
+  type        = string
+  default     = "https://api.netbird.io"
+}
+
+variable "netbird_ops_group" {
+  type        = string
+  default     = "ops"
+  description = "NetBird group of operator peers: mesh-zone distribution and reverse-proxy access group."
 }
 
 variable "netbird_ci_group" {

@@ -18,6 +18,7 @@ let
 
   opencodeZenBase = "https://opencode.ai/zen/go/v1";
   zaiCodingBase = "https://api.z.ai/api/coding/paas/v4";
+  alibabaTokenBase = "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1";
 
   # `openai/<model>` + api_base override is the universal OpenAI-compat
   # routing in litellm 1.75.5 (the `zai/` prefix may not exist there).
@@ -60,9 +61,12 @@ let
   zenModels = [
     "kimi-k3.1-pro" # frontier tier: planning / complex reasoning only
     "deepseek-v4.1-flash" # workhorse tier
-    "glm-5.4" # workhorse tier; exact-case Z.ai GLM-5.4 is the failover
-    "qwen3.8-max"
-    "qwen3.8-flash"
+  ];
+
+  alibabaTokenModels = [
+    "qwen4-max"
+    "deepseek-v4.1-flash-1017"
+    "glm-5.4"
   ];
 
   # Z.ai coding catalog: exact-case GLM-5.4 is the Zen GLM 5.4 failover;
@@ -101,44 +105,81 @@ let
 
   # Z.ai <-> Zen failover. Litellm fallbacks do not cascade (depth 1).
   fallbackPairs = [
+    [
+      "alibaba/glm-5.4"
+      "GLM-5.4"
+    ]
+    [
+      "alibaba/qwen4-max"
+      "GLM-5.4"
+    ]
+    [
+      "alibaba/deepseek-v4.1-flash-1017"
+      "deepseek-v4.1-flash"
+    ]
     # GLM 5.4 on both providers: lowercase = Zen, exact-case = Z.ai.
     [
-      "glm-5.4"
-      "GLM-5.4"
-    ]
-    [
-      "glm-5.4[1m]"
-      "GLM-5.4"
+      "deepseek-v4.1-flash[1m]"
+      "alibaba/deepseek-v4.1-flash-1017"
     ]
     [
       "GLM-5.4"
-      "glm-5.4"
+      "alibaba/glm-5.4"
     ]
     # Other Zen groups -> Z.ai
     [
       "kimi-k3.1-pro"
-      "glm-5.4"
+      "alibaba/qwen4-max"
     ]
     [
       "kimi-k3.1-pro[1m]"
-      "glm-5.4"
+      "alibaba/qwen4-max"
     ]
     [
       "deepseek-v4.1-flash"
-      "glm-5.3-flash"
+      "alibaba/deepseek-v4.1-flash-1017"
     ]
     [
       "deepseek-v4.1-flash[1m]"
-      "glm-5.3-flash"
+      "alibaba/deepseek-v4.1-flash-1017"
     ]
   ];
+
+  autoRouter = {
+    model_name = "auto";
+    litellm_params = {
+      model = "auto_router/complexity_router";
+      complexity_router_default_model = "alibaba/qwen4-max";
+      complexity_router_config = {
+        classifier_type = "oss_classifier";
+        opensource_classifier_config = {
+          provider = "jev";
+          model = "jev-1.14";
+          api_base = "https://opencode.ai/inference/go/systemone";
+          api_key = "os.environ/OPENCODE_API_KEY";
+          timeout_ms = 3000;
+        };
+        tiers = {
+          SIMPLE = "alibaba/deepseek-v4.1-flash-1017";
+          MEDIUM = "alibaba/glm-5.4";
+          COMPLEX = "alibaba/qwen4-max";
+          REASONING = "kimi-k3.1-pro";
+        };
+        classifier_fallback = "default_model";
+      };
+    };
+  };
 
   litellmConfig = (pkgs.formats.yaml { }).generate "litellm-config.yaml" {
     model_list =
       map (mkEntry opencodeZenBase "OPENCODE_API_KEY") zenModels
       ++ map (mkEntry zaiCodingBase "ZAI_API_KEY") glmModels
       ++ glmAliases
-      ++ zenAliases;
+      ++ zenAliases
+      ++ map (
+        m: (mkEntry alibabaTokenBase "ALIBABA_TOKEN_API_KEY" m) // { model_name = "alibaba/${m}"; }
+      ) alibabaTokenModels
+      ++ [ autoRouter ];
     router_settings = {
       # Proxy-only key: top-level fallbacks are ignored. Zero same-model
       # retries makes the gateway fail over immediately on 429/5xx.
@@ -179,6 +220,7 @@ let
     export DISABLE_ADMIN_UI="True"
     export ZAI_API_KEY="$(cat ${config.sops.secrets.zai_api_key.path})"
     export OPENCODE_API_KEY="$(cat ${config.sops.secrets.opencode_api_key.path})"
+    export ALIBABA_TOKEN_API_KEY="$(cat ${config.sops.secrets.alibaba_token_api_key.path})"
     export LITELLM_DANGEROUSLY_PERMIT_WEAK_OR_UNSET_MASTER_KEY=true
     # litellm's default aiohttp transport swallows mid-stream connection
     # drops, truncating responses under concurrency ("Part of the response
@@ -197,6 +239,7 @@ lib.mkIf (osConfig.paas.aiStack.enable or true) {
   # Consumed by litellm-start (moved here from vscode-agent.nix)
   sops.secrets.zai_api_key = { };
   sops.secrets.opencode_api_key = { };
+  sops.secrets.alibaba_token_api_key = { };
 
   # User LaunchAgent (~/Library/LaunchAgents, gui/$(id -u) domain), like the
   # sops-nix agent. KeepAlive self-heals the boot race against sops-nix

@@ -30,6 +30,13 @@ terraform {
       source  = "netbirdio/netbird"
       version = "0.0.11"
     }
+    # NetBird-Only reverse-proxy services: the netbird provider (0.0.11 and
+    # main) has no private/access_groups fields, so service CRUD goes
+    # straight to the management API.
+    restful = {
+      source  = "magodo/restful"
+      version = "0.26.0"
+    }
   }
 }
 
@@ -45,6 +52,20 @@ provider "github" {
 # the GitHub integration only decides whether it is written to the org's repos.
 provider "netbird" {
   token = var.netbird_api_token
+}
+
+# NetBird management REST API (Authorization: Token <PAT>). Empty token when
+# the mesh is off is fine: no restful resources exist then.
+provider "restful" {
+  base_url = var.netbird_management_url
+  security = {
+    http = {
+      token = {
+        token  = var.netbird_api_token
+        scheme = "Token"
+      }
+    }
+  }
 }
 
 # Contabo S3-compatible object storage via the AWS provider.

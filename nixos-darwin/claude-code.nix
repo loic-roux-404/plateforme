@@ -15,14 +15,9 @@ let
   # 1M-context variant.
   glmBaseUrl = "http://127.0.0.1:8080";
 
-  glmFlagship = "glm-5.4[1m]";
-
-  # OpenCode Zen ids (litellm.nix zenModels) + Claude Code [1m] suffix. The
-  # gateway strips the suffix before the upstream call (litellm.nix
-  # zenAliases), so Zen sees the plain id while Claude Code accounts a 1M
-  # window instead of its 200k default.
-  frontier = "kimi-k3.1-pro[1m]";
-  deepseekFlash200k = "deepseek-v4.1-flash";
+  workhorse = "alibaba/glm-5.4";
+  frontier = "alibaba/qwen4-max";
+  flash = "alibaba/deepseek-v4.1-flash-1017";
 
 in
 # paas.aiStack.enable gate — see litellm.nix.
@@ -41,14 +36,15 @@ lib.mkIf (osConfig.paas.aiStack.enable or true) {
       env = {
         ANTHROPIC_BASE_URL = glmBaseUrl;
         # Map the /model class aliases onto the gateway tiers
-        ANTHROPIC_DEFAULT_OPUS_MODEL = frontier;
-        ANTHROPIC_DEFAULT_SONNET_MODEL = glmFlagship;
-        ANTHROPIC_DEFAULT_HAIKU_MODEL = deepseekFlash200k;
-        CLAUDE_CODE_SUBAGENT_MODEL = deepseekFlash200k;
+        ANTHROPIC_DEFAULT_OPUS_MODEL = "auto";
+        ANTHROPIC_DEFAULT_SONNET_MODEL = "auto";
+        ANTHROPIC_DEFAULT_HAIKU_MODEL = flash;
+        CLAUDE_CODE_SUBAGENT_MODEL = flash;
         # 1M-context plan settings from the Z.ai guide
         CLAUDE_CODE_AUTO_COMPACT_WINDOW = "1000000";
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
         CLAUDE_CODE_MAX_RETRIES = "2";
+        CLAUDE_CODE_AUTO_MODE_MODEL = flash;
         # rtk-proxy/litellm upstream (Zen/GLM) can't run Anthropic server-side
         # auto-mode checks; opt out so the classifier-billing notice never shows
         CLAUDE_CODE_AUTO_MODE_SERVER = "0";
@@ -88,6 +84,7 @@ lib.mkIf (osConfig.paas.aiStack.enable or true) {
       ];
 
       permissions = {
+        defaultMode = "auto";
         allow = [
           "Bash(rtk:*)"
           "Bash(git status:*)"
@@ -159,14 +156,6 @@ lib.mkIf (osConfig.paas.aiStack.enable or true) {
           "https://search.parallel.ai/mcp"
           "--header"
           "Authorization: Bearer \${PARALLEL_API_KEY}"
-        ];
-      };
-      github = {
-        type = "stdio";
-        command = "npx";
-        args = [
-          "-y"
-          "@modelcontextprotocol/server-github@latest"
         ];
       };
     };
@@ -269,6 +258,7 @@ lib.mkIf (osConfig.paas.aiStack.enable or true) {
       - Prefer prefixing shell commands with `rtk` when available.
       - Secrets are SOPS-encrypted; never print decrypted values.
       - Use caveman mode full when available.
+      - Use the `gh` CLI for all GitHub operations (issues, PRs, reviews, releases, Actions, gists, view code with gh api). Use structured output: `gh ... --json <fields> --jq <filter>` and read it programmatically.
     '';
   };
 }

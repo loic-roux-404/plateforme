@@ -264,7 +264,7 @@ Dex is the only kube login method. When `K8S_API_URL` is a `kube.mesh.` hostname
           kube-ca: ${{ secrets.KUBE_CA }}
 ```
 
-The job needs `id-token: write` and `contents: read`. The action writes the kubeconfig (default `~/.kube/config`, override with `kubeconfig-path`) and exposes `kubeconfig-path` and `dex-token` outputs. The CI setup key is reusable, ephemeral, rotates every 12 hours on paas apply, and expires after 24 hours (see [docs/5-mesh-access.md](docs/5-mesh-access.md)).
+The job needs `id-token: write` and `contents: read`. The action writes the kubeconfig (default `~/.kube/config`, override with `kubeconfig-path`) and exposes `kubeconfig-path` and `dex-token` outputs. The CI setup key is reusable, ephemeral, rotates every 12 hours on paas apply, and expires after 24 hours (see [docs/7-ci-access.md](docs/7-ci-access.md)).
 
 ## AI customisation
 

@@ -21,12 +21,22 @@ locals {
   repositories   = local.github ? module.github_org_repos_config[0].repositories : []
 
   dex_hostname = "dex.${var.paas_base_domain}"
-  # ACME's HTTP-01 self-check runs inside cert-manager: mesh admin hosts need
-  # the same CoreDNS rewrite as their public counterparts.
-  mesh_services = var.enable_mesh ? [
-    for item in concat(["longhorn"], var.services_subdomains) : "${item}.mesh"
-  ] : []
-  all_services_subdomains = concat(["dex", "longhorn"], var.services_subdomains, local.mesh_services)
+
+  # Admin UIs: NetBird reverse proxy (BYOP pod, NetBird-Only access). One
+  # entry per admin Service; the proxy dials it directly over cluster DNS
+  # (target_type cluster + direct_upstream). No ingress in the admin path.
+  admin_services = var.enable_mesh ? {
+    longhorn = { service = "longhorn-frontend", namespace = "longhorn-system", port = 80 }
+    appsmith = { service = "appsmith", namespace = "appsmith", port = 80 }
+    n8n      = { service = "n8n", namespace = "n8n", port = 5678 }
+    supabase = { service = "supabase-supabase-kong", namespace = "supabase", port = 8000 }
+  } : {}
+  mesh_domain = "mesh.${var.paas_base_domain}"
+  # ACME's HTTP-01 self-check runs inside cert-manager: the proxy cert's mesh
+  # SANs need the same CoreDNS rewrite as the public hosts.
+  mesh_services = [for item in keys(local.admin_services) : "${item}.mesh"]
+  # longhorn has no public host (admin UI only, reverse-proxy path)
+  all_services_subdomains = concat(["dex"], var.services_subdomains, local.mesh_services)
   ingress_hosts_internals = [for item in local.all_services_subdomains : "${item}.${var.paas_base_domain}"]
 
   # Bucket names must be lowercase, 3-63 chars, DNS-compliant.
@@ -58,16 +68,10 @@ locals {
   cert_manager_acme_url         = local.letsencrypt_envs_dynamic[var.cert_manager_letsencrypt_env]
   cert_manager_acme_ca_cert_url = local.letsencrypt_envs_ca_certs_dynamic[var.cert_manager_letsencrypt_env]
 
-  # Admin UI gate. allowlist-source-range is the primary key since ingress-nginx
-  # 1.9.1, whitelist-source-range its alias; unknown annotation keys are silently
-  # ignored, so send both: an older controller would otherwise silently lose the
-  # gate. The node is a plain NetBird peer, so the real peer address is the
-  # client's 100.64.0.0/10 address (use-forwarded-headers must stay false).
-  # The allowlist is the only gate on the admin UIs: oauth2-proxy was removed.
-  admin_ingress_annotations = var.enable_mesh ? {
-    "nginx.ingress.kubernetes.io/allowlist-source-range" = "100.64.0.0/10"
-    "nginx.ingress.kubernetes.io/whitelist-source-range" = "100.64.0.0/10"
-  } : {}
+  # Admin UI gate: NetBird-Only reverse-proxy services (access groups ops/ci).
+  # The token guard keeps the NetBird resources out of the plan when the
+  # enable_mesh validation is about to reject a missing token.
+  mesh_on = local.netbird_ci
 }
 
 data "http" "paas_internal_acme_ca" {
@@ -86,14 +90,9 @@ module "cert_manager" {
 }
 
 module "longhorn" {
-  source                      = "../tf-modules-k8s/longhorn"
-  paas_base_domain            = var.paas_base_domain
-  k8s_ingress_class           = var.k8s_ingress_class
-  cert_manager_cluster_issuer = module.cert_manager.issuer
-  object_storage              = var.object_storage
-  backup_bucket               = module.contabo_s3_longhorn.bucket_name
-  hostname                    = var.enable_mesh ? "longhorn.mesh.${var.paas_base_domain}" : ""
-  ingress_annotations         = local.admin_ingress_annotations
+  source         = "../tf-modules-k8s/longhorn"
+  object_storage = var.object_storage
+  backup_bucket  = module.contabo_s3_longhorn.bucket_name
   # local dev runs on a 16 GiB VM: the 25% default reserve blocks every new
   # replica once containerd images fill the disk
   storage_minimal_available_percentage = var.cert_manager_letsencrypt_env == "local" ? 5 : 25
@@ -232,6 +231,112 @@ resource "netbird_setup_key" "ci" {
   usage_limit    = 100
 }
 
+# NetBird-Only reverse-proxy path. The zone distributes mesh DNS to ops/ci
+# peers; the proxy supplies the private records for its built-in domains
+# ({sub}.{NB_PROXY_DOMAIN}). kube.mesh keeps its A record (kubectl path).
+# If a hand-made zone or ops group exists (prod), import it instead of
+# creating. Peer membership stays manual (dashboard): the operator machine
+# must be in ops, CI peers join ci via the setup key.
+resource "netbird_group" "ops" {
+  count = local.mesh_on ? 1 : 0
+  name  = var.netbird_ops_group
+  # Code-managed peer membership (NetBird Cloud has no GitHub IdP group
+  # sync): the operator machine's peer id goes here. CI peers join ci via
+  # the setup key instead.
+  peers = var.netbird_ops_peers
+}
+
+# BYOP proxy token, created with the PAT. restful_operation (not
+# restful_resource): plain_token exists only in the POST response, and
+# restful_resource always reads back after create/update — the list model
+# has no plain_token, so the value would be lost. The operation never
+# reads back, so the token stays in state. Rotation: taint this resource.
+# First apply on a fresh state: -target=restful_operation.proxy_token
+# first (sensitive_output is a dynamic type; attribute access fails while
+# unknown), then the full apply.
+resource "restful_operation" "proxy_token" {
+  count = local.mesh_on ? 1 : 0
+
+  path   = "/api/reverse-proxies/proxy-tokens"
+  method = "POST"
+  body = {
+    name       = "byop-${var.paas_base_domain}"
+    expires_in = 0
+  }
+  id_builder           = "$(body.id)"
+  delete_method        = "DELETE"
+  delete_path          = "/api/reverse-proxies/proxy-tokens/$(body.id)"
+  use_sensitive_output = true
+}
+
+resource "netbird_dns_zone" "mesh" {
+  count               = local.mesh_on ? 1 : 0
+  name                = local.mesh_domain
+  domain              = local.mesh_domain
+  enabled             = true
+  distribution_groups = [netbird_group.ops[0].id, data.netbird_group.ci[0].id]
+}
+
+module "netbird_proxy" {
+  count                 = local.mesh_on ? 1 : 0
+  depends_on            = [module.cert_manager]
+  source                = "../tf-modules-k8s/netbird-proxy"
+  proxy_token           = restful_operation.proxy_token[0].sensitive_output.plain_token
+  domain                = local.mesh_domain
+  certificate_dns_names = [for item in keys(local.admin_services) : "${item}.${local.mesh_domain}"]
+  issuer_name           = module.cert_manager.issuer
+}
+
+# The account cluster only exists once the BYOP proxy has connected; the
+# depends_on defers this read to apply time on a fresh state.
+data "netbird_reverse_proxy_clusters" "mesh" {
+  count      = local.mesh_on ? 1 : 0
+  depends_on = [module.netbird_proxy]
+}
+
+# One NetBird-Only service per admin UI. private=true + access_groups is the
+# gate (the API auto-generates the ACL policy to the proxy peer); the target
+# is the account cluster itself with direct_upstream, so the in-cluster proxy
+# dials the ClusterIP Service over cluster DNS. The netbird provider cannot
+# express private/access_groups (0.0.11 and main) — hence restful.
+resource "restful_resource" "admin_service" {
+  for_each = local.admin_services
+
+  path      = "/api/reverse-proxies/services"
+  read_path = "/api/reverse-proxies/services/$(body.id)"
+
+  body = {
+    name              = each.key
+    domain            = "${each.key}.${local.mesh_domain}"
+    mode              = "http"
+    enabled           = true
+    private           = true
+    access_groups     = [netbird_group.ops[0].id, data.netbird_group.ci[0].id]
+    pass_host_header  = true
+    rewrite_redirects = true
+    targets = [{
+      target_type = "cluster"
+      target_id   = local.mesh_domain
+      protocol    = "http"
+      host        = "${each.value.service}.${each.value.namespace}.svc.cluster.local"
+      port        = each.value.port
+      enabled     = true
+      path        = "/"
+      options = {
+        direct_upstream = true
+        path_rewrite    = "preserve"
+      }
+    }]
+  }
+
+  lifecycle {
+    precondition {
+      condition     = contains([for c in data.netbird_reverse_proxy_clusters.mesh[0].clusters : c.address], local.mesh_domain)
+      error_message = "The BYOP account cluster ${local.mesh_domain} is not registered: check the netbird-proxy pod (token, NB_PROXY_DOMAIN, management connection)."
+    }
+  }
+}
+
 module "github_org_repos_config" {
   count               = local.github ? 1 : 0
   source              = "../tf-modules-github/repos-config"
@@ -305,11 +410,6 @@ output "github_apps_team" {
 
 output "github_ops_team" {
   value = local.ops_team_name
-}
-
-output "admin_ingress_annotations" {
-  sensitive = true
-  value     = local.admin_ingress_annotations
 }
 
 output "enable_mesh" {

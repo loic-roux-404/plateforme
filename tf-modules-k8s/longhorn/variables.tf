@@ -1,26 +1,3 @@
-variable "paas_base_domain" {
-  type = string
-}
-
-variable "hostname" {
-  type    = string
-  default = ""
-}
-
-variable "k8s_ingress_class" {
-  type = string
-}
-
-variable "cert_manager_cluster_issuer" {
-  type = string
-}
-
-variable "ingress_annotations" {
-  description = "nginx-ingress annotations gating the admin Ingress (the NetBird mesh source-range allowlist)"
-  type        = map(string)
-  default     = {}
-}
-
 variable "object_storage" {
   type = object({
     access_key = string

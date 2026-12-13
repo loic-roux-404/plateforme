@@ -77,3 +77,6 @@ Follow the steps in [README.md](https://github.com/loic-roux-404/kube-paas/blob/
 - [2. Help](2-help.md)
 - [3. Example wrapper](3-example.md)
 - [4. Distribution](4-distribution.md)
+- [5. NetBird admin access](5-mesh-access.md)
+- [6. Nix options (paas.*)](6-nix-options.md)
+- [7. CI access](7-ci-access.md)

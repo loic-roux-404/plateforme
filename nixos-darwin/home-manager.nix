@@ -113,7 +113,7 @@ in
     kubelogin-oidc
     kubernetes-helm
     # NetBird peer for the operator machine: `make login` runs `netbird up`.
-    netbird
+    unstablePkgs.netbird
 
     # Node is required for Copilot.vim
     nodejs

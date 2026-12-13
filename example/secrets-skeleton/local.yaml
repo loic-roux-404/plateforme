@@ -8,8 +8,12 @@
 additional_domains: []
 # Optional for the node's NetBird peer (local mesh testing):
 # netbird_setup_key: ""
-# Optional for Terraform-generated ephemeral CI keys when mesh + GitHub integration are on:
+# Required when enable_mesh is true (paas layer): NetBird management PAT
+# (mesh zone, reverse-proxy services, ephemeral CI keys):
 # netbird_api_token: ""
+# The BYOP proxy token is created by Terraform (restful_resource.proxy_token)
+# from netbird_api_token — no manual token step. Operator peer membership in
+# the ops group is set via netbird_ops_peers in the paas unit's env.hcl.
 # Optional: supabase GitHub OAuth (tf-root-apps). Empty/unset = OAuth off.
 # supabase:
 #   github:

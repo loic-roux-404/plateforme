@@ -66,6 +66,9 @@ module "k3s_get_config" {
   remote_k3s_config_location = var.remote_k3s_config_location
 }
 
+# Admin UIs are exposed by the NetBird reverse proxy in the paas layer
+# (BYOP pod, NetBird-Only Access). The network layer keeps the node deploy,
+# wt0 peer, SSH gate and Dex login only.
 output "password" {
   value     = random_password.admin_password.result
   sensitive = true
