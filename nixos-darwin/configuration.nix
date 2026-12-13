@@ -67,6 +67,12 @@ with config.paas;
     })
   ];
 
+  services.netbird = {
+    enable = true;
+    # Default is stable 26.05 pkgs.netbird; take the client from unstable like home-manager does.
+    package = unstablePkgs.netbird;
+  };
+
   services.dnsmasq = {
     enable = true;
     addresses = builtins.listToAttrs (
@@ -155,9 +161,17 @@ with config.paas;
     };
   };
 
-  system.activationScripts.importPebbleCert.text = ''
-    curl -k https://localhost:15000/intermediates/0 > /tmp/pebble-ca.pem;
-    sudo security add-trusted-cert -d -r trustAsRoot -k /Library/Keychains/System.keychain /tmp/pebble-ca.pem;
+  # nix-darwin only runs hardcoded activation entries (postActivation et al),
+  # custom names are silently dropped. postActivation runs after launchd, so
+  # pebble is loaded; retry because it may not listen yet on first bootstrap.
+  system.activationScripts.postActivation.text = ''
+    for _ in $(seq 1 10); do
+      # roots/0, not intermediates/0: the root is the trust anchor; an
+      # intermediate imported as root goes stale on every pebble CA rotation
+      curl -sk https://localhost:15000/roots/0 -o /tmp/pebble-ca.pem && break
+      sleep 1
+    done
+    security add-trusted-cert -d -r trustAsRoot -k /Library/Keychains/System.keychain /tmp/pebble-ca.pem
   '';
 
   environment.etc."libvirt/libvirtd.conf".text = ''
