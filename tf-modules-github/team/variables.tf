@@ -14,11 +14,11 @@ variable "github_token" {
 }
 
 variable "description" {
-  type = string
-  default = "Team" 
+  type    = string
+  default = "Team"
 }
 
 variable "roles" {
-  type = list(string)
+  type    = list(string)
   default = ["admin", "member"]
 }

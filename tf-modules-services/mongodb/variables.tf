@@ -5,7 +5,7 @@ variable "namespace" {
 
 variable "name" {
   type    = string
-  default = "appsmith-mongodb"
+  default = "mongodb"
 }
 
 variable "chart_version" {
@@ -14,7 +14,7 @@ variable "chart_version" {
 }
 
 variable "replicaset" {
-  description = "Force replicaset architecture even with replica_count 1 (appsmith needs MongoDB change streams)"
+  description = "Force replicaset architecture even with replica_count 1 (MongoDB change streams need a replicaset)"
   type        = bool
   default     = false
 }

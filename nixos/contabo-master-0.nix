@@ -9,7 +9,8 @@
     interfaces.ens18.useDHCP = true;
     firewall = {
       interfaces.ens18 = {
-        # Same list as nixos/contabo.nix; phase 3 step 4 removes 6443 in both.
+        # Same list as nixos/contabo.nix; the prod window closes 6443 in both
+        # (handoff §4g: mesh api_endpoint first, port second).
         allowedTCPPorts = lib.mkForce [
           22
           80

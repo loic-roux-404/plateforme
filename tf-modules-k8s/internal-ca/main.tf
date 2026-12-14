@@ -30,7 +30,7 @@ resource "kubernetes_manifest" "rke2_coredns_config" {
         ]
         extraConfig = {
           import = {
-            parameters ="/etc/coredns/*.conf"
+            parameters = "/etc/coredns/*.conf"
           }
         }
       })

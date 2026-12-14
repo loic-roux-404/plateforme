@@ -71,6 +71,19 @@ variable "netbird_setup_key" {
   default   = ""
 }
 
+variable "enable_mesh" {
+  description = "Create a code-managed reusable NetBird setup key for the node (overrides the SOPS netbird_setup_key, which can expire silently)"
+  type        = bool
+  default     = false
+}
+
+variable "netbird_api_token" {
+  description = "NetBird Management API PAT — only used to create the node setup key when enable_mesh is true"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
 variable "ssh_allowlist" {
   type    = list(string)
   default = []

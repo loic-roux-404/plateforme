@@ -30,6 +30,19 @@ resource "random_password" "admin_password" {
   }
 }
 
+# Node enrolment key, code-managed: the SOPS-authored reusable key expired
+# silently ("setup key is invalid" at boot → node NeedsLogin → kubectl over
+# the mesh dead). Reusable, no auto groups (the node is not an admin peer),
+# no expiry. Rotation: taint this resource. Lives in the network layer
+# because the deploy consumes it at node boot — reading it from the paas
+# layer would make network depend on paas, which depends on network.
+resource "netbird_setup_key" "node" {
+  count     = var.enable_mesh ? 1 : 0
+  name      = "node-${var.paas_base_domain}"
+  type      = "reusable"
+  ephemeral = false
+}
+
 module "deploy" {
   source       = "../tf-modules-nix/deploy"
   node_id      = var.machine.node_id
@@ -47,7 +60,7 @@ module "deploy" {
     password                 = random_password.admin_password.bcrypt_hash
     paasDomain               = var.paas_base_domain
     githubActionsDexClientId = var.github_action_client_id
-    netbirdSetupKey          = var.netbird_setup_key
+    netbirdSetupKey          = var.enable_mesh ? netbird_setup_key.node[0].key : var.netbird_setup_key
     # sops values are strings; the YAML list would not be one. Comma-separated:
     # the value is the body of an nft set (sops.templates."sshgate.nft", loaded
     # by `nft -f`, which rejects a list that is not comma-separated or is empty)

@@ -1,6 +1,6 @@
 # NetBird admin access
 
-Admin UIs (n8n editor, Supabase Studio, appsmith, Longhorn) are reachable
+Admin UIs (n8n editor, Supabase Studio, Windmill, Longhorn) are reachable
 **only by NetBird peers in the `ops`/`ci` groups**, with TLS and friendly
 hostnames. Public apps keep their own auth on the public ingress; kubectl
 keeps the `wt0` + Dex path; SSH is gated separately (see
@@ -18,7 +18,7 @@ public ingress returns 404 for them: there is no admin Ingress at all.
 
 | Service | URL | Gate |
 |---|---|---|
-| appsmith | `https://appsmith.mesh.kube.test/` | NetBird `ops`/`ci` |
+| Windmill | `https://windmill.mesh.kube.test/` | NetBird `ops`/`ci` |
 | Longhorn UI | `https://longhorn.mesh.kube.test/` | NetBird `ops`/`ci` |
 | n8n editor | `https://n8n.mesh.kube.test/` | NetBird `ops`/`ci` |
 | Supabase Studio | `https://supabase.mesh.kube.test/` | NetBird `ops`/`ci` + Kong basic auth |
@@ -39,7 +39,7 @@ Same scheme with your Gandi domain (`paas_base_domain`, e.g.
 
 | Service | URL | Gate |
 |---|---|---|
-| appsmith | `https://appsmith.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` |
+| Windmill | `https://windmill.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` |
 | Longhorn UI | `https://longhorn.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` |
 | n8n editor | `https://n8n.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` |
 | Supabase Studio | `https://supabase.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` + Kong basic auth |
@@ -77,7 +77,7 @@ flowchart LR
 
     subgraph node [Single-node RKE2 cluster]
         proxy["netbird-proxy pod<br/>BYOP, embedded peer<br/>TLS: cert-manager multi-SAN cert"]
-        svc["Admin ClusterIP Services<br/>appsmith / longhorn-frontend<br/>n8n:5678 / supabase-kong:8000"]
+        svc["Admin ClusterIP Services<br/>windmill-app:8000 / longhorn-frontend<br/>n8n:5678 / supabase-kong:8000"]
         pub["Public ingress-nginx<br/>dex + n8n webhooks + Supabase API"]
         api["kube-apiserver :6443"]
         wt0["Node wt0 peer"]
@@ -102,7 +102,7 @@ sequenceDiagram
     participant X as netbird-proxy pod
     participant S as Admin ClusterIP Service
 
-    P->>D: resolve appsmith.mesh.<domain>
+    P->>D: resolve windmill.mesh.<domain>
     D-->>P: proxy mesh IP (100.94.x.x)
     P->>X: HTTPS over WireGuard (peer identity)
     X->>X: map source to peer, check ops/ci groups
@@ -133,7 +133,7 @@ sequenceDiagram
 - **Direct upstream targets**: private services target the proxy cluster
   itself (`target_type: cluster`, `options.direct_upstream: true`). The
   in-cluster proxy dials `longhorn-frontend.longhorn-system`,
-  `appsmith.appsmith`, `n8n.n8n:5678`,
+  `windmill-app.windmill:8000`, `n8n.n8n:5678`,
   `supabase-supabase-kong.supabase:8000` over cluster DNS. WebSocket and
   SSE are supported on HTTP services.
 - **Domains and TLS**: built-in account-cluster domains
@@ -143,8 +143,9 @@ sequenceDiagram
   mode; cert-manager's http-01 solver creates transient public challenge
   Ingresses per SAN, so issuance works without any admin public ingress.
   Rotation hot-reloads. The mesh DNS zone and the `ops` group are
-  Terraform-managed in `tf-root-paas`; `kube.mesh.<domain>` keeps its A
-  record for kubectl.
+  Terraform-managed in `tf-root-paas`; the `kube.mesh.<domain>` A record
+  (kubectl path) is too — `netbird_dns_record.kube`, content looked up
+  from the node peer by name (`node_hostname`, default `nixos`).
 - **Terraform layout**: the four services are `restful_resource` objects
   (magodo/restful) against the management API — the `netbirdio/netbird`
   provider has no `private`/`access_groups` fields. Zone, ops group, CI
@@ -155,7 +156,7 @@ sequenceDiagram
 
 | Service | What it does | Signing in |
 |---|---|---|
-| **appsmith** | Low-code internal tools: drag-and-drop UIs over your databases and APIs. | First visit creates the admin account (signup is open until the first account exists — disable it afterwards, see development notes). |
+| **Windmill** | Code-first workflows, scripts and internal apps over your databases and APIs. | Default superadmin `admin@windmill.dev` / `changeme` — replace the account on first login (see development notes). |
 | **Longhorn UI** | Storage dashboard for the cluster's persistent volumes: replicas, snapshots, S3 backups. | No application login — the NetBird group check is the only gate. |
 | **n8n editor** | Workflow automation builder. The editor is mesh-only; webhooks and forms stay public with n8n's own auth. | Owner account created on first visit; credentials live in the n8n database. |
 | **Supabase Studio** | Postgres dashboard + API management for the Supabase stack. The REST/Auth/Storage APIs stay public with keys/JWT. | Kong basic auth in front of Studio; username/password are generated Terraform outputs (below). |
@@ -184,10 +185,10 @@ sudo netbird up
 netbird status          # Management: Connected, Signal: Connected, NetBird IP: 100.94.x.x
 
 # 3. Confirm private DNS resolves a mesh host to the proxy's mesh IP
-dig +short appsmith.mesh.kube.test        # expect 100.94.x.x, NOT 192.168.2.100
+dig +short windmill.mesh.kube.test        # expect 100.94.x.x, NOT 192.168.2.100
 
 # 4. Open the UI
-open https://appsmith.mesh.kube.test/
+open https://windmill.mesh.kube.test/
 
 # Leave the mesh (admin URLs stop resolving)
 sudo netbird down
@@ -209,6 +210,7 @@ Troubleshooting, in order of likelihood:
 | TLS "unable to get local issuer" locally | keychain trusts a stale pebble CA | re-import the root: `curl -sk https://192.168.2.1:15000/roots/0 > /tmp/pebble-ca.pem && sudo security add-trusted-cert -d -r trustAsRoot -k /Library/Keychains/System.keychain /tmp/pebble-ca.pem` |
 | 404 on a mesh host | you are off-mesh (public ingress has no admin Ingress) | join the mesh; 404 off-mesh is the design |
 | 502 from the proxy | the app behind the service is not deployed | apply the apps layer for that app |
+| ACME challenges `invalid`, pebble got 502 or wrong-app HTML | the Mac is a mesh peer: NetBird DNS sends pebble's validation to the proxy, not the ingress solver | temporarily pin the mesh hosts to the ingress IP in `/etc/hosts`, clear the cert backoff (AGENTS pitfall 28), reissue, remove the pins |
 | browser resolves public IP while `dig` is fine | browser DNS-over-HTTPS bypasses NetBird DNS | disable secure DNS for the test |
 
 Proxy-side inspection (needs kubectl access):
@@ -241,9 +243,9 @@ Parked improvements, roughly in value order:
    which cascaded into CoreDNS, longhorn webhook and CSI failures. A
    node reboot clears it; a watchdog comparing kubelet phases against
    `crictl ps` reality would catch it before helm timeouts do.
-5. **appsmith signup**: disable public signup after the first admin
-   account exists (chart env/setting), so mesh access is not the only
-   account-creation gate.
+5. **Windmill default login**: replace the default superadmin account
+   (`admin@windmill.dev` / `changeme`) on first login, so mesh access is
+   not the only account gate.
 6. **Identity headers → app authz**: `X-NetBird-User`/`X-NetBird-Groups`
    arrive on every proxied request; they can feed per-app authorization
    later. Trust them only behind the NetBird-Only service — a client that

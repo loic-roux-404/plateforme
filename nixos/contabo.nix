@@ -27,8 +27,9 @@ in
   };
 
   networking.firewall = {
-    # Plan C: only 22/80/443 stay public, plus 6443 while the migration is in
-    # place. Phase 3 step 4 removes 6443 from BOTH lists (also contabo-master-0).
+    # Only 22/80/443 stay public long-term; 6443 stays open until the prod
+    # window closes it in BOTH lists (also contabo-master-0; handoff §4g:
+    # mesh api_endpoint first, port second).
     allowedTCPPorts = lib.mkForce [ 22 80 443 6443 ];
     # Single node: no cross-node VXLAN (8472). 51820 = NetBird WireGuard; the
     # client's openFirewall (default true) adds it to this same option, so an

@@ -13,7 +13,14 @@ terraform {
     libvirt = {
       source = "dmacvicar/libvirt"
     }
+    netbird = {
+      source = "netbirdio/netbird"
+    }
   }
+}
+
+provider "netbird" {
+  token = var.netbird_api_token
 }
 
 provider "gandi" {

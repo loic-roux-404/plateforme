@@ -27,7 +27,7 @@ locals {
   # (target_type cluster + direct_upstream). No ingress in the admin path.
   admin_services = var.enable_mesh ? {
     longhorn = { service = "longhorn-frontend", namespace = "longhorn-system", port = 80 }
-    appsmith = { service = "appsmith", namespace = "appsmith", port = 80 }
+    windmill = { service = "windmill-app", namespace = "windmill", port = 8000 }
     n8n      = { service = "n8n", namespace = "n8n", port = 5678 }
     supabase = { service = "supabase-supabase-kong", namespace = "supabase", port = 8000 }
   } : {}
@@ -275,6 +275,32 @@ resource "netbird_dns_zone" "mesh" {
   domain              = local.mesh_domain
   enabled             = true
   distribution_groups = [netbird_group.ops[0].id, data.netbird_group.ci[0].id]
+}
+
+# kube.mesh A record (kubectl path): the proxy serves only its built-in
+# {sub}.{zone} service domains, so the node's record must live in the zone.
+# The node peer is matched by name (NetBird defaults it to the OS hostname).
+data "netbird_peers" "node" {
+  count = local.mesh_on ? 1 : 0
+  name  = var.node_hostname
+}
+
+# the plural data source returns ids only (ip stays null); the singular
+# one resolves the peer's mesh IP
+data "netbird_peer" "node" {
+  count = local.mesh_on ? 1 : 0
+  id    = data.netbird_peers.node[0].ids[0]
+}
+
+resource "netbird_dns_record" "kube" {
+  count   = local.mesh_on ? 1 : 0
+  zone_id = netbird_dns_zone.mesh[0].id
+  # the API wants the FQDN, not the relative label ("record name does not
+  # belong to zone" otherwise)
+  name    = "kube.${local.mesh_domain}"
+  type    = "A"
+  content = data.netbird_peer.node[0].ip
+  ttl     = 300
 }
 
 module "netbird_proxy" {

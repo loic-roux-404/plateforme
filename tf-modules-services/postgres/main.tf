@@ -32,6 +32,18 @@ resource "helm_release" "postgresql" {
           storageClass   = var.postgres_storage_class
           resourcePolicy = "delete"
         }
+        # chart 18.x key (top-level initdbScripts is silently ignored).
+        # scripts run over TCP as the superuser: without credentials psql
+        # auth fails and postgresql_execute swallows the error silently.
+        # password is only a render flag — the value comes from the chart
+        # secret via secretKeyRef (existingSecret).
+        initdb = {
+          scripts           = var.postgres_initdb_scripts
+          user              = "postgres"
+          password          = "from-chart-secret"
+          existingSecret    = var.postgres_service_name
+          existingSecretKey = "postgres-password"
+        }
       }
     })
   ]

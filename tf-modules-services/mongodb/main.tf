@@ -106,11 +106,11 @@ data "kubernetes_service_v1" "mongo" {
 }
 
 locals {
-  appsmith_db_replica_set_query = var.replica_count > 2 ? "&replicaSet=rs0" : ""
-  appsmith_db_user_enc          = urlencode(local.auth_username)
-  appsmith_db_password_enc      = urlencode(local.auth_password)
-  host                          = "${data.kubernetes_service_v1.mongo.metadata[0].name}.${var.namespace}.svc.cluster.local"
-  port                          = data.kubernetes_service_v1.mongo.spec[0].port[0].port
+  db_replica_set_query = var.replica_count > 2 ? "&replicaSet=rs0" : ""
+  db_user_enc          = urlencode(local.auth_username)
+  db_password_enc      = urlencode(local.auth_password)
+  host                 = "${data.kubernetes_service_v1.mongo.metadata[0].name}.${var.namespace}.svc.cluster.local"
+  port                 = data.kubernetes_service_v1.mongo.spec[0].port[0].port
 }
 
 output "database_name" {
@@ -144,6 +144,6 @@ output "replicaset_name" {
 }
 
 output "connection_string" {
-  value     = "mongodb://${local.appsmith_db_user_enc}:${local.appsmith_db_password_enc}@${local.host}:${local.port}/${local.auth_database}?authSource=${local.auth_database}${local.appsmith_db_replica_set_query}"
+  value     = "mongodb://${local.db_user_enc}:${local.db_password_enc}@${local.host}:${local.port}/${local.auth_database}?authSource=${local.auth_database}${local.db_replica_set_query}"
   sensitive = true
 }

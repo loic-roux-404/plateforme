@@ -154,6 +154,14 @@ with config.paas;
         "${pkgs.pebble}/bin/pebble"
         "-config"
         "/etc/pebble/config.json"
+        # Validate through dnsmasq, not the system resolver: while this Mac
+        # is a NetBird peer, NetBird's scoped DNS for mesh.<domain> beats
+        # /etc/resolver and sends pebble's http-01 dial to the reverse proxy
+        # (502) instead of the ingress solver. dnsmasq's wildcard already
+        # answers *.kube.test with the ingress IP; -dnsserver bypasses the
+        # scoped-resolver precedence for the VA's A/AAAA lookups (TCP).
+        "-dnsserver"
+        "127.0.0.1:53"
       ];
       WorkingDirectory = "/tmp";
       StandardOutPath = "/var/log/pebble.log";

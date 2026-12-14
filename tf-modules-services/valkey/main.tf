@@ -7,11 +7,11 @@ resource "helm_release" "valkey" {
   namespace        = var.valkey_namespace
   create_namespace = false
 
-  timeout          = 120
-  wait_for_jobs    = true
-  atomic           = true
-  take_ownership = true
-  upgrade_install  = true
+  timeout         = 120
+  wait_for_jobs   = true
+  atomic          = true
+  take_ownership  = true
+  upgrade_install = true
 
   values = [
     templatefile("${path.module}/valkey-values.yaml.tmpl", {
@@ -31,7 +31,7 @@ data "kubernetes_service_v1" "valkey" {
     namespace = var.valkey_namespace
   }
 
-  depends_on = [ helm_release.valkey ]
+  depends_on = [helm_release.valkey]
 }
 
 output "valkey_service_name" {

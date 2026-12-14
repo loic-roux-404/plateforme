@@ -1,5 +1,5 @@
 variable "mac" {
-  type = string
+  type    = string
   default = "de:ad:be:ef:0:1"
 }
 
@@ -46,7 +46,7 @@ variable "node_hostname" {
 }
 
 variable "arch" {
-  type = string
+  type    = string
   default = "x86_64"
 }
 

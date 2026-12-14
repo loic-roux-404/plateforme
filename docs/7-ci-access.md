@@ -61,9 +61,40 @@ platform work.
 Never add test secrets to plateforme. Use a temporary workflow in
 `org-404/cms-hugo` (the consumer test environment): side-branch workflows
 need a `push` trigger (`workflow_dispatch` only starts workflows on the
-default branch). Proven run: 48402412365 — runner joined NetBird, got a
-kubeconfig via Dex (`org-404`), ran `kubectl -n cms-hugo get
-statefulset,deploy`. Evidence: `.agent/plans/test-netbird-ci-access.*`.
+default branch).
+
+Proven mesh-path run: 49166248325 (2026-12-13, local cluster) — runner
+joined `ci` with the setup key, exchanged the GitHub OIDC token at Dex
+over the mesh (`kubectl auth whoami` = `org-404`, not `system:admin`),
+read pods in an authorized namespace, and reached `longhorn.mesh` through
+the reverse proxy with HTTP 200 (never the old allowlist 403). Evidence:
+`.agent/plans/test-netbird-mesh-ci.*` (workflow copy and run log; the test
+branch was removed afterwards). The earlier run 48402412365 proved the Dex
+exchange only: it used the repo variable `K8S_API_URL` (the prod public
+endpoint), so the apiserver was not reached through the mesh.
+
+Test-workflow gotchas (all hit in that run):
+
+- **Wait for the peer map**: right after `netbird up` the node peer can be
+  absent from the runner's map for ~10 s; connecting immediately gives
+  `No route to host`. Poll `netbird status -d` for the node IP first.
+- **`kube-ca` is base64**: `setup-kube-oidc` interpolates the input straight
+  into `certificate-authority-data`. The `k3s_config` output's
+  `cluster_ca_certificate` is PEM — base64-encode it first, or kubectl
+  fails with `illegal base64 data at input byte 0`.
+- **CI RBAC is namespace-scoped**: `ci-edit` binds the Dex user per
+  namespace (`ci_authorized_namespaces` + repos + ARC). `kubectl get
+  namespaces` is forbidden by design; test inside an authorized namespace.
+- **Local hosts need `/etc/hosts` for dex only**: `dex.<domain>` is not in
+  the mesh DNS zone — point it at the node IP (public ingress).
+  `kube.mesh.<domain>` resolves on the mesh: its A record is
+  Terraform-managed (`netbird_dns_record.kube` in `tf-root-paas`, node peer
+  IP looked up by peer name). The apiserver cert SAN covers
+  `kube.mesh.<domain>`. Trust the pebble root via `NODE_EXTRA_CA_CERTS`
+  (Dex exchange) and `--cacert` (curl).
+- **Never clobber the consumer's prod vars/secrets**: cms-hugo's `DEX_URL`,
+  `K8S_API_URL`, `DEX_CLIENT_*`, `KUBE_CA` point at prod. Inline local
+  values in the temporary workflow and use throwaway secret names.
 
 ## Gotchas
 
