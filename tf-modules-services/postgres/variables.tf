@@ -26,3 +26,10 @@ variable "postgres_storage_class" {
 variable "postgres_persistence_size" {
   default = "512Mi"
 }
+
+# bitnami initdbScripts: filename -> SQL, run as the postgres superuser on
+# FIRST init only (empty PGDATA). Existing PVCs never re-run these.
+variable "postgres_initdb_scripts" {
+  type    = map(string)
+  default = {}
+}

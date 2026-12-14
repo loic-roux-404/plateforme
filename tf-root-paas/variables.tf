@@ -71,6 +71,12 @@ variable "k3s_node_name" {
   type = string
 }
 
+variable "node_hostname" {
+  description = "OS hostname of the node = its NetBird peer name (kube.mesh A record lookup)"
+  type        = string
+  default     = "nixos"
+}
+
 variable "k3s_config" {
   sensitive = true
   type = object({
@@ -117,8 +123,7 @@ variable "services_subdomains" {
     "promtail",
     "prometheus",
     "karma",
-    "supabase",
-    "appsmith"
+    "supabase"
   ]
 }
 
@@ -189,7 +194,7 @@ variable "enable_mesh" {
   type        = bool
   default     = false
   description = <<-EOT
-    Admin UIs (longhorn here, n8n/supabase/appsmith in the apps layer) live on
+    Admin UIs (longhorn here, n8n/supabase/windmill in the apps layer) live on
     <app>.mesh.<paas_base_domain>, served by the NetBird reverse proxy (BYOP
     pod) with NetBird-Only Access (access groups ops/ci). No admin ingress
     exists. It must be true: no environment may run with public admin UIs

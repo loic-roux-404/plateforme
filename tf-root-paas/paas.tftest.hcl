@@ -43,6 +43,24 @@ override_data {
   }
 }
 
+# The node peer lookup feeds the kube.mesh A record; pin both steps (the
+# plural source returns ids only, the singular one the mesh IP).
+override_data {
+  target          = data.netbird_peers.node[0]
+  override_during = plan
+  values = {
+    ids = ["test-node-peer"]
+  }
+}
+
+override_data {
+  target          = data.netbird_peer.node[0]
+  override_during = plan
+  values = {
+    ip = "100.94.0.10"
+  }
+}
+
 # Known ACME URLs: the local env derives them from the mocked cluster IPs,
 # which would make the http data source count unknown at plan time.
 variables {
@@ -99,7 +117,12 @@ run "reverse_proxy_is_the_only_gate" {
 
   assert {
     condition     = length(restful_resource.admin_service) == 4
-    error_message = "one NetBird-Only service per admin UI (longhorn, appsmith, n8n, supabase)."
+    error_message = "one NetBird-Only service per admin UI (longhorn, windmill, n8n, supabase)."
+  }
+
+  assert {
+    condition     = length(netbird_dns_record.kube) == 1 && netbird_dns_record.kube[0].name == "kube.mesh.kube.test" && netbird_dns_record.kube[0].content == "100.94.0.10"
+    error_message = "the kube.mesh A record (kubectl path) must be code-managed and point at the node peer IP."
   }
 
   assert {

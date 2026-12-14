@@ -25,14 +25,11 @@ locals {
       #   n8n      -> self-contained (postgres + valkey)
       #   mail     -> relay only; supabase needs it, so supabase implies it
       #   supabase -> supabase + mail relay
-      #   appsmith -> self-contained (mongodb + postgres + valkey)
+      #   windmill -> self-contained (postgres only)
       enable_n8n        = false
       enable_mail_relay = false
       enable_supabase   = false
-      enable_appsmith   = true
-
-      # single-node VM: a 3-node MongoDB replicaset never converges here
-      appsmith_mongodb_replica_count = 1
+      enable_windmill   = true
     },
   )
 }

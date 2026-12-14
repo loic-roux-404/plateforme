@@ -120,19 +120,13 @@ variable "enable_supabase" {
   default = true
 }
 
-variable "enable_appsmith" {
+variable "enable_windmill" {
   type    = bool
-  default = true
-}
-
-variable "appsmith_mongodb_replica_count" {
-  description = "MongoDB nodes for appsmith: 1 = standalone (local dev), 3 = replicaset"
-  type        = number
-  default     = 3
+  default = false
 }
 
 variable "storage_class" {
-  description = "Kubernetes StorageClass for stateful application PVCs (n8n, supabase, appsmith)"
+  description = "Kubernetes StorageClass for stateful application PVCs (n8n, supabase, windmill)"
   type        = string
   default     = "local-path"
 }

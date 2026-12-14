@@ -46,22 +46,17 @@ module "supabase" {
   github_redirect_allow_list = []
 }
 
-module "appsmith" {
-  source                = "../tf-modules-services/appsmith"
-  count                 = var.enable_appsmith ? 1 : 0
-  storage_class         = var.storage_class
-  mongodb_replica_count = var.appsmith_mongodb_replica_count
+module "windmill" {
+  source        = "../tf-modules-services/windmill"
+  count         = var.enable_windmill ? 1 : 0
+  storage_class = var.storage_class
+  mesh_host     = "windmill.mesh.${var.paas_base_domain}"
 }
 
 output "n8n_encryption_key" {
   description = "n8n credentials encryption key — required to restore imported credentials (see plan C phase 0 dump)"
   value       = var.enable_n8n ? module.n8n[0].n8n_encryption_key : null
   sensitive   = true
-}
-
-output "appsmith_mongodb_info" {
-  value     = var.enable_appsmith ? module.appsmith[0].mongodb_infos : null
-  sensitive = true
 }
 
 output "supabase_dashboard_username" {

@@ -42,7 +42,7 @@ variable "ssh_connection" {
   sensitive = true
   default = {
     private_key = "~/.ssh/id_ed25519"
-    public_key = "~/.ssh/id_ed25519.pub"
+    public_key  = "~/.ssh/id_ed25519.pub"
     user        = "admin"
   }
 }

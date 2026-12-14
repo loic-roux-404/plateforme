@@ -26,7 +26,7 @@ variable "static_clients" {
     public       = bool
   }))
   sensitive = true
-  default = []
+  default   = []
 }
 
 variable "dex_github_orgs" {

@@ -59,7 +59,7 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 │   │   └── local/            # Local libvirt
 │   ├── network/              # Layer 2: DNS, Nix deploy, k3s config fetch
 │   ├── paas/                 # Layer 3: Kubernetes platform (cert-manager, dex, longhorn)
-│   └── apps/                 # Layer 4: Applications (n8n, supabase, appsmith, etc.)
+│   └── apps/                 # Layer 4: Applications (n8n, supabase, windmill, etc.)
 ├── tf-modules-cloud/         # Terraform modules for cloud providers
 │   ├── contabo/              # Contabo VPS module
 │   ├── gandi/                # Gandi DNS module
@@ -78,7 +78,6 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 ├── tf-modules-nix/           # Terraform modules for Nix deployment
 │   └── deploy/               # NixOS deployment via SOPS + SSH
 ├── tf-modules-services/      # Terraform modules for applications
-│   ├── appsmith/             # Appsmith low-code platform
 │   ├── listmonk/             # Newsletter/mailing list
 │   ├── minio/                # (empty, placeholder)
 │   ├── mongodb/              # MongoDB database
@@ -86,7 +85,8 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 │   ├── postgres/             # PostgreSQL database
 │   ├── smtp-relay/           # SMTP relay (postfix)
 │   ├── supabase/             # Supabase backend-as-a-service
-│   └── valkey/               # Valkey (Redis fork) cache
+│   ├── valkey/               # Valkey (Redis fork) cache
+│   └── windmill/             # Windmill code-first workflows and apps
 ├── tf-modules-github/        # Terraform modules for GitHub
 │   ├── repos-config/         # Repository secrets/variables
 │   └── team/                 # Team management
@@ -329,7 +329,7 @@ sudo ps -Ao pid,command | grep '[q]emu-system'    # VM process
 
 ### Generated credentials & outputs
 
-Service modules (supabase, appsmith, listmonk, etc.) often need a generated admin/login credential that the operator must use to sign in. Follow these conventions so the operator never has to ask for them:
+Service modules (supabase, windmill, listmonk, etc.) often need a generated admin/login credential that the operator must use to sign in. Follow these conventions so the operator never has to ask for them:
 
 - **Generate, don't hardcode**: Create admin/login credentials with `random_password` resources in the module, never inline literals. Wire them into the helm `values` / `kubernetes_secret` and re-expose them as `output ... { sensitive = true }` on the module, then thread matching sensitive outputs up through the `tf-root-*` composition module.
 - **Always surface after apply**: After any apply that creates or rotates such outputs, proactively print the exact retrieval command(s) for the operator — do not wait to be asked. Use the standard output one-liner:
@@ -355,7 +355,7 @@ When a service-module apply finishes, verify and report in this order before dec
 
 The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps charts locally:
 
-- **One app per run.** Use the single unit `terragrunt/apps/local`; its `env.hcl` has `enable_n8n` / `enable_mail_relay` / `enable_supabase` / `enable_appsmith` flags — flip exactly one on (supabase also needs `enable_mail_relay`), apply via `paas tg apps/local apply`, verify with the post-apply checklist, then `destroy` before testing the next app. Never enable several apps at once.
+- **One app per run.** Use the single unit `terragrunt/apps/local`; its `env.hcl` has `enable_n8n` / `enable_mail_relay` / `enable_supabase` / `enable_windmill` flags — flip exactly one on (supabase also needs `enable_mail_relay`), apply via `paas tg apps/local apply`, verify with the post-apply checklist, then `destroy` before testing the next app. Never enable several apps at once.
 - **Check headroom first**: `ssh admin@<node_ip> free -m` and `df -h /`. Under ~2 GiB free RAM or ~3 GiB free disk, prune before applying: delete stale pods (`kubectl delete pods -A --field-selector=status.phase!=Running`), then `crictl rmi --prune` on the node (`--runtime-endpoint unix:///run/k3s/containerd/containerd.sock`), then `sudo fstrim -a` — fstrim both frees the VM and shrinks the host qcow2.
 - **Stale state poisons retries**: after a failed atomic helm install, PVCs and old PGDATA survive. Delete the app namespace (`kubectl delete ns <ns>` — force-delete pods first if PVCs stick Terminating) before re-applying; a fresh DB PVC is mandatory when the chart generates random passwords.
 - **Never grow the VM disk.** `disk_size_gib` is capped at 24 GiB by a variable validation — the qcow2 lives on the macOS host disk, so growth fills the laptop. Disk pressure is fixed by pruning, not resizing.
@@ -422,7 +422,7 @@ The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps ch
 
 19. *(Removed 2026-12-13: the admin-host source-IP allowlist was deleted — NetBird identity is the gate. Historical note: unknown ingress-nginx annotation keys are silently ignored, which is why the old gate sent both `allowlist-source-range` and its `whitelist-source-range` alias.)*
 
-20. **supabase's chart Ingress rewrites everything to `/` unless overridden**: the chart default annotation `nginx.ingress.kubernetes.io/rewrite-target: /` must be set to `null`, or every request to the public API lands on Studio. Its Kong Service is `supabase-supabase-kong` (release + `nameOverride`), not `supabase-kong`; and the values key is `ingress.className` (`class` is ignored), as is appsmith's `className`.
+20. **supabase's chart Ingress rewrites everything to `/` unless overridden**: the chart default annotation `nginx.ingress.kubernetes.io/rewrite-target: /` must be set to `null`, or every request to the public API lands on Studio. Its Kong Service is `supabase-supabase-kong` (release + `nameOverride`), not `supabase-kong`; and the values key is `ingress.className` (`class` is ignored).
 
 21. **The prod firewall lists live in two files**: `nixos/contabo.nix` (global lists + the CIDR `extraCommands`) and `nixos/contabo-master-0.nix` (`interfaces.ens18.allowedTCPPorts`). `lib.mkForce` replaces a list, and `interfaces.<name>.*` only adds, so both files must be edited together whenever 6443 enters or leaves the public surface. Leave `nixos/configuration.nix` alone: the local VM reaches its own apiserver through that list.
 
@@ -437,6 +437,10 @@ The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps ch
 26. **CoreDNS rollout deadlock on the single node**: the internal-ca CoreDNS ConfigMap change rolls the deployment; the new pod stays `Pending` (required pod anti-affinity, one node) while the old pod hangs `Terminating` (health-plugin lameduck loop). Cluster DNS then refuses connections and every ACME http-01 self-check times out. Fix: `kubectl delete pod -n kube-system <old-coredns-pod> --force --grace-period=0`; the replacement schedules and the challenges clear on their next retry.
 
 27. **Stuck-Terminating longhorn-manager poisons every PVC operation**: the manager pod serves the `longhorn-admission-webhook` Service; when it hangs `Terminating` (same node-level pattern as pitfall 26) the webhook has no endpoints, PVC deletes/patches hang on `pvc-protection`, and every helm install that needs a PVC times out with pods `Pending: persistentvolumeclaim … is being deleted`. Fix: force-delete the manager pod (daemonset recreates, endpoints return), patch the stale PVC finalizers to null, `helm uninstall` any `pending-install` release left by a killed apply, then re-apply. Never retry the install before clearing the PVCs — the retry budget burns on the same symptom.
+
+28. **Local ACME issuance fails while the Mac is a mesh peer**: pebble runs on the Mac, and NetBird private DNS resolves `*.mesh.kube.test` to the proxy IP — so pebble's http-01 validation hits the reverse proxy (502, or another app's HTML) instead of the ingress solver and every challenge goes `invalid`. The in-cluster self-check still passes (CoreDNS rewrite), which makes it look like a solver bug. Permanent fix (coded): the pebble LaunchDaemon passes `-dnsserver 127.0.0.1:53` — the VA resolves through dnsmasq (whose `address=/kube.test/<kube.addr>` wildcard already answers with the ingress IP), bypassing NetBird's scoped-resolver precedence; needs `make bootstrap` to activate. Until then, or to recover a failed issuance: temporarily pin the mesh hostnames to the ingress IP in `/etc/hosts`, clear the backoff (`kubectl patch certificate <cert> -n netbird --subresource=status --type=merge -p '{"status":{"lastFailureTime":null}}'` + delete the invalid Order), wait for Ready, remove the pins. Prod Let's Encrypt validators are public and unaffected — but mesh SANs still need public resolution there (prod TLS decision, handoff §4a).
+29. **Windmill needs `windmill_admin`/`windmill_user` roles pre-created**: its early migrations create `windmill_admin WITH BYPASSRLS` inside error-swallowing DO blocks, so a non-superuser connection user silently skips them and the first bare GRANT migration fails (`role "windmill_admin" does not exist`). The windmill module passes upstream `init-db-as-superuser.sql` (idempotent) through the postgres module's `postgres_initdb_scripts`. Bitnami chart 18.x traps: the key is `primary.initdb.scripts` (top-level `initdbScripts` is silently ignored), and scripts need `primary.initdb.user/password/existingSecret` to run as superuser over TCP — otherwise psql auth fails and `postgresql_execute` swallows the error. Init scripts only run on a fresh PGDATA: delete the PVC when adding them to an existing release.
+30. **Mesh peers vanish silently; the node key is code-managed**: the proxy's embedded peer is ephemeral — a disconnect (node reboot, pod restart, overnight network reset) deletes it from the account, and the pod can sit `1/1 Running` with a dead management session ("retry silently" in logs, no re-registration). Fix: delete the proxy pod; services follow the account cluster, no Terraform change. The node's SOPS-authored setup key expired the same way (`netbird-wt0-login` fails "setup key is invalid" at boot → `NeedsLogin` → kubectl over mesh dead while direct-IP kubectl still works). The node key is now a reusable, non-expiring `netbird_setup_key.node` in **tf-root-network** (the boot-time consumer; a paas-layer home would cycle network↔paas dependencies), gated by `enable_mesh`. After a key rotation restart `netbird-wt0-login` (it only runs at boot). Re-login creates a NEW peer id/IP — the `kube.mesh` A record (`netbird_dns_record.kube`, paas layer) re-reads it on the next apply. Provider quirk: `data.netbird_peers` returns `ids` only (its `ip` stays null, `hostname` filter matches nothing — filter by `name`); chain `data.netbird_peer` by id for the IP.
 
 ## Environment Variables
 
@@ -494,7 +498,7 @@ make agents-update   # cp .agents/local-skills/agents/*.agent.md -> .github/agen
 | `cloud-enabler` | Bootstrap and provision cloud/libvirt VMs, images, and initial connectivity | Layer-1 (cloud) Terragrunt changes, VM provisioning, image builds |
 | `cloud-architect` | Plan cross-layer infrastructure and application architecture, and prepare validated deployment, rollback, and release plans | New features, environment changes, ADRs, design docs, and exact preflight/execution steps for operators |
 | `platform-implementer` | Implement configurations across SOPS, Terragrunt, Terraform, and providers | Approved implementation tasks that touch multiple layers |
-| `service-deployer` | Deploy and operate helm-based Kubernetes services serving direct business cases (n8n, supabase, appsmith, listmonk, smtp-relay, postgres, valkey, mongodb, minio) | Add/tune/debug service modules under `tf-modules-services/` and `tf-root-apps`, layer-4 (apps) Terragrunt changes |
+| `service-deployer` | Deploy and operate helm-based Kubernetes services serving direct business cases (n8n, supabase, windmill, listmonk, smtp-relay, postgres, valkey, mongodb, minio) | Add/tune/debug service modules under `tf-modules-services/` and `tf-root-apps`, layer-4 (apps) Terragrunt changes |
 | `architecture-reviewer` | Review platform boundaries, dependencies, resilience, security, and tradeoffs | Design decisions and architecture-level change review |
 | `iac-reviewer` | Review Terraform, Terragrunt, Nix, Helm, Kubernetes, and SOPS secret-wiring plans or diffs | After infrastructure changes or before apply |
 | `nix-maintainer` | Maintain and debug Nix, nix-darwin, and NixOS configs | Nix evals, builds, store analysis, option lookups |

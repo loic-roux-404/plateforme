@@ -3,13 +3,13 @@ variable "gandi_token" {
 }
 
 variable "domain" {
-  type    = string
+  type = string
 }
 
 variable "target_ip" {
   type = string
-    validation {
-    condition = var.target_ip != ""
+  validation {
+    condition     = var.target_ip != ""
     error_message = "Empty Ip address"
   }
 }

@@ -26,7 +26,7 @@ Light router + general default agent. Delegate to specialist when task matches. 
 | Cloud/libvirt VM provisioning, images, initial connectivity, layer-1 Terragrunt | `cloud-enabler` | Files changed, commands run, validation status |
 | Cross-layer design, ADRs, architecture plans, new features; deployment / rollback / release preflight plans | `cloud-architect` | Plan / ADR / design doc, or exact execution steps + risks |
 | Approved multi-layer implementation (SOPS, Terragrunt, Terraform, providers) | `platform-implementer` | Implemented files + validation |
-| Helm services serving business cases (n8n, supabase, appsmith, listmonk, smtp-relay, postgres, valkey, mongodb, minio) | `service-deployer` | Changed module values, release status |
+| Helm services serving business cases (n8n, supabase, windmill, listmonk, smtp-relay, postgres, valkey, mongodb, minio) | `service-deployer` | Changed module values, release status |
 | Nix / NixOS / nix-darwin / home-manager, builds, eval errors, option lookups | `nix-maintainer` | Fix + commands run + validation |
 | Architecture / design review | `architecture-reviewer` | Review verdict + findings |
 | IaC / diff / secret-wiring review before apply | `iac-reviewer` | Review verdict + findings |

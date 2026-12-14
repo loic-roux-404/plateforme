@@ -5,7 +5,7 @@ data "github_organization" "org" {
 locals {
   users = {
     for _, member in data.github_organization.org.users :
-    member.login => member.login 
+    member.login => member.login
     if contains(var.roles, lower(member.role))
   }
 }

@@ -24,8 +24,8 @@ variable "chart_version" {
 
 variable "ingress_annotations" {
   description = "nginx-ingress annotations gating the admin Ingress (the NetBird mesh source-range allowlist)"
-  type = map(string)
-  default = {}
+  type        = map(string)
+  default     = {}
 }
 
 variable "listmonk_smtp_main_host" {
