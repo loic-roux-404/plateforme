@@ -179,7 +179,11 @@ with config.paas;
       curl -sk https://localhost:15000/roots/0 -o /tmp/pebble-ca.pem && break
       sleep 1
     done
-    security add-trusted-cert -d -r trustAsRoot -k /Library/Keychains/System.keychain /tmp/pebble-ca.pem
+    # trustRoot, NOT trustAsRoot: the pebble root is self-signed, and
+    # SecTrustSettingsSetTrustSettings rejects trustAsRoot for self-signed
+    # certs ("parameters not valid") — the cert lands in the keychain but
+    # stays UNTRUSTED, breaking oidc-login/curl against every pebble cert.
+    security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain /tmp/pebble-ca.pem
   '';
 
   environment.etc."libvirt/libvirtd.conf".text = ''

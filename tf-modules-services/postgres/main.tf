@@ -26,6 +26,8 @@ resource "helm_release" "postgresql" {
         password = random_password.postgres_password.result
       }
       primary = {
+        # chart default nano preset (192Mi limit) OOMKills postgres under load
+        resourcesPreset = "medium"
         persistence = {
           enabled        = true
           size           = var.postgres_persistence_size
@@ -47,6 +49,78 @@ resource "helm_release" "postgresql" {
       }
     })
   ]
+}
+
+# bitnami runs initdb scripts on FIRST init only (empty PGDATA). This Job
+# re-runs the same chart ConfigMap against the live database whenever the
+# script content changes, so existing PVCs converge too — scripts must be
+# idempotent. Jobs are immutable: the content hash in the name makes terraform
+# replace the Job on change. ON_ERROR_STOP surfaces failures the bitnami
+# initdb path swallows.
+resource "kubernetes_job_v1" "initdb" {
+  count = length(var.postgres_initdb_scripts) > 0 ? 1 : 0
+
+  metadata {
+    name      = "${var.postgres_service_name}-init-${substr(sha256(jsonencode(var.postgres_initdb_scripts)), 0, 8)}"
+    namespace = var.postgres_namespace
+  }
+
+  spec {
+    backoff_limit = 2
+    template {
+      metadata {}
+      spec {
+        restart_policy = "Never"
+        container {
+          name              = "psql"
+          image             = "bitnami/postgresql:latest"
+          image_pull_policy = "IfNotPresent"
+          command           = ["/bin/bash", "-ec", "for f in /scripts/*.sql; do psql -v ON_ERROR_STOP=1 -f \"$f\"; done"]
+
+          env {
+            name  = "PGHOST"
+            value = var.postgres_service_name
+          }
+          env {
+            name  = "PGUSER"
+            value = "postgres"
+          }
+          env {
+            name  = "PGDATABASE"
+            value = var.postgres_db
+          }
+          env {
+            name = "PGPASSWORD"
+            value_from {
+              secret_key_ref {
+                name = var.postgres_service_name
+                key  = "postgres-password"
+              }
+            }
+          }
+
+          volume_mount {
+            name       = "scripts"
+            mount_path = "/scripts"
+            read_only  = true
+          }
+        }
+        volume {
+          name = "scripts"
+          config_map {
+            name = "${var.postgres_service_name}-init-scripts"
+          }
+        }
+      }
+    }
+  }
+
+  wait_for_completion = true
+  timeouts {
+    create = "5m"
+  }
+
+  depends_on = [helm_release.postgresql]
 }
 
 data "kubernetes_service_v1" "postgresql" {

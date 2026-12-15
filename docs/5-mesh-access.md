@@ -207,7 +207,7 @@ Troubleshooting, in order of likelihood:
 | `dig` returns the public IP or nothing | daemon down, or peer not in `ops`/`ci` | `sudo netbird up`; check group membership in the dashboard |
 | curl/browser hangs, `netbird status` not Connected | daemon stopped (reboot) | `sudo netbird up` |
 | 403 from the proxy | peer connected but outside `ops`/`ci` | add the peer to the group (Terraform for operator machines) |
-| TLS "unable to get local issuer" locally | keychain trusts a stale pebble CA | re-import the root: `curl -sk https://192.168.2.1:15000/roots/0 > /tmp/pebble-ca.pem && sudo security add-trusted-cert -d -r trustAsRoot -k /Library/Keychains/System.keychain /tmp/pebble-ca.pem` |
+| TLS "unable to get local issuer" locally | keychain trusts a stale pebble CA | re-import the root: `curl -sk https://192.168.2.1:15000/roots/0 > /tmp/pebble-ca.pem && sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain /tmp/pebble-ca.pem` (`trustRoot`, not `trustAsRoot` — the latter is rejected for self-signed certs and leaves the root untrusted; macOS shows a GUI authorization dialog, approve it) |
 | 404 on a mesh host | you are off-mesh (public ingress has no admin Ingress) | join the mesh; 404 off-mesh is the design |
 | 502 from the proxy | the app behind the service is not deployed | apply the apps layer for that app |
 | ACME challenges `invalid`, pebble got 502 or wrong-app HTML | the Mac is a mesh peer: NetBird DNS sends pebble's validation to the proxy, not the ingress solver | temporarily pin the mesh hosts to the ingress IP in `/etc/hosts`, clear the cert backoff (AGENTS pitfall 28), reissue, remove the pins |

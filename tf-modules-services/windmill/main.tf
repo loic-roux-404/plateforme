@@ -29,6 +29,9 @@ locals {
     GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO windmill_user;
     ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO windmill_user;
     ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO windmill_user;
+    -- pgvector (bundled in the bitnami image); scripts run against the
+    -- windmill database as the postgres superuser, so no \connect needed.
+    CREATE EXTENSION IF NOT EXISTS vector;
   SQL
 }
 

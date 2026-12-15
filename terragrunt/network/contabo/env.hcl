@@ -10,8 +10,14 @@ locals {
     machine = local.dependencies.dependency.cloud.outputs
     paas_base_domain = local.secret_vars.paas_base_domain
     gandi_token = local.secret_vars.gandi_token
-    nix_flake = "${local.flake_dir}#deploy-contabo"
+    # NIX_FLAKE_ATTR=deploy-bootstrap-contabo: prod destroy/reapply window —
+    # apiserver structured authn off while dex does not exist (pitfall 11).
+    nix_flake = "${local.flake_dir}#${get_env("NIX_FLAKE_ATTR", "deploy-contabo")}"
     nix_flake_reset = "${local.flake_dir}#initial-contabo"
+    # Mesh enrolment: the node setup key is code-managed in tf-root-network
+    # (reusable, non-expiring); needs the NetBird Management PAT.
+    enable_mesh       = true
+    netbird_api_token = try(local.secret_vars.netbird_api_token, "")
     additional_domains = local.secret_vars.additional_domains
     object_storage = local.dependencies.dependency.cloud.outputs.object_storage
     # Plan C: the node enrols with this NetBird setup key (empty = the mesh login
