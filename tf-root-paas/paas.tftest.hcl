@@ -176,6 +176,36 @@ run "login_command_joins_the_mesh" {
   }
 }
 
+# Regression: with the GitHub integration AND the mesh on, repo_secrets
+# carries sensitive values (Dex client secret, NetBird CI key). The pair
+# maps feeding for_each must stay non-sensitive (nonsensitive(keys(...)))
+# or the plan dies with "Invalid for_each argument ... has a sensitive value".
+run "github_fanout_survives_sensitive_secrets" {
+  command = plan
+
+  variables {
+    enable_mesh               = true
+    enable_github_integration = true
+    netbird_api_token         = "test-token"
+    github_token              = "test-gh-token"
+  }
+
+  override_data {
+    target          = module.github_org_repos_config[0].data.github_organization.org
+    override_during = plan
+    values = {
+      repositories = ["org-404/cms-hugo"]
+    }
+  }
+
+  # The plan completing IS the regression proof: a sensitive for_each map
+  # fails the run before any assertion. The output pins the fan-out target.
+  assert {
+    condition     = contains(module.github_org_repos_config[0].repositories, "cms-hugo")
+    error_message = "repo secrets must fan out to cms-hugo with the mesh on (sensitive for_each regression)."
+  }
+}
+
 run "ci_key_needs_only_the_mesh_and_the_token" {
   command = plan
 

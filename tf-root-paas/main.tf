@@ -286,14 +286,20 @@ data "netbird_peers" "node" {
 }
 
 # the plural data source returns ids only (ip stays null); the singular
-# one resolves the peer's mesh IP
+# one resolves the peer's mesh IP. Before node enrolment (and on a destroy
+# with no peer) ids is null — gate the chain instead of indexing null.
+# Phase order: enrol the node (network layer + wt0 login) BEFORE paas apply.
+locals {
+  node_peer_id = local.mesh_on ? try(data.netbird_peers.node[0].ids[0], null) : null
+}
+
 data "netbird_peer" "node" {
-  count = local.mesh_on ? 1 : 0
-  id    = data.netbird_peers.node[0].ids[0]
+  count = local.node_peer_id != null ? 1 : 0
+  id    = local.node_peer_id
 }
 
 resource "netbird_dns_record" "kube" {
-  count   = local.mesh_on ? 1 : 0
+  count   = length(data.netbird_peer.node) > 0 ? 1 : 0
   zone_id = netbird_dns_zone.mesh[0].id
   # the API wants the FQDN, not the relative label ("record name does not
   # belong to zone" otherwise)
