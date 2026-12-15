@@ -135,8 +135,11 @@ ${lib.optionalString config.paas.kube.importLocalAcmeCa (
     kubelet-arg:
       - "image-gc-high-threshold=70"
       - "image-gc-low-threshold=60"
-    node-taint:
-      - "CriticalAddonsOnly=true:NoExecute"
+    # NO node-taint here: rke2 applies register-with-taints only at FIRST
+    # registration. A node registered straight into the deploy config (wipe +
+    # rebuild, Contabo reinstall) would keep CriticalAddonsOnly forever — the
+    # helm-install jobs and every app pod lack that toleration and stay
+    # Pending. Single-node cluster: everything must schedule.
     tls-san:
       - "${kube.serviceIp}"
       # - "${config.networking.hostName}" perhaps re enable once wireguard is ready.

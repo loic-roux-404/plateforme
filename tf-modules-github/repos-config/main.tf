@@ -10,9 +10,13 @@ locals {
 
   repo_names = [for repo in local.all_repo_names : repo if !(contains(var.ignored_repos, repo))]
 
+  # for_each rejects sensitive maps ("has a sensitive value"), and ranging
+  # over a sensitive map — or even keys() of one — taints the pair map.
+  # nonsensitive() the NAME lists only (repo/secret/variable names are not
+  # secret); the values stay sensitive and are read in the resources below.
   repo_secret_pairs = merge([
     for repo in local.repo_names : {
-      for secret_name, secret_value in var.repo_secrets : "${repo}__${secret_name}" => {
+      for secret_name in nonsensitive(keys(var.repo_secrets)) : "${repo}__${secret_name}" => {
         repository  = repo
         secret_name = secret_name
       }
@@ -21,18 +25,18 @@ locals {
 
   repo_variable_pairs = merge([
     for repo in local.repo_names : {
-      for variable_name, variable_value in var.repo_variables : "${repo}__${variable_name}" => {
+      for variable_name in nonsensitive(keys(var.repo_variables)) : "${repo}__${variable_name}" => {
         repository    = repo
         variable_name = variable_name
       }
     }
   ]...)
   per_repo_variable_pairs = merge([
-    for repo, variables in var.per_repo_variables : {
-      for variable_name, variable_value in variables : "${repo}__${variable_name}" => {
+    for repo in nonsensitive(keys(var.per_repo_variables)) : {
+      for variable_name in nonsensitive(keys(var.per_repo_variables[repo])) : "${repo}__${variable_name}" => {
         repository    = repo
         variable_name = variable_name
-        value         = variable_value
+        value         = var.per_repo_variables[repo][variable_name]
       }
     } if contains(local.repo_names, repo)
   ]...)

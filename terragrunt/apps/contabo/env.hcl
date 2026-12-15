@@ -13,5 +13,8 @@ locals {
       enable_supabase   = false
       enable_mail_relay = false
       enable_windmill   = true
+      # The pre-mesh paas state has no enable_mesh output; the apps gate must
+      # not block the teardown. The re-applied paas layer outputs true anyway.
+      enable_mesh = true
     })
 }

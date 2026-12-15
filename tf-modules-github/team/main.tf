@@ -24,5 +24,7 @@ resource "github_team_membership" "team_members" {
 }
 
 output "team_name" {
-  value = github_team.the_team.name
+  # var, not the resource attribute: identical value but known at plan/import
+  # time — consumers use it in for_each keys (dex_github_cluster_admin).
+  value = var.github_team
 }
