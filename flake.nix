@@ -121,14 +121,17 @@
 
       nixosAllModules = rec {
         default = attrValues self.nixosModules;
+        # bootstrap part: apiserver structured authn OFF — the dex issuer only
+        # exists after the paas layer (see paas.kube.apiserverOidcAuthn).
+        # Merged into both initial images and both deploy-bootstrap attrs.
+        bootstrap = { paas.kube.apiserverOidcAuthn = false; };
         contabo = default ++ [ ./nixos/contabo.nix ];
         # local (libvirt) images: static IP + pebble CA import — see nixos/local.nix
         local = default ++ [ ./nixos/local.nix ];
         deploy = local ++ [ ./nixos/deploy.nix ];
-        # bootstrap phase: same as deploy but WITHOUT the apiserver structured
-        # authn (dex does not exist yet — see paas.kube.apiserverOidcAuthn)
-        deployBootstrap = deploy ++ [{ paas.kube.apiserverOidcAuthn = false; }];
-        deployContabo = default ++ [ ./nixos/deploy.nix ./nixos/contabo.nix ];
+        deployBootstrap = deploy ++ [ bootstrap ];
+        deployContabo = default ++ [ ./nixos/deploy.nix ./nixos/contabo.nix ./nixos/contabo-master-0.nix ];
+        deployBootstrapContabo = deployContabo ++ [ bootstrap ];
       };
 
       darwinModules = {
@@ -207,7 +210,7 @@
 
           initial = nixosSystem {
             inherit system specialArgs;
-            modules = self.nixosAllModules.local;
+            modules = self.nixosAllModules.local ++ [ self.nixosAllModules.bootstrap ];
           };
 
           deploy = nixosSystem {
@@ -227,15 +230,22 @@
           initial-contabo = nixosSystem {
             specialArgs = specialArgsX64;
             system = "x86_64-linux";
-            modules = self.nixosAllModules.contabo;
+            modules = self.nixosAllModules.contabo ++ [ self.nixosAllModules.bootstrap ];
           };
 
           deploy-contabo = nixosSystem {
             specialArgs = specialArgsX64;
             system = "x86_64-linux";
-            modules = self.nixosAllModules.deployContabo ++ [
-              ./nixos/contabo-master-0.nix
-            ];
+            modules = self.nixosAllModules.deployContabo;
+          };
+
+          # contabo bootstrap phase: same as deploy-contabo but WITHOUT the
+          # apiserver structured authn (prod destroy/reapply window — dex does
+          # not exist yet, see paas.kube.apiserverOidcAuthn)
+          deploy-bootstrap-contabo = nixosSystem {
+            specialArgs = specialArgsX64;
+            system = "x86_64-linux";
+            modules = self.nixosAllModules.deployBootstrapContabo;
           };
 
           ## Docker configurations

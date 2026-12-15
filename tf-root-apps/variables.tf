@@ -103,11 +103,11 @@ variable "smtp_main_password" {
   sensitive   = true
 }
 
-# Per-app switches so a local unit can run one stack at a time (RAM);
-# contabo keeps every app enabled by default.
+# Per-app switches so a local unit can run one stack at a time (RAM).
+# n8n is off by default in every environment: windmill covers its use cases.
 variable "enable_n8n" {
   type    = bool
-  default = true
+  default = false
 }
 
 variable "enable_mail_relay" {
