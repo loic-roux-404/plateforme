@@ -3,5 +3,8 @@ terraform {
     helm = {
       source = "hashicorp/helm"
     }
+    restful = {
+      source = "magodo/restful"
+    }
   }
 }

@@ -21,9 +21,33 @@ variable "postgres_persistence_size" {
 }
 
 variable "enable_extra" {
-  description = "windmill-extra pod (LSP code completion, multiplayer editing, debugger) — off by default to fit the local VM"
+  description = "windmill-extra pod (LSP code completion, multiplayer editing, debugger) — off by default to fit the local VM. Also gates the public websocket ingress."
   type        = bool
   default     = false
+}
+
+variable "ws_public_host" {
+  description = "Public hostname of the websocket ingress (LSP + debugger). The mesh UI reaches it through the ws_base_url instance setting. Empty disables the ingress."
+  type        = string
+  default     = ""
+}
+
+variable "cert_manager_cluster_issuer" {
+  description = "ClusterIssuer that issues the websocket ingress TLS certificate"
+  type        = string
+  default     = ""
+}
+
+variable "k8s_ingress_class" {
+  description = "Public ingress class for the websocket ingress"
+  type        = string
+  default     = "nginx"
+}
+
+variable "superadmin_secret" {
+  description = "SUPERADMIN_SECRET for the windmill server pod; the same value authenticates the restful provider in tf-root-apps as a full superadmin."
+  type        = string
+  sensitive   = true
 }
 
 variable "app_resources" {

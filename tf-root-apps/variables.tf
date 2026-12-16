@@ -125,6 +125,40 @@ variable "enable_windmill" {
   default = false
 }
 
+variable "enable_litellm" {
+  description = "Shared LiteLLM gateway (CI + operator LLM traffic). Public host, generated master-key auth, no admin UI."
+  type        = bool
+  default     = false
+}
+
+# Provider keys for the litellm gateway. Top-level keys in the SOPS env YAML
+# (same names as darwin.yaml) land here by variable-name match. Defaults keep
+# environments without them plan-safe; the module rejects empty keys when
+# enable_litellm is true.
+variable "opencode_api_key" {
+  type      = string
+  sensitive = true
+  default   = ""
+}
+
+variable "zai_api_key" {
+  type      = string
+  sensitive = true
+  default   = ""
+}
+
+variable "alibaba_token_api_key" {
+  type      = string
+  sensitive = true
+  default   = ""
+}
+
+variable "windmill_enable_extra" {
+  description = "windmill-extra pod (LSP, debugger) and its public websocket ingress. Off by default to fit the local VM; contabo turns it on."
+  type        = bool
+  default     = false
+}
+
 variable "storage_class" {
   description = "Kubernetes StorageClass for stateful application PVCs (n8n, supabase, windmill)"
   type        = string

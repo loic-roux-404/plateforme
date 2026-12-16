@@ -78,6 +78,7 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 ├── tf-modules-nix/           # Terraform modules for Nix deployment
 │   └── deploy/               # NixOS deployment via SOPS + SSH
 ├── tf-modules-services/      # Terraform modules for applications
+│   ├── litellm/              # Shared LLM gateway (nix-built image, CI-pushed to GHCR latest)
 │   ├── listmonk/             # Newsletter/mailing list
 │   ├── minio/                # (empty, placeholder)
 │   ├── mongodb/              # MongoDB database

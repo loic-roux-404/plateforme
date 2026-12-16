@@ -1,0 +1,37 @@
+variable "litellm_hostname" {
+  description = "Public hostname of the gateway. No admin UI exists (DISABLE_ADMIN_UI); every LLM route authenticates with the generated master key — same pattern as the Supabase API routes."
+  type        = string
+}
+
+variable "cert_manager_cluster_issuer" {
+  type = string
+}
+
+variable "k8s_ingress_class" {
+  type    = string
+  default = "nginx"
+}
+
+variable "image" {
+  description = "Gateway image built from nixpkgs/litellm-gateway.nix; CI (.github/workflows/litellm-image.yml) keeps only the latest tag."
+  type        = string
+  default     = "ghcr.io/loic-roux-404/plateforme/litellm:latest"
+}
+
+variable "opencode_api_key" {
+  description = "OpenCode Zen API key (top-level SOPS env YAML key, same name as darwin.yaml)"
+  type        = string
+  sensitive   = true
+}
+
+variable "zai_api_key" {
+  description = "Z.ai coding plan API key (top-level SOPS env YAML key)"
+  type        = string
+  sensitive   = true
+}
+
+variable "alibaba_token_api_key" {
+  description = "Alibaba token plan API key (top-level SOPS env YAML key)"
+  type        = string
+  sensitive   = true
+}
