@@ -18,6 +18,20 @@ variable "image" {
   default     = "ghcr.io/loic-roux-404/plateforme/litellm:latest"
 }
 
+# GHCR pull credentials for the (private) gateway package. Same credentials
+# the root already uses for ghcr OCI helm registries. Empty = no pull secret
+# (works only if the package is public).
+variable "registry_username" {
+  type    = string
+  default = ""
+}
+
+variable "registry_password" {
+  type      = string
+  sensitive = true
+  default   = ""
+}
+
 variable "opencode_api_key" {
   description = "OpenCode Zen API key (top-level SOPS env YAML key, same name as darwin.yaml)"
   type        = string

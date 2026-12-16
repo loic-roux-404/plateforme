@@ -36,6 +36,28 @@ resource "kubernetes_secret_v1" "litellm" {
   }
 }
 
+resource "kubernetes_secret_v1" "registry" {
+  count = var.registry_password != "" ? 1 : 0
+
+  metadata {
+    name      = "litellm-ghcr"
+    namespace = kubernetes_namespace_v1.litellm.metadata[0].name
+  }
+
+  type = "kubernetes.io/dockerconfigjson"
+  data = {
+    ".dockerconfigjson" = jsonencode({
+      auths = {
+        "ghcr.io" = {
+          username = var.registry_username
+          password = var.registry_password
+          auth     = base64encode("${var.registry_username}:${var.registry_password}")
+        }
+      }
+    })
+  }
+}
+
 resource "kubernetes_deployment_v1" "litellm" {
   metadata {
     name      = "litellm"
@@ -65,6 +87,13 @@ resource "kubernetes_deployment_v1" "litellm" {
       }
 
       spec {
+        dynamic "image_pull_secrets" {
+          for_each = kubernetes_secret_v1.registry[*].metadata[0].name
+          content {
+            name = image_pull_secrets.value
+          }
+        }
+
         container {
           name              = "litellm"
           image             = var.image

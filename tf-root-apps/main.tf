@@ -78,6 +78,8 @@ module "litellm" {
   opencode_api_key            = var.opencode_api_key
   zai_api_key                 = var.zai_api_key
   alibaba_token_api_key       = var.alibaba_token_api_key
+  registry_username           = var.github_username
+  registry_password           = var.github_token
 }
 
 output "litellm_master_key" {
