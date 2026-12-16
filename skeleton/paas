@@ -21,7 +21,8 @@
 #                           cloud), drop the built image + terragrunt caches, then
 #                           nix store gc — reclaim a full stack's disk
 #                           (env ∈ local|contabo, default local; non-local needs --yes)
-#   paas login              kubectl OIDC setup (needs the paas layer applied)
+#   paas login [env]        kubectl OIDC setup (needs the paas layer applied;
+#                           env ∈ local|contabo, default local)
 #   paas ssh [env] [args…]  ssh admin@<node_ip> from the cloud/<env> state
 #                           (env ∈ local|contabo, default local; args pass to ssh)
 # Every command works through nix too (run from the wrapper dir):
@@ -33,7 +34,7 @@
 set -Eeuo pipefail
 
 # TEMPLATE_ROOT = where this script (and the template tree) lives — nix store
-# when run via `nix run …#paas`, example/ in a checkout.
+# when run via `nix run …#paas`, skeleton/ in a checkout.
 TEMPLATE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Ops commands (tg/build/doctor/reset) run against the WRAPPER repo:
@@ -104,19 +105,25 @@ cmd_tg() {
 }
 
 cmd_login() {
-  [[ -f "$ROOT/terragrunt/paas/local/terragrunt.hcl" ]] \
-    || die "login needs the paas layer (terragrunt/paas/local unit missing)"
+  local env=local
+  if [[ ${1:-} == local || ${1:-} == contabo ]]; then env="$1"; shift; fi
+  [[ -f "$ROOT/terragrunt/paas/$env/terragrunt.hcl" ]] \
+    || die "login needs the paas layer (terragrunt/paas/$env unit missing)"
   local cmd
-  cmd="$(cmd_tg paas/local output -json oidc_login_setup_command_ops | jq -r '. // empty')"
+  cmd="$(cmd_tg "paas/$env" output -json oidc_login_setup_command_ops | jq -r '. // empty')"
   [[ -n $cmd ]] || die "no OIDC login output — Dex is the only kube login method; apply the paas layer first"
   log "configuring kubectl context plateforme"
   eval "$cmd"
 }
 
+# unit name → state env dir: contabo units run with env=prod (ENV_NAME default)
+state_env() { [[ $1 == contabo ]] && echo prod || echo "$1"; }
+
 cmd_ssh() {
   local env=local
   if [[ ${1:-} == local || ${1:-} == contabo ]]; then env="$1"; shift; fi
-  local state="$ROOT/terragrunt/.terragrunt/$env/cloud/$env/terraform.tfstate"
+  local state
+  state="$ROOT/terragrunt/.terragrunt/$(state_env "$env")/cloud/$env/terraform.tfstate"
   [[ -f $state ]] || die "no cloud/$env state — run: paas tg cloud/$env apply"
   local ip
   ip="$(jq -r '.outputs.node_ip.value // empty' "$state")"
@@ -221,11 +228,12 @@ cmd_down() {
   # apps/paas/network resources all live inside the VM (k8s): once the cloud
   # layer is empty their states are stale history and destroy cannot resolve
   # its dependency outputs anymore. shortcut: assumes the VM is tf-managed.
-  local cloud_state="$ROOT/terragrunt/.terragrunt/$env/cloud/$env/terraform.tfstate" vm_gone=0
+  local cloud_state vm_gone=0
+  cloud_state="$ROOT/terragrunt/.terragrunt/$(state_env "$env")/cloud/$env/terraform.tfstate"
   if [[ ! -f $cloud_state ]] || grep -q '"resources": \[\]' "$cloud_state"; then vm_gone=1; fi
   # reverse dependency order; a layer with no state was never applied
   for layer in apps paas network cloud; do
-    state="$ROOT/terragrunt/.terragrunt/$env/$layer/$env/terraform.tfstate"
+    state="$ROOT/terragrunt/.terragrunt/$(state_env "$env")/$layer/$env/terraform.tfstate"
     if [[ ! -f $state ]]; then log "$layer/$env: no state — skip"; continue; fi
     if grep -q '"resources": \[\]' "$state"; then log "$layer/$env: nothing applied — skip"; continue; fi
     # local only: contabo's network layer owns real DNS records — never skip it
@@ -276,9 +284,20 @@ cmd_init() {
   # always refresh the deployment assets
   cp "$ROOT/paas" "$dest/paas" && chmod +x "$dest/paas"
   mkdir -p "$dest/terragrunt"
-  cp -R "$ROOT/terragrunt/." "$dest/terragrunt/"
+  # Structure always refreshes (golden source: skeleton/terragrunt); env.hcl
+  # is OPERATOR DATA — install only when absent, report drift otherwise.
   # NOTE: never touch $dest/terragrunt/.terragrunt (terraform STATE) or cache
   # here — re-running init on a live wrapper must keep its state.
+  local f
+  while IFS= read -r f; do
+    if [[ $f == */env.hcl && -e "$dest/terragrunt/$f" ]]; then
+      cmp -s "$ROOT/terragrunt/$f" "$dest/terragrunt/$f" \
+        || log "kept your terragrunt/$f — template changed; merge by hand: diff \"$ROOT/terragrunt/$f\" \"$dest/terragrunt/$f\""
+      continue
+    fi
+    mkdir -p "$(dirname "$dest/terragrunt/$f")"
+    cp "$ROOT/terragrunt/$f" "$dest/terragrunt/$f"
+  done < <(cd "$ROOT/terragrunt" && find . -type f | sed 's|^\./||')
   # first init: bring the rest of the wrapper template; NEVER overwrite files
   # that already exist (live wrapper values stay untouched)
   local f

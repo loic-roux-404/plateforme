@@ -24,7 +24,7 @@ terraform {
     "secrets",
     "secrets-skeleton",
     "docs",
-    "example",
+    "skeleton",
     "nixos",
     "nixos-darwin",
     "nixos-options",

@@ -183,7 +183,7 @@
       baseSystem:
       let
         pkgs = import inputs.nixpkgs-srvos (nixpkgsDefaults // { system = baseSystem; });
-        # paas CLI + example wrapper template (nixpkgs/paas-cli.nix).
+        # paas CLI + skeleton wrapper template (nixpkgs/paas-cli.nix).
         # `nix run …#paas -- init <dir>` bootstraps a wrapper — no plateforme
         # checkout needed (see docs/4-distribution.md).
         paasCli = pkgs.callPackage ./nixpkgs/paas-cli.nix { };

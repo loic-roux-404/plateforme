@@ -1,19 +1,19 @@
-# Example: bootstrap the stack as a new user
+# Skeleton: bootstrap the stack as a new user
 
 The public plateforme flake builds the macOS control host (nix-darwin) and
 the NixOS VM images, but takes **no secrets input**. Your secrets live in a
 private wrapper repo that pins plateforme and injects your SOPS file at
-build time — the [example/](../example/) directory in this repository is the
+build time — the [skeleton/](../skeleton/) directory in this repository is the
 template for that wrapper.
 
-Full walkthrough: [example/README.md](../example/README.md).
+Full walkthrough: [skeleton/README.md](../skeleton/README.md).
 
 ## Summary
 
 ```
 your-dir/
 ├── plateforme/   # public clone (this repo)
-└── secrets/      # copy of example/, your private wrapper repo
+└── secrets/      # copy of skeleton/, your private wrapper repo
 ```
 
 1. **Create the wrapper**: `mkdir secrets && cd secrets && git init`, then
@@ -43,9 +43,9 @@ your-dir/
 
 ## Validate the template
 
-`example/test.sh` reproduces a fresh user (throwaway age key, dummy secrets)
+`skeleton/test.sh` reproduces a fresh user (throwaway age key, dummy secrets)
 and builds the darwin closure — no switch, safe to run anytime:
 
 ```bash
-nix shell nixpkgs#sops nixpkgs#age -c ./example/test.sh
+nix shell nixpkgs#sops nixpkgs#age -c ./skeleton/test.sh
 ```

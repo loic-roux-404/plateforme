@@ -52,14 +52,10 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 ├── secrets/                  # GITIGNORED real dir (nested clone of org-404/secrets):
 │                              #   the private wrapper repo — authoring copy for
 │                              #   secrets + wrapper flake (bootstrap)
-├── nixpkgs/paas-cli.nix      # paas CLI + example wrapper template (packaged)
-├── terragrunt/               # Terragrunt environment configs
-│   ├── cloud/                # Layer 1: VM provisioning
-│   │   ├── contabo/          # Contabo VPS
-│   │   └── local/            # Local libvirt
-│   ├── network/              # Layer 2: DNS, Nix deploy, k3s config fetch
-│   ├── paas/                 # Layer 3: Kubernetes platform (cert-manager, dex, longhorn)
-│   └── apps/                 # Layer 4: Applications (n8n, supabase, windmill, etc.)
+├── nixpkgs/paas-cli.nix      # paas CLI + skeleton wrapper template (packaged)
+├── terragrunt/               # VESTIGIAL stubs (dependencies.hcl only) — all
+│                              #   units live in skeleton/ (golden source) and
+│                              #   the wrapper (deployment copy + state)
 ├── tf-modules-cloud/         # Terraform modules for cloud providers
 │   ├── contabo/              # Contabo VPS module
 │   ├── gandi/                # Gandi DNS module
@@ -99,10 +95,12 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 │   ├── tf-root-network/      # Network layer composition
 │   ├── tf-root-paas/         # PaaS layer composition
 │   └── tf-root-apps/         # Apps layer composition
-├── example/                  # Template of the private wrapper repo (secrets
-│                              #   model): users copy it out to bootstrap —
-│                              #   includes `paas` script + terragrunt/ units
-│                              #   (cloud+network; paas/apps = milestone 2)
+├── skeleton/                  # GOLDEN SOURCE of the private wrapper repo:
+│                              #   `paas` script + terragrunt/ unit templates
+│                              #   (cloud/network/paas/apps × local/contabo).
+│                              #   `paas init` installs it; wrapper `make
+│                              #   update` re-syncs it from the locked pin
+│                              #   (env.hcl preserved — operator data)
 └── docs/                     # MkDocs documentation
     ├── 5-mesh-access.md      #   NetBird admin access (reverse-proxy direction)
     ├── 6-nix-options.md      #   paas.* NixOS options reference (mesh enrolment, SSH gate)
@@ -192,41 +190,33 @@ terraform -chdir=/tmp/paas-tf-root/tf-root-paas init -backend=false && terraform
 
 ### Terragrunt (4-layer apply sequence)
 
-> **Wrapper-first (2026-11)**: canonical deployment runs from the **private
-> wrapper repo** via its `paas` script (`paas build|tg <layer>|doctor|reset|down|init`)
-> or Makefile targets, pinned by the wrapper `flake.lock`. Terragrunt sources
-> the modules from `git::https://github.com/loic-roux-404/plateforme.git//<module>?ref=<locked rev>`
-> (terraform fetches them itself); `PLATFORM_DIR` overrides everything to a
-> plateforme working tree. See `docs/4-distribution.md` and the
-> `paas-debug-loop` skill. The in-repo `terragrunt/` tree below stays as the
-> integration test bed.
+> **Wrapper-only (2026-12)**: ALL deployment runs from the **private wrapper
+> repo** (`./secrets`) via its `paas` script, pinned by the wrapper `flake.lock`.
+> Unit templates live in `skeleton/terragrunt/` (golden source, local + contabo);
+> `paas init` installs them and wrapper `make update` re-syncs them from the
+> locked pin (structure refreshed, operator `env.hcl` preserved, state never
+> touched). Terragrunt sources the modules from
+> `git::https://github.com/loic-roux-404/plateforme.git//<module>?ref=<locked rev>`;
+> `PLATFORM_DIR` overrides everything to a plateforme working tree. See
+> `docs/4-distribution.md`. The in-repo `terragrunt/` tree is vestigial stubs.
 
 ```bash
-# Layer 1: Cloud - provision VM
-make terragrunt/cloud/local      # local libvirt
-make terragrunt/cloud/contabo    # Contabo VPS
-
-# Layer 2: Network - DNS, Nix deploy, fetch k3s config
-make terragrunt/network/local
-make terragrunt/network/contabo
-
-# Layer 3: PaaS - Kubernetes platform (cert-manager, dex, longhorn)
-make terragrunt/paas/local
-make terragrunt/paas/contabo
-
-# Layer 4: Apps - Applications (n8n, supabase, etc.)
-make terragrunt/apps/local
-make terragrunt/apps/contabo
+# From the wrapper (cd secrets, or make -C secrets tg LAYER=... ARGS=...):
+./paas tg cloud/local apply      # Layer 1: local libvirt VM
+./paas tg cloud/contabo apply    # Layer 1: Contabo VPS
+./paas tg network/contabo apply  # Layer 2: DNS, Nix deploy, k3s config fetch
+./paas tg paas/contabo apply     # Layer 3: cert-manager, dex, longhorn, mesh
+./paas tg apps/contabo apply     # Layer 4: windmill, litellm, etc.
 
 # Get outputs (e.g., kubeconfig)
-make terragrunt/network/contabo 1='output -json k3s_config | yq -p json -o yaml'
+./paas tg network/contabo output -json k3s_config | yq -p json -o yaml
 
-# Login to the cluster (kubectl)
+# Login to the cluster (kubectl) — from the plateforme repo:
 make login                 # local env (default)
-make login ENV=contabo     # production
+make login ENV=contabo     # production (delegates to ./secrets/paas login contabo)
 ```
 
-> **kubectl access**: `make login` prints a Terraform-generated kubectl setup command from `tf-root-paas` (`eval "$(make login ENV=contabo)"` applies it). Dex is the only kube login method: it prints `oidc_login_setup_command_ops`, the `oidc` user (kubectl oidc-login exec plugin against `https://dex.<paas_base_domain>`) and the `plateforme` cluster at `k3s_endpoint` (the `kube.mesh.<paas_base_domain>` hostname when set) + CA. It activates the `plateforme` context. With the mesh on, the command first joins the machine to NetBird: it runs `sudo netbird up` (browser login) when the machine is not a connected peer. Run it before any `kubectl` command; it requires the paas layer to be applied (state present). There is no certificate or ServiceAccount fallback; `enable_dex` must stay true.
+> **kubectl access**: `make login` delegates to the wrapper's `paas login [env]`, which evals the Terraform-generated kubectl setup command from `tf-root-paas`. Dex is the only kube login method: `oidc_login_setup_command_ops` wires the `oidc` user (kubectl oidc-login exec plugin against `https://dex.<paas_base_domain>`) and the `plateforme` cluster at `k3s_endpoint` (the `kube.mesh.<paas_base_domain>` hostname when set) + CA, then activates the `plateforme` context. With the mesh on, the command first joins the machine to NetBird: it runs `sudo netbird up` (browser login) when the machine is not a connected peer. Run it before any `kubectl` command; it requires the paas layer to be applied (state present). There is no certificate or ServiceAccount fallback; `enable_dex` must stay true.
 
 ### Secrets Management
 
@@ -321,7 +311,7 @@ sudo ps -Ao pid,command | grep '[q]emu-system'    # VM process
 ### Terraform / Terragrunt
 
 - **4-layer architecture**: cloud → network → paas → apps
-- **Local state**: Terragrunt uses local backend (`.terragrunt/<env>/<path>/terraform.tfstate`)
+- **Local state**: Terragrunt uses local backend (wrapper `terragrunt/.terragrunt/<env>/<path>/terraform.tfstate`)
 - **SOPS integration**: `sops_decrypt_file()` in `env.hcl` injects secrets as Terraform variables
 - **Module composition**: `tf-root-*` modules compose `tf-modules-*` into deployable stacks
 - **Helm releases**: Kubernetes apps deployed via `helm_release` with `atomic = true` and `take_ownership = true`
@@ -337,8 +327,8 @@ Service modules (supabase, windmill, listmonk, etc.) often need a generated admi
 
 ```bash
 # Retrieve a sensitive/generated output (e.g. a generated admin password)
-make terragrunt/apps/contabo 1='output -json <output_key>'
-make terragrunt/apps/contabo 1='output -json <output_key_2>'
+make -C secrets tg LAYER=apps/contabo ARGS='output -json <output_key>'
+make -C secrets tg LAYER=apps/contabo ARGS='output -json <output_key_2>'
 ```
 
 - **Include the login entry point**: Alongside the creds, print the URL the operator should open (e.g. `https://<app>.<paas_base_domain>/`) and any gotcha that affects login (e.g. "browser may have a cached Dex redirect — use incognito", "Kong basic-auth: pod restart required after secret rotation").
@@ -356,7 +346,7 @@ When a service-module apply finishes, verify and report in this order before dec
 
 The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps charts locally:
 
-- **One app per run.** Use the single unit `terragrunt/apps/local`; its `env.hcl` has `enable_n8n` / `enable_mail_relay` / `enable_supabase` / `enable_windmill` flags — flip exactly one on (supabase also needs `enable_mail_relay`), apply via `paas tg apps/local apply`, verify with the post-apply checklist, then `destroy` before testing the next app. Never enable several apps at once.
+- **One app per run.** Use the wrapper unit `apps/local` (`paas tg apps/local`); its `env.hcl` has `enable_n8n` / `enable_mail_relay` / `enable_supabase` / `enable_windmill` flags — flip exactly one on (supabase also needs `enable_mail_relay`), apply via `paas tg apps/local apply`, verify with the post-apply checklist, then `destroy` before testing the next app. Never enable several apps at once.
 - **Check headroom first**: `ssh admin@<node_ip> free -m` and `df -h /`. Under ~2 GiB free RAM or ~3 GiB free disk, prune before applying: delete stale pods (`kubectl delete pods -A --field-selector=status.phase!=Running`), then `crictl rmi --prune` on the node (`--runtime-endpoint unix:///run/k3s/containerd/containerd.sock`), then `sudo fstrim -a` — fstrim both frees the VM and shrinks the host qcow2.
 - **Stale state poisons retries**: after a failed atomic helm install, PVCs and old PGDATA survive. Delete the app namespace (`kubectl delete ns <ns>` — force-delete pods first if PVCs stick Terminating) before re-applying; a fresh DB PVC is mandatory when the chart generates random passwords.
 - **Never grow the VM disk.** `disk_size_gib` is capped at 24 GiB by a variable validation — the qcow2 lives on the macOS host disk, so growth fills the laptop. Disk pressure is fixed by pruning, not resizing.
@@ -403,7 +393,7 @@ The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps ch
 
 9. **`docker compose build` fails with `fork/exec ~/.docker/cli-plugins/docker-buildx: no such file or directory`**: a dangling user-level plugin symlink is shadowing the Nix-provided plugin. Delete it — see [Docker CLI plugins come from Nix](#linux-builder-vm-networking).
 
-10. **Local paas apply must never manage the GitHub org**: `tf-root-paas` has `enable_github_integration` (default `true` for contabo). `paas/local/env.hcl` sets it `false` — the wrapper points at the same real org as prod, and `repo_secrets`/`repo_variables` have no env prefix, so a local apply would overwrite prod repo secrets with local values (kube.test CA, local dex client, minioadmin S3). If a local wrapper's state still tracks `github_actions_*` resources from a pre-gate run, the next gate-off apply DESTROYS them on GitHub. Forget them first: strip the resources from `secrets/terragrunt/.terragrunt/local/paas/local/terraform.tfstate` (or `terragrunt state rm` each) before switching the gate off. Restore prod values with the contabo state: `terragrunt --working-dir terragrunt/paas/contabo apply -auto-approve -replace=<each github_actions_secret address>` (secrets are write-only; a plain apply sees no drift).
+10. **Local paas apply must never manage the GitHub org**: `tf-root-paas` has `enable_github_integration` (default `true` for contabo). `paas/local/env.hcl` sets it `false` — the wrapper points at the same real org as prod, and `repo_secrets`/`repo_variables` have no env prefix, so a local apply would overwrite prod repo secrets with local values (kube.test CA, local dex client, minioadmin S3). If a local wrapper's state still tracks `github_actions_*` resources from a pre-gate run, the next gate-off apply DESTROYS them on GitHub. Forget them first: strip the resources from `secrets/terragrunt/.terragrunt/local/paas/local/terraform.tfstate` (or `terragrunt state rm` each) before switching the gate off. Restore prod values with the contabo state: `(cd secrets && ./paas tg paas/contabo apply -auto-approve -replace=<each github_actions_secret address>)` (secrets are write-only; a plain apply sees no drift).
 
 11. **Fresh local cluster: apiserver structured authn must be phased**: `paas.kube.apiserverOidcAuthn` wires `--authentication-config` to `https://dex.<domain>`. On a fresh node dex does not exist yet and a failing OIDC authenticator rejects ALL pod service-account tokens (rke2-canal CrashLoop, `error getting ClusterInformation: unauthorized`, node NotReady). `paas reset` therefore deploys network with the `deploy-bootstrap` flake attr (flag off), applies paas, then re-deploys `deploy` — the rke2 restart trigger in `nixos/deploy.nix` reloads the apiserver. Local also embeds the pebble root CA (`nixos/pebble-root-ca.pem`) into the jwt issuer `certificateAuthority`; refresh it with `curl -sk https://192.168.2.1:15000/roots/0 > nixos/pebble-root-ca.pem` after a pebble CA rotation.
 
@@ -460,7 +450,7 @@ The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps ch
 - [README.md](README.md) - Setup and usage instructions
 - [docs/1-install.md](docs/1-install.md) - Installation guide
 - [docs/2-help.md](docs/2-help.md) - FAQ and troubleshooting
-- [docs/3-example.md](docs/3-example.md) - New-user bootstrap via the example wrapper template
+- [docs/3-skeleton.md](docs/3-skeleton.md) - New-user bootstrap via the example wrapper template
 - [docs/4-distribution.md](docs/4-distribution.md) - Wrapper-repo distribution contract
 - [docs/5-mesh-access.md](docs/5-mesh-access.md) - NetBird admin access (chosen direction: reverse proxy, no admin ingress)
 - [docs/6-nix-options.md](docs/6-nix-options.md) - `paas.*` NixOS options reference (node enrolment, SSH gate, cluster shape)

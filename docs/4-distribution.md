@@ -1,9 +1,9 @@
 # Distribution: consuming plateforme from a wrapper repo
 
 plateforme is the product: nix flake, terraform modules, docs, agent
-definitions, and the `example/` template. All deployment orchestration lives
+definitions, and the `skeleton/` template. All deployment orchestration lives
 in a **private wrapper repo** (values + secrets only) initialized from
-[example/](../example/). The wrapper drives everything through one script:
+[skeleton/](../skeleton/). The wrapper drives everything through one script:
 `paas`.
 
 ## Initialize a wrapper
@@ -13,10 +13,13 @@ mkdir my-wrapper && cd my-wrapper && git init
 nix run github:loic-roux-404/plateforme#paas -- init .
 ```
 
-`paas init` installs the packaged `example/` template: `paas` + `terragrunt/`
-are refreshed on every run, everything else (flake.nix, Makefile, .sops.yaml,
-skeletons) only when absent — an existing wrapper never loses its values.
-Then follow [example/README.md](../example/README.md) steps 2-5 (age
+`paas init` installs the packaged `skeleton/` template: the `paas` script and
+terragrunt **structure** (terragrunt.hcl, dependencies.hcl, root.hcl) are
+refreshed on every run; `env.hcl` is operator data — installed only when
+absent, drift reported but never clobbered; everything else (flake.nix,
+Makefile, .sops.yaml, skeletons) only when absent. Terraform state
+(`terragrunt/.terragrunt/`) is never touched.
+Then follow [skeleton/README.md](../skeleton/README.md) steps 2-5 (age
 recipient, identity, encrypted `darwin.yaml`/`local.yaml`, `make bootstrap`).
 
 Wrapper layout after init:
@@ -25,7 +28,7 @@ Wrapper layout after init:
 ├── flake.nix / flake.lock   # pin: the `plateforme` input drives EVERYTHING
 ├── Makefile                 # bootstrap / update / doctor + paas delegation (build, reset, tg)
 ├── paas                     # deployment entrypoint
-├── terragrunt/              # units: cloud/local, network/local, paas/local, apps/local
+├── terragrunt/              # units: {cloud,network,paas,apps}/{local,contabo}
 ├── local.yaml / prod.yaml / darwin.yaml    # SOPS secrets (authored here)
 ├── result/                  # generated: built qcow2
 └── .terragrunt/             # generated: state + module cache
@@ -46,9 +49,15 @@ tree. Terraform fetches the modules itself — no local clone step.
 `terragrunt/root.hcl` reads — running terragrunt directly? Export them first
 (the header comment in `root.hcl` shows the jq one-liner).
 
-`make update` bumps the pin; bump only after a green `make bootstrap` +
-`paas reset`. `path:` flakes see only **git-tracked** files — `git add` new
-plateforme files before pointing `PLATFORM_DIR` at a working tree.
+`make update` bumps the pin **and then syncs the golden-source templates**
+(`make sync`): it builds `paasCli` from the newly locked plateforme rev and
+runs its `paas init` against the wrapper, so the `paas` script and terragrunt
+structure always match the pin. Existing `env.hcl` files are preserved
+(drift is printed for a hand merge); state is never touched. With
+`PLATFORM_DIR` set, `make sync` uses that checkout's `skeleton/` working tree
+instead. Bump only after a green `make bootstrap` + `paas reset`. `path:`
+flakes see only **git-tracked** files — `git add` new plateforme files before
+pointing `PLATFORM_DIR` at a working tree.
 
 ## `paas` reference
 
@@ -63,7 +72,8 @@ paas doctor             # OK/FAIL gates (pin, sops key, image pin marker, libvir
 paas reset              # destroy cloud → build initial → cloud → network (bootstrap,
                         #   no apiserver oidc), then paas → network (oidc on) when the
                         #   paas unit exists; step logs in .agent/logs/<ts>-<step>.log
-paas login              # kubectl OIDC setup from the paas layer output (Dex only)
+paas login [env]        # kubectl OIDC setup from the paas layer output (Dex only;
+                        #   env ∈ local|contabo, default local)
 paas ssh [env] [args]   # ssh admin@<node_ip> from the cloud/<env> state
 paas down [env] [--yes] # destroy apps → paas → network → cloud, drop the built
                         #   image + terragrunt caches, nix store gc (non-local needs --yes)
@@ -73,8 +83,7 @@ paas init <dest>        # copy paas + terragrunt/ into an existing wrapper repo
 Makefile equivalents (same pin contract): `make build`, `make reset`,
 `make doctor`, `make tg LAYER=cloud/local ARGS='apply -auto-approve'`.
 
-All four local layers are wired (`cloud`, `network`, `paas`, `apps`); the
-contabo wrapper units are not in the template yet.
+All four layers are wired for both environments (`local`, `contabo`).
 
 ## Deploy loop
 
@@ -90,7 +99,13 @@ protocol, `CLICK NEEDED:` browser fallback). Logs land in `.agent/logs/`.
 
 ## Contabo / production
 
-Same contract, different inputs: `terragrunt/cloud/contabo` + `network/contabo`
-units (not in the wrapper template yet), `prod.yaml` secrets, x86 targets
-(`initial-contabo` / `deploy-contabo`, need the linux-builder VM — see AGENTS.md
-"Linux builder VM networking").
+Same contract, different inputs: the `{cloud,network,paas,apps}/contabo` units
+(env name `prod`, state under `terragrunt/.terragrunt/prod/<layer>/contabo/`),
+`prod.yaml` secrets, x86 targets (`initial-contabo` / `deploy-contabo`, need
+the linux-builder VM — see AGENTS.md "Linux builder VM networking").
+
+```bash
+./paas tg apps/contabo apply -auto-approve
+./paas tg apps/contabo output -json litellm_master_key
+./paas login contabo
+```

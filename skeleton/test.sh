@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-shot validation of the example wrapper as a fresh user would set it up.
+# One-shot validation of the skeleton wrapper as a fresh user would set it up.
 # Throwaway age key + dummy secrets; builds the darwin closure and evals the
 # NixOS image. Never switches the real system.
 #
@@ -21,7 +21,7 @@ RECIPIENT=$(age-keygen -y "$WORK/age.key")
 export SOPS_AGE_KEY_FILE="$WORK/age.key"
 
 # 2. copy the template as a fresh user repo and wire the recipient
-cp -r "$ROOT/example" "$WORK/secrets"
+cp -r "$ROOT/skeleton" "$WORK/secrets"
 git -C "$WORK/secrets" init -q
 # flakes in a git repo only see tracked files
 git -C "$WORK/secrets" add -A
@@ -41,4 +41,4 @@ $NIX build --override-input plateforme "path:$ROOT" \
 # 5. eval the NixOS qcow image standalone
 $NIX eval --raw "$ROOT#nixosConfigurations.initial.config.formats.qcow" >/dev/null
 
-echo "example OK"
+echo "skeleton OK"

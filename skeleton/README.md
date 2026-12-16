@@ -1,4 +1,4 @@
-# Example wrapper: bootstrap the plateforme stack on your Mac
+# Skeleton wrapper: bootstrap the plateforme stack on your Mac
 
 This directory is a **template of the private wrapper repo** that drives the
 whole stack. The public [plateforme](https://github.com/loic-roux-404/plateforme)
