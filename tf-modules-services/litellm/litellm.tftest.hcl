@@ -37,6 +37,18 @@ run "gateway_wiring" {
     opencode_api_key            = "test"
     zai_api_key                 = "test"
     alibaba_token_api_key       = "test"
+    registry_username           = "test-user"
+    registry_password           = "test-token"
+  }
+
+  assert {
+    condition     = kubernetes_secret_v1.registry[0].type == "kubernetes.io/dockerconfigjson"
+    error_message = "the private GHCR package needs a dockerconfigjson pull secret"
+  }
+
+  assert {
+    condition     = kubernetes_deployment_v1.litellm.spec[0].template[0].spec[0].image_pull_secrets[0].name == "litellm-ghcr"
+    error_message = "the pod must pull with the GHCR secret"
   }
 
   assert {
