@@ -27,9 +27,9 @@ your-dir/
    default — see the README to re-enable it).
 5. **macOS host**: `make bootstrap` in `secrets/`.
 6. **Deploy from the wrapper**: `./paas doctor`, `./paas build`, then
-   `./paas tg cloud/local` → `./paas tg network/local` (paas/apps layers =
-   milestone 2). See [4-distribution.md](4-distribution.md) for the full
-   `paas` reference and the pin/override contract.
+   `./paas tg cloud/local` → `network/local` → `paas/local` → `apps/local`,
+   and `./paas login` (kubectl via Dex). See [4-distribution.md](4-distribution.md)
+   for the full `paas` reference and the pin/override contract.
 
 ## Why a wrapper repo
 

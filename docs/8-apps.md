@@ -1,0 +1,76 @@
+# Apps layer
+
+The apps layer (`terragrunt/apps/<env>`, module `tf-root-apps`) deploys the
+business services with Helm. Enable exactly the apps you want in the unit's
+`env.hcl`; everything else stays off. Apply the paas layer first — the apps
+layer validates `enable_mesh` from its output and refuses to deploy admin UIs
+with no NetBird gate.
+
+## Catalog
+
+| App | Flag | What it is | Admin UI (mesh-only) |
+|---|---|---|---|
+| n8n | `enable_n8n` | Workflow automation; webhooks/forms stay public with n8n's own auth | `n8n.mesh.<domain>` |
+| Supabase | `enable_supabase` (also needs `enable_mail_relay`) | Postgres backend-as-a-service; REST/Auth/Storage APIs stay public with keys/JWT | `supabase.mesh.<domain>` (Kong basic auth) |
+| Windmill | `enable_windmill` | Code-first workflows, scripts and internal apps | `windmill.mesh.<domain>` |
+| Mail relay | `enable_mail_relay` | Postfix SMTP relay for the apps that send mail | none |
+
+`windmill_enable_extra` adds the windmill-extra pod (LSP, debugger) and the
+public `windmill-ws.<domain>` websocket ingress — see
+[5. NetBird admin access](5-mesh-access.md). Off by default to fit the local VM.
+
+Other modules exist under `tf-modules-services/` (listmonk, valkey, mongodb)
+but are not wired into `tf-root-apps` yet. The postgres module is consumed
+internally by supabase and windmill.
+
+## Deploy
+
+```bash
+paas tg apps/local apply -auto-approve     # wrapper
+make terragrunt/apps/local                 # in-repo integration test bed
+```
+
+After the apply, check in order: pods ready (`kubectl --context plateforme get
+pods -n <namespace>`), helm release `deployed` (`helm --kube-context plateforme
+list -n <namespace> -a`), ingress answers (`curl -sI https://<app>.<domain>/`),
+then retrieve credentials (below).
+
+### Local VM rules (one app at a time)
+
+The local VM has ~6 GiB RAM and a 24 GiB disk:
+
+- Enable **one** app per run; `destroy` it before testing the next.
+- Check headroom first: `./paas ssh local free -m` and `df -h /`. Under ~2 GiB
+  free RAM or ~3 GiB free disk, prune: delete non-Running pods
+  (`kubectl delete pods -A --field-selector=status.phase!=Running`), then on
+  the node `crictl rmi --prune`
+  (`--runtime-endpoint unix:///run/k3s/containerd/containerd.sock`), then
+  `sudo fstrim -a`.
+- Never grow the VM disk (`disk_size_gib` is capped at 24 GiB — the qcow2 lives
+  on the host disk).
+- After a failed helm install, delete the app namespace before retrying —
+  stale PVCs and old PGDATA poison retries. After 2 identical failures, stop
+  and read pod logs/events instead of retrying.
+
+## Credentials and login
+
+Generated credentials are Terraform outputs (never hardcoded):
+
+```bash
+paas tg apps/local output -json supabase_dashboard_username
+paas tg apps/local output -json supabase_dashboard_password
+paas tg apps/local output -json n8n_encryption_key   # needed to restore imported credentials
+```
+
+- **Supabase Studio**: Kong basic auth with the two outputs above.
+- **n8n**: owner account created on first visit; credentials live in its database.
+- **Windmill**: default superadmin `admin@windmill.dev` / `changeme` — replace
+  it on first login.
+
+### Windmill AI prerequisite
+
+The apps apply configures windmill's AI (OpenCode Zen models) through the
+windmill API. The secret variable `freed_customai` (the OpenCode Zen key)
+must exist in the `admins` workspace — create it in the windmill UI
+(Workspace settings → Variables, type secret). A missing variable fails at
+AI request time, not at apply time.

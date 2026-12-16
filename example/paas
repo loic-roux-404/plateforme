@@ -21,7 +21,7 @@
 #                           cloud), drop the built image + terragrunt caches, then
 #                           nix store gc — reclaim a full stack's disk
 #                           (env ∈ local|contabo, default local; non-local needs --yes)
-#   paas login              kubectl OIDC setup (needs the paas layer — milestone 2)
+#   paas login              kubectl OIDC setup (needs the paas layer applied)
 #   paas ssh [env] [args…]  ssh admin@<node_ip> from the cloud/<env> state
 #                           (env ∈ local|contabo, default local; args pass to ssh)
 # Every command works through nix too (run from the wrapper dir):

@@ -15,7 +15,7 @@ with real values.
 ├── flake.nix               # wrapper: pin plateforme + inject darwin.yaml + your identity
 ├── Makefile                # bootstrap / update / doctor
 ├── paas                    # deployment entrypoint: fetch / build / tg / doctor / reset / init
-├── terragrunt/             # cloud + network units (paas/apps = milestone 2)
+├── terragrunt/             # cloud / network / paas / apps units (local)
 ├── .sops.yaml              # creation rules — YOUR age recipient
 ├── secrets-skeleton/       # plaintext skeletons; you encrypt copies of these
 │   ├── darwin.yaml         # macOS home-manager secrets
@@ -106,7 +106,10 @@ nix run ../#paas -- doctor                  # gates: pin, sops key, image, libvi
 nix run ../#paas -- build                   # result/nixos.qcow2 (initial image)
 nix run ../#paas -- tg cloud/local apply -auto-approve     # provision the local VM
 nix run ../#paas -- tg network/local apply -auto-approve   # DNS, Nix deploy, fetch kubeconfig
-nix run ../#paas -- reset                   # one-shot: destroy → build → cloud → network (logs in .agent/logs/)
+nix run ../#paas -- tg paas/local apply -auto-approve      # platform: cert-manager, dex, longhorn, mesh
+nix run ../#paas -- tg apps/local apply -auto-approve      # apps (enable flags in the unit's env.hcl)
+nix run ../#paas -- login                   # kubectl via Dex OIDC (needs the paas layer)
+nix run ../#paas -- reset                   # one-shot: destroy → build → cloud → network → paas (logs in .agent/logs/)
 nix run ../#paas -- down                    # full teardown: destroy apps → paas → network → cloud,
                                             # drop result/ + terragrunt caches, nix store gc
 # Makefile equivalents (same pin contract):
@@ -114,8 +117,8 @@ make doctor && make build && make reset && make down
 make tg LAYER=cloud/local ARGS='apply -auto-approve'
 ```
 
-paas/apps layers and `paas login` (kubectl via Dex OIDC) land in milestone 2,
-same `paas tg <layer>` shape. Any terragrunt subcommand works:
+The paas/apps layers and `paas login` (kubectl via Dex OIDC) use the same
+`paas tg <layer>` shape. Any terragrunt subcommand works:
 `./paas tg network/local output -json k3s_config`.
 
 Existing wrapper repo predating the template? `./paas init <dest>` copies

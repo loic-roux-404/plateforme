@@ -5,7 +5,7 @@
 I tried several times the vm provision with different configurations forcing me to apply / destroy the stack several times. However, now I can't access the url with a **dns error** ?
 
 It is probably the dns cache that returns the ip entry of an old vm because the time to live has not yet expired. For that in chrome we must clean this cache to make as if we had never been on the site.
-In your chrome browser [chrome://net-internals/#dns]() do a "clear host cache" and try again.
+In Chrome, open `chrome://net-internals/#dns`, click "Clear host cache" and try again.
 
 Also you can use a global flush cache if it still doesn't work:
  
@@ -16,14 +16,12 @@ Also you can use a global flush cache if it still doesn't work:
 
 ### Kubernetes on Vscode
 
-To consolidate the debugging of our dev ops environment we can integrate our kubernetes cluster into the vscode IDE.
-
-We will fetch the kubeconfig in our container that embeds K3s and the cluster.
-
-Copy the kube config k3s with :
+Log in first — Dex OIDC is the only kube login method. Never copy the node's
+admin kubeconfig (`/etc/rancher/rke2/rke2.yaml`): it bypasses Dex.
 
 ```sh
-docker cp node-0:/etc/rancher/rke2/rke2.yaml ~/.kube/config
+make login                 # or: ./paas login
+eval "$(make login)"       # applies the printed kubectl setup command
 ```
 
 If you don't have kubectl locally:
@@ -31,23 +29,22 @@ If you don't have kubectl locally:
 - [For mac](https://kubernetes.io/docs/tasks/tools/install-kubectl-macos/)
 - [For Wsl / Linux](https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/)
 
-Then we check with `kubectl cluster-info` which should give us the information of the k3s node.
+Then check with `kubectl cluster-info`.
 
-##### Then on `vscode` use these user parameters to see and use the cluster
+Point the VS Code Kubernetes extension at the generated kubeconfig
+(default `~/.kube/config`; show your home path with `cd ~ && pwd && cd -`):
 
-> To show the path to home `cd ~ && pwd && cd -`
-
-> [.vscode/settings.json](.vscode/settings.json)
 ```json
-    "vs-kubernetes": {
-        "vs-kubernetes.knownKubeconfigs": [
-            "<path-to-home>/.kube/config"
-        ],
-        "vs-kubernetes.kubeconfig": [ "<Path-to-home>/.kube/config"
-    }
+"vs-kubernetes": {
+    "vs-kubernetes.knownKubeconfigs": [
+        "<path-to-home>/.kube/config"
+    ],
+    "vs-kubernetes.kubeconfig": "<path-to-home>/.kube/config"
+}
 ```
 
-And there you have access to an interface to control your cluster directly from vscode. Use this `json` configuration as much as you want in your application repositories to have a production-like experience.
+You now control the cluster from VS Code with your Dex identity. Reuse this
+configuration in your application repositories.
 
 
 ### Terragrunt cache download issues
@@ -58,7 +55,30 @@ And there you have access to an interface to control your cluster directly from 
 
 You've just initialized your nix darwin environment and `result/` folder is owned by root. You can delete this folder or force rights on `$USER` to fix this.
 
+### Known operational snags
+
+- **Network-layer applies restart RKE2**: edits under `terragrunt/network/<env>`
+  trigger a long rke2-server restart — the cluster is briefly down. Some NixOS
+  generation changes refuse a live switch and reboot the node instead
+  (handled automatically by the deploy module, ~5 min downtime).
+- **CoreDNS rollout deadlock (single node)**: a CoreDNS change leaves the new
+  pod `Pending` (anti-affinity) and the old one stuck `Terminating`; cluster
+  DNS then refuses connections. Fix:
+  `kubectl delete pod -n kube-system <old-coredns-pod> --force --grace-period=0`.
+- **Stuck longhorn-manager blocks every PVC operation**: the manager pod hangs
+  `Terminating`, its admission webhook has no endpoints, PVC deletes hang and
+  helm installs time out. Fix: force-delete the manager pod (the daemonset
+  recreates it), clear stale PVC finalizers, `helm uninstall` any
+  `pending-install` release, then re-apply.
+- **Local VM is small (~6 GiB RAM, 24 GiB disk)**: check headroom before an
+  apps apply (`./paas ssh local free -m`, `df -h /`). Prune when low: delete
+  non-Running pods, `crictl rmi --prune` on the node
+  (`--runtime-endpoint unix:///run/k3s/containerd/containerd.sock`), then
+  `sudo fstrim -a`. Never grow the VM disk. See [8. Apps](8-apps.md).
+- **Mesh URLs stop resolving / fake certificate**: the Mac's NetBird session
+  expired (reboot stops it). Fix: `sudo netbird up`. Full table:
+  [5. NetBird admin access](5-mesh-access.md).
+
 ## Sources
 
-- [packer-kvm](https://github.com/goffinet/packer-kvm/blob/master/http/jammy/user-data)
 - [coredns wildcard](https://mac-blog.org.ua/kubernetes-coredns-wildcard-ingress/)

@@ -4,7 +4,7 @@
 
 ---
 
-#### [Documentation](https://loic-roux-404.github.io/kube-paas/)
+#### [Documentation](https://loic-roux-404.github.io/plateforme/)
 
 #### [Original tutorial (FR)](https://github.com/esgi-lyon/paas-tutorial/blob/main/docs/index.md)
 
@@ -72,7 +72,7 @@ Day-2 management:
 ./paas tg network/local output -json k3s_config    # any terragrunt subcommand, any layer
 make bootstrap                                     # re-switch the control host after edits
 make update                                        # bump the plateforme pin (only after green bootstrap)
-./paas login                                       # kubectl (Dex OIDC or client cert; needs the paas layer)
+./paas login                                       # kubectl (Dex OIDC, the only login method; needs the paas layer)
 ```
 
 Failures land per-step in `.agent/logs/` — see the `paas-debug-loop` skill.
@@ -138,9 +138,15 @@ cntb get instances
 
 > **Warn :** Delete `@` record for your domain on [gandi](https://admin.gandi.net/domain/)
 
-### 3. Wireguard (VPN)
+### 3. NetBird (mesh access)
 
-WIP
+**`netbird_api_token`** : a NetBird management API personal access token
+([netbird.io](https://netbird.io) → Settings → API). Required whenever
+`enable_mesh` is true (the default): it drives the mesh DNS zone, the
+reverse-proxy services and the ephemeral CI setup key. The BYOP proxy token
+is created by Terraform from it — no manual token step. The node and CI
+setup keys are Terraform-managed too. See
+[docs/5-mesh-access.md](docs/5-mesh-access.md).
 
 ### 4. Github (Authentication & users)
 
@@ -394,7 +400,7 @@ Open console :
 virsh -c qemu:///system console localhost-0
 ```
 
-Exit with `Ctrl + +` or `Ctrl + ]` on linux.
+Exit with `Ctrl + ^` (Ctrl+Alt+6) or `Ctrl + ]` on linux.
 
 > See [this SO thread](https://superuser.com/questions/637669/how-to-exit-a-virsh-console-connection#:~:text=ctrl%20%2B%20alt%20%2B%206%20(Mac)) if you keep struggling.
 
@@ -435,7 +441,7 @@ kubectl get all -A
 ### Release
 
 ```bash
-git tag nixos-stable -f && gp --tags --force
+git tag nixos-stable -f && git push --tags --force
 ```
 
 ### Contabo
