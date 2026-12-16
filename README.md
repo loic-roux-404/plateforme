@@ -18,7 +18,7 @@
 ## Quick start — one nix command bootstraps everything
 
 The packaged `paas` CLI embeds the whole distribution: `nix run` it once and
-it installs the [example wrapper](example/) — the private repo template that
+it installs the [example wrapper](skeleton/) — the private repo template that
 sets up your **nix-darwin control host** and drives the platform. No
 plateforme checkout needed, everything runs from your flake pin.
 
@@ -77,7 +77,7 @@ make update                                        # bump the plateforme pin (on
 
 Failures land per-step in `.agent/logs/` — see the `paas-debug-loop` skill.
 Consumer guide: [docs/4-distribution.md](docs/4-distribution.md), template
-walkthrough: [example/README.md](example/README.md). The `terragrunt/` tree
+walkthrough: [skeleton/README.md](skeleton/README.md). The `terragrunt/` tree
 in THIS repo stays as the integration test bed.
 
 ## Dev: from a plateforme checkout

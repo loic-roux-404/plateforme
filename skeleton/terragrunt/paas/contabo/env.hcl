@@ -1,12 +1,13 @@
 locals {
   env          = get_env("ENV_NAME", "prod")
   dependencies = read_terragrunt_config(find_in_parent_folders("dependencies.hcl"))
-  secret_vars  = yamldecode(sops_decrypt_file(find_in_parent_folders("secrets/${local.env}.yaml")))
+  wrapper      = dirname(dirname(find_in_parent_folders("root.hcl")))
+  secret_vars  = yamldecode(sops_decrypt_file("${local.wrapper}/${local.env}.yaml"))
   input_vars = merge(local.dependencies.dependency.network.outputs, local.secret_vars, {
     cert_manager_letsencrypt_env = local.env
-    repo_variables_prefix = ""
-    object_storage = local.dependencies.dependency.network.outputs.object_storage
-    # NetBird-Only admin access (reverse proxy). The PAT comes from prod.yaml.
+    repo_variables_prefix        = ""
+    object_storage               = local.dependencies.dependency.network.outputs.object_storage
+    # NetBird-Only admin access (reverse proxy). The PAT comes from the env YAML.
     enable_mesh = true
     # The local paas state already owns group "ops" in the SAME NetBird Cloud
     # account — two states must never own one group (destroy in either would

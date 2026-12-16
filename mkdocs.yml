@@ -3,7 +3,7 @@ site_url: https://loic-roux-404.github.io/plateforme/
 nav:
   - Home: index.md
   - Install: 1-install.md
-  - Example wrapper: 3-example.md
+  - Skeleton wrapper: 3-skeleton.md
   - Distribution: 4-distribution.md
   - Apps: 8-apps.md
   - NetBird admin access: 5-mesh-access.md

@@ -3,13 +3,13 @@
   stdenv,
 }:
 
-# paas CLI + the example wrapper template it installs (`paas init <dest>`).
-# Packaged from example/ — flake path, so git-tracked files only.
+# paas CLI + the skeleton wrapper template it installs (`paas init <dest>`).
+# Packaged from skeleton/ — flake path, so git-tracked files only.
 stdenv.mkDerivation {
   pname = "paas-cli";
   version = "0.1.0";
 
-  src = ../example;
+  src = ../skeleton;
 
   dontConfigure = true;
   dontBuild = true;
@@ -26,7 +26,7 @@ stdenv.mkDerivation {
   '';
 
   meta = {
-    description = "paas deployment CLI + example wrapper template (plateforme distribution)";
+    description = "paas deployment CLI + skeleton wrapper template (plateforme distribution)";
     mainProgram = "paas";
     license = lib.licenses.mit;
     platforms = lib.platforms.unix;
