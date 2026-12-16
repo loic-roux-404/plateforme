@@ -18,6 +18,7 @@ flowchart LR
   s3[("contabo images s3")]
   tf["Terraform"]
   gandi["gandi.net"]
+  nb["NetBird Cloud<br/>private DNS + access groups"]
 
   subgraph ci["contabo instance<br/>Instance · Nix Os · SSH"]
     subgraph paas["PaaSA"]
@@ -29,6 +30,7 @@ flowchart LR
       helm["helm - rke2"]
       ingress["ingress nginx"]
       longhorn["storage class longhorn"]
+      proxy["netbird-proxy pod<br/>admin UIs, mesh-only"]
     end
   end
 
@@ -49,9 +51,12 @@ flowchart LR
   tf -.->|"pull qcow"| s3
   tf -.-> gandi
   tf ---|"auth"| dex
+  nb ---|"mesh DNS + ops/ci groups"| proxy
+  proxy ---|"admin UIs"| apps
+  tf ==> proxy
   %% Layout hint only: keeps apps out of column 0 so the cluster sits beside Terraform.
   tf --- apps
-  linkStyle 17 stroke:transparent
+  linkStyle 20 stroke:transparent
 ```
 
 - `──` solid line: communication path (runtime exchange)
@@ -60,23 +65,21 @@ flowchart LR
 
 Original StarUML export: [archi.jpg](images/archi.jpg).
 
+Admin UIs and kubectl ride the NetBird mesh (the `netbird-proxy` pod and the
+node's `wt0` peer) — see [5. NetBird admin access](5-mesh-access.md).
+
 ### Requirements
 
-- A Contabo subscription [contabo](https://contabo.com)
-- An account of the Gandi [gand](https://gandi.net)
+- Production: a [Contabo](https://contabo.com) subscription and a
+  [Gandi](https://gandi.net) domain
+- A [NetBird](https://netbird.io) account (mesh access for admin UIs and
+  kubectl; `enable_mesh` must stay true)
+- Local development: a macOS host with Nix (libvirt VM) — no Contabo/Gandi
+  needed, see [1. Install](1-install.md)
 
 > Note: You could easily adapt terraform to use another provider, it just needs to support `user_data` with a cloud-init compatible syntax.
 
 ## Applying
 
-Follow the steps in [README.md](https://github.com/loic-roux-404/kube-paas/blob/main/README.md) to apply the infrastructure.
-
-## Index
-
-- [1. Install](1-install.md)
-- [2. Help](2-help.md)
-- [3. Example wrapper](3-example.md)
-- [4. Distribution](4-distribution.md)
-- [5. NetBird admin access](5-mesh-access.md)
-- [6. Nix options (paas.*)](6-nix-options.md)
-- [7. CI access](7-ci-access.md)
+Follow the steps in [README.md](https://github.com/loic-roux-404/plateforme/blob/main/README.md)
+to apply the infrastructure, or start at [1. Install](1-install.md).

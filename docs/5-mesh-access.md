@@ -146,6 +146,15 @@ sequenceDiagram
   Terraform-managed in `tf-root-paas`; the `kube.mesh.<domain>` A record
   (kubectl path) is too — `netbird_dns_record.kube`, content looked up
   from the node peer by name (`node_hostname`, default `nixos`).
+- **Windmill websockets**: the proxy dials `windmill-app:8000` only, so the
+  editor's LSP (`/ws/`) and debugger (`/ws_debug/`) sockets take a separate
+  public ingress `windmill-ws.<paas_base_domain>` (apps layer,
+  `windmill_enable_extra`). It is rate-limited (5 rps, 10 connections per IP)
+  and windmill's gateway still requires signed tokens on every route except
+  ping/health. The apps layer sets the instance setting `ws_base_url` to
+  `wss://windmill-ws.<paas_base_domain>` automatically (windmill module, via a
+  generated `SUPERADMIN_SECRET`), so the mesh UI uses it after a reload.
+  Multiplayer (`/ws_mp/`) needs Enterprise Edition.
 - **Terraform layout**: the four services are `restful_resource` objects
   (magodo/restful) against the management API — the `netbirdio/netbird`
   provider has no `private`/`access_groups` fields. Zone, ops group, CI
@@ -156,7 +165,7 @@ sequenceDiagram
 
 | Service | What it does | Signing in |
 |---|---|---|
-| **Windmill** | Code-first workflows, scripts and internal apps over your databases and APIs. | Default superadmin `admin@windmill.dev` / `changeme` — replace the account on first login (see development notes). |
+| **Windmill** | Code-first workflows, scripts and internal apps over your databases and APIs. | Default superadmin `admin@windmill.dev` / `changeme` — replace the account on first login (see notes below). |
 | **Longhorn UI** | Storage dashboard for the cluster's persistent volumes: replicas, snapshots, S3 backups. | No application login — the NetBird group check is the only gate. |
 | **n8n editor** | Workflow automation builder. The editor is mesh-only; webhooks and forms stay public with n8n's own auth. | Owner account created on first visit; credentials live in the n8n database. |
 | **Supabase Studio** | Postgres dashboard + API management for the Supabase stack. The REST/Auth/Storage APIs stay public with keys/JWT. | Kong basic auth in front of Studio; username/password are generated Terraform outputs (below). |
@@ -184,8 +193,9 @@ sudo netbird up
 # 2. Confirm you are a connected peer
 netbird status          # Management: Connected, Signal: Connected, NetBird IP: 100.94.x.x
 
-# 3. Confirm private DNS resolves a mesh host to the proxy's mesh IP
-dig +short windmill.mesh.kube.test        # expect 100.94.x.x, NOT 192.168.2.100
+# 3. Confirm private DNS resolves a mesh host to the proxy's mesh IP.
+#    Query the NetBird resolver directly: plain dig bypasses macOS scoped DNS.
+dig @100.94.255.254 +short windmill.mesh.kube.test   # expect 100.94.x.x, NOT 192.168.2.100
 
 # 4. Open the UI
 open https://windmill.mesh.kube.test/
@@ -204,7 +214,7 @@ Troubleshooting, in order of likelihood:
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `dig` returns the public IP or nothing | daemon down, or peer not in `ops`/`ci` | `sudo netbird up`; check group membership in the dashboard |
+| `dig` returns the public IP or nothing | plain `dig` bypasses NetBird's scoped DNS on macOS; or daemon down / peer outside `ops`/`ci` | query the NetBird resolver: `dig @100.94.255.254 +short …`; `sudo netbird up`; check group membership in the dashboard |
 | curl/browser hangs, `netbird status` not Connected | daemon stopped (reboot) | `sudo netbird up` |
 | 403 from the proxy | peer connected but outside `ops`/`ci` | add the peer to the group (Terraform for operator machines) |
 | TLS "unable to get local issuer" locally | keychain trusts a stale pebble CA | re-import the root: `curl -sk https://192.168.2.1:15000/roots/0 > /tmp/pebble-ca.pem && sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain /tmp/pebble-ca.pem` (`trustRoot`, not `trustAsRoot` — the latter is rejected for self-signed certs and leaves the root untrusted; macOS shows a GUI authorization dialog, approve it) |
@@ -220,41 +230,15 @@ kubectl --context plateforme -n netbird logs deploy/netbird-proxy --tail=50
 kubectl --context plateforme -n netbird get certificate,secret
 ```
 
-## Development notes (improving the stack)
+## Notes
 
-Parked improvements, roughly in value order:
+- **Windmill default login**: replace the default superadmin account
+  (`admin@windmill.dev` / `changeme`) on first login, so mesh access is
+  not the only account gate.
+- **Prod TLS**: the local http-01 trick needs the mesh SANs to resolve
+  publicly for Let's Encrypt. Decide in the prod window: public A
+  records for the mesh names (404 off-mesh, challenge-only ingresses)
+  vs DNS-01 with a Gandi webhook for cert-manager.
 
-1. **Pebble CA rotation trust**: activation now imports `roots/0` (it
-   used to import `intermediates/0` as a trust anchor, which goes stale
-   on every CA rotation). Rotation still needs a re-bootstrap or the
-   manual import above — automate it (a launchd watcher on
-   `/roots/0` fingerprint, or an activation hook on pebble restart).
-2. **Proxy identity persistence**: upstream 0.82 keeps the embedded peer
-   identity in memory; every restart registers new peers. Track NetBird
-   proxy releases for a state-path option, then mount a PVC again; until
-   then, alert on account peer-count growth.
-3. **Provider gap**: `netbirdio/netbird` has no `private`/`access_groups`
-   on reverse-proxy services (checked 0.0.11 and `main`). File/upvote an
-   upstream issue; migrate the four `restful_resource` services back to
-   the native provider when it ships — removes the restful dependency
-   and its drift semantics.
-4. **Ghost-pod watchdog**: the single node developed a kubelet/containerd
-   desync (pods `Running` with dead containers, stuck `Terminating`),
-   which cascaded into CoreDNS, longhorn webhook and CSI failures. A
-   node reboot clears it; a watchdog comparing kubelet phases against
-   `crictl ps` reality would catch it before helm timeouts do.
-5. **Windmill default login**: replace the default superadmin account
-   (`admin@windmill.dev` / `changeme`) on first login, so mesh access is
-   not the only account gate.
-6. **Identity headers → app authz**: `X-NetBird-User`/`X-NetBird-Groups`
-   arrive on every proxied request; they can feed per-app authorization
-   later. Trust them only behind the NetBird-Only service — a client that
-   reaches a backend directly can forge them.
-7. **Prod TLS**: the local http-01 trick needs the mesh SANs to resolve
-   publicly for Let's Encrypt. Decide in the prod window: public A
-   records for the mesh names (404 off-mesh, challenge-only ingresses)
-   vs DNS-01 with a Gandi webhook for cert-manager.
-8. **CI parity as a permanent test**: the cms-hugo temporary-workflow
-   pattern (runner joins `ci`, reaches an admin host, Dex exchange)
-   should become a scheduled workflow, plus a negative test with a peer
-   outside `ops`/`ci` expecting 403.
+Parked stack improvements live in `.agent/plans/plan-mesh-improvements.md`
+(local, not published).

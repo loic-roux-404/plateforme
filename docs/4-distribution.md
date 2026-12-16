@@ -25,7 +25,7 @@ Wrapper layout after init:
 ├── flake.nix / flake.lock   # pin: the `plateforme` input drives EVERYTHING
 ├── Makefile                 # bootstrap / update / doctor + paas delegation (build, reset, tg)
 ├── paas                     # deployment entrypoint
-├── terragrunt/              # units: cloud/local, network/local (paas/apps = milestone 2)
+├── terragrunt/              # units: cloud/local, network/local, paas/local, apps/local
 ├── local.yaml / prod.yaml / darwin.yaml    # SOPS secrets (authored here)
 ├── result/                  # generated: built qcow2
 └── .terragrunt/             # generated: state + module cache
@@ -60,23 +60,28 @@ paas tg <layer> [args]  # terragrunt in terragrunt/<layer>, inside the plateform
                         #   e.g. paas tg cloud/local apply -auto-approve
 paas doctor             # OK/FAIL gates (pin, sops key, image pin marker, libvirt,
                         #   dnsmasq, minio, pebble); non-zero exit on any FAIL
-paas reset              # destroy cloud → build initial → cloud → network,
-                        #   step logs in .agent/logs/<ts>-<step>.log
-paas login              # kubectl OIDC setup from the paas layer output (milestone 2)
+paas reset              # destroy cloud → build initial → cloud → network (bootstrap,
+                        #   no apiserver oidc), then paas → network (oidc on) when the
+                        #   paas unit exists; step logs in .agent/logs/<ts>-<step>.log
+paas login              # kubectl OIDC setup from the paas layer output (Dex only)
+paas ssh [env] [args]   # ssh admin@<node_ip> from the cloud/<env> state
+paas down [env] [--yes] # destroy apps → paas → network → cloud, drop the built
+                        #   image + terragrunt caches, nix store gc (non-local needs --yes)
 paas init <dest>        # copy paas + terragrunt/ into an existing wrapper repo
 ```
 
 Makefile equivalents (same pin contract): `make build`, `make reset`,
 `make doctor`, `make tg LAYER=cloud/local ARGS='apply -auto-approve'`.
 
-Milestone 1 (cloud + network) is wired; `paas/` and `apps/` units follow the
-same 4-line unit shape once local is green.
+All four local layers are wired (`cloud`, `network`, `paas`, `apps`); the
+contabo wrapper units are not in the template yet.
 
 ## Deploy loop
 
 ```bash
 nix run ../#paas -- doctor
-nix run ../#paas -- reset                     # or step by step: build → tg cloud/local → tg network/local
+nix run ../#paas -- reset                     # or step by step: build → tg cloud/local → tg network/local → tg paas/local
+nix run ../#paas -- login                     # kubectl via Dex OIDC
 nix run ../#paas -- tg network/local output -json k3s_config    # kubeconfig
 ```
 
@@ -86,6 +91,6 @@ protocol, `CLICK NEEDED:` browser fallback). Logs land in `.agent/logs/`.
 ## Contabo / production
 
 Same contract, different inputs: `terragrunt/cloud/contabo` + `network/contabo`
-units (milestone 2, after local is green), `prod.yaml` secrets, x86 targets
+units (not in the wrapper template yet), `prod.yaml` secrets, x86 targets
 (`initial-contabo` / `deploy-contabo`, need the linux-builder VM — see AGENTS.md
 "Linux builder VM networking").

@@ -67,11 +67,10 @@ Proven mesh-path run: 49166248325 (2026-12-13, local cluster) — runner
 joined `ci` with the setup key, exchanged the GitHub OIDC token at Dex
 over the mesh (`kubectl auth whoami` = `org-404`, not `system:admin`),
 read pods in an authorized namespace, and reached `longhorn.mesh` through
-the reverse proxy with HTTP 200 (never the old allowlist 403). Evidence:
-`.agent/plans/test-netbird-mesh-ci.*` (workflow copy and run log; the test
-branch was removed afterwards). The earlier run 48402412365 proved the Dex
-exchange only: it used the repo variable `K8S_API_URL` (the prod public
-endpoint), so the apiserver was not reached through the mesh.
+the reverse proxy with HTTP 200 (never the old allowlist 403). The earlier
+run 48402412365 proved the Dex exchange only: it used the repo variable
+`K8S_API_URL` (the prod public endpoint), so the apiserver was not reached
+through the mesh.
 
 Test-workflow gotchas (all hit in that run):
 
@@ -98,9 +97,6 @@ Test-workflow gotchas (all hit in that run):
 
 ## Gotchas
 
-- `uses: <org>/<repo>/.github/actions/<name>@<ref>` fails at "Set up job"
-  if the ref tracks dangling symlinks under `.claude/skills` — they are
-  untracked now; effective on GitHub once pushed.
 - The `ci` group gate is identity-based: a runner peer outside `ci` gets no
   RBAC even with a valid Dex token.
 - Admin-UI reachability from CI is a separate concern (NetBird access

@@ -1,28 +1,23 @@
-# Install PaaS for debug on a single machine
+# Install
 
----
+This PaaS runs a single-node [RKE2](https://docs.rke2.io/) Kubernetes cluster on
+either a **Contabo VPS** (production) or a **local libvirt VM** (development,
+driven from a macOS control host).
 
-This PaaS solution targets a contabo VPS or a local machine with libvirt. This one will be based on [kubernetes](https://kubernetes.io/fr/) for the containerization and [dex](https://dexidp.io/https://dexidp.io/) for the k8S accesses and an oauth proxy for hosted web apps.
+The stack: [NixOS](https://nixos.org/) immutable images, Terraform/Terragrunt
+provisioning in 4 layers (cloud → network → paas → apps), SOPS + age secrets,
+[Dex](https://dexidp.io/) for kube login, NetBird for admin access,
+cert-manager TLS, Longhorn storage.
 
-The optics of this tooling will follow :
+## Install steps
 
-- The principle **of immutable infrastructure** with the idea of recreating rather than updating. Thus we will use ready linux iso to deploy the **kubernetes** / **waypoint** platform directly on a server.
+1. Bootstrap the macOS control host and your private wrapper repo:
+   [README quick start](https://github.com/loic-roux-404/plateforme/blob/main/README.md)
+   (one `nix run` command), then [3. Example wrapper](3-example.md).
+2. Deploy from the wrapper: `./paas doctor` → `./paas build` →
+   `./paas tg cloud/local` → `network/local` → `paas/local` → `apps/local`.
+   Full contract: [4. Distribution](4-distribution.md).
+3. Log in: `./paas login` — Dex OIDC, the only kube login method.
 
-- The principle **infrastructure as code** (IaC) by keeping all the specification of our infrastructure in configurations and scripts. We will also use basic tests of our configurations.
-
-For this we will use a technical base composed of :
-
-- [`rke2`](https://docs.rke2.io/) A Kubernetes distribution built for production workloads. It is a CNCF-certified Kubernetes distribution that provides a simple and easy-to-use installation process, as well as a number of features that make it well-suited for production environments.
-- [Nix Os](https://nixos.org/manual/nixpkgs/stable/) to create iso images of linux machines
-- [Terraform](https://www.terraform.io/) to control many cloud platforms like Gandi, Contabo, GitHub, kubernetes...
-
-> Note : Here we are only using single node mode
-
-## Secure ssh connections
-
-After applying infrastructure to terraform you will be able to log in ssh with :
-
-```bash
-ssh user@device-name
-```
-
+SSH to the node uses the `admin` user and your operator key; public SSH can be
+narrowed by the SSH gate ([6. Nix options](6-nix-options.md)).

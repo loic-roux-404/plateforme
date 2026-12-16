@@ -44,6 +44,9 @@ keys
 # node
 node_modules
 
+# macOS
+.DS_Store
+
 secrets
 .sops.yaml
 

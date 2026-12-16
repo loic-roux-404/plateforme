@@ -39,7 +39,5 @@ jobs:
         git config user.name "$GITHUB_ACTOR"
         git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
 
-    - name: Deploy mkdocs keeping helm chart files
-      run: |
-        curl https://raw.githubusercontent.com/esgi-lyon/paas-tutorial/gh-pages/index.yaml > docs/index.yaml
-        mkdocs gh-deploy --force
+    - name: Deploy mkdocs
+      run: mkdocs gh-deploy --force

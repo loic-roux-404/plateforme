@@ -1,4 +1,15 @@
-site_name: K3s PaaS
+site_name: Plateforme
+site_url: https://loic-roux-404.github.io/plateforme/
+nav:
+  - Home: index.md
+  - Install: 1-install.md
+  - Example wrapper: 3-example.md
+  - Distribution: 4-distribution.md
+  - Apps: 8-apps.md
+  - NetBird admin access: 5-mesh-access.md
+  - Nix options: 6-nix-options.md
+  - CI access: 7-ci-access.md
+  - Help: 2-help.md
 theme:
   name: material
   font: false
@@ -10,7 +21,7 @@ plugins:
       enumerate_headings: false
       add_to_navigation: true
 
-repo_url: https://github.com/loic-roux-404/kube-paas
+repo_url: https://github.com/loic-roux-404/plateforme
 markdown_extensions:
   - markdown.extensions.extra
   - toc:
