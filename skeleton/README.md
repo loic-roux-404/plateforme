@@ -15,7 +15,7 @@ with real values.
 ├── flake.nix               # wrapper: pin plateforme + inject darwin.yaml + your identity
 ├── Makefile                # bootstrap / update / doctor
 ├── paas                    # deployment entrypoint: fetch / build / tg / doctor / reset / init
-├── terragrunt/             # cloud / network / paas / apps units (local)
+├── terragrunt/             # {cloud,network,paas,apps} × {local,contabo} units
 ├── .sops.yaml              # creation rules — YOUR age recipient
 ├── secrets-skeleton/       # plaintext skeletons; you encrypt copies of these
 │   ├── darwin.yaml         # macOS home-manager secrets
@@ -86,7 +86,7 @@ Dev loop against a local plateforme checkout:
 
 ```bash
 PLATFORM_DIR=../plateforme make bootstrap   # builds the working tree
-make update                                  # bump the pin, only after green
+make update                                  # bump pin + sync templates (after green bootstrap)
 ```
 
 ## 6. Deploy from the wrapper — no plateforme checkout needed
