@@ -16,6 +16,26 @@ terraform {
       source  = "integrations/github"
       version = "~> 6.0"
     }
+    restful = {
+      source  = "magodo/restful"
+      version = "0.26.0"
+    }
+  }
+}
+
+# windmill API, mesh-only (the admin UI has no public ingress). Bearer is the
+# generated SUPERADMIN_SECRET the windmill server pod also receives, so the
+# restful calls authenticate on the very first apply, before any UI login.
+# Applies need the runner on the mesh.
+provider "restful" {
+  base_url = "https://windmill.mesh.${var.paas_base_domain}"
+  security = {
+    http = {
+      token = {
+        token  = var.enable_windmill ? random_password.windmill_superadmin[0].result : ""
+        scheme = "Bearer"
+      }
+    }
   }
 }
 

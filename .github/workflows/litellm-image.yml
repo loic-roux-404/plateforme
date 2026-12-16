@@ -1,0 +1,39 @@
+name: LiteLLM gateway image
+
+# Rebuild the gateway container whenever its config changes. The image is the
+# nix-built twin of the macOS LaunchAgent (nixpkgs/litellm-gateway.nix), so a
+# litellm.nix / flake.lock edit ships a new container. Single `latest` tag only
+# (no per-commit tags: nothing to store, nothing to clean up).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'nixos-darwin/litellm.nix'
+      - 'nixpkgs/litellm-gateway.nix'
+      - 'flake.nix'
+      - 'flake.lock'
+      - '.github/workflows/litellm-image.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: DeterminateSystems/nix-installer-action@main
+      - uses: DeterminateSystems/magic-nix-cache-action@main
+
+      - name: Build gateway image
+        run: nix build .#litellm-image
+
+      - name: Push to GHCR (latest only)
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/litellm:latest"
+          docker load < result
+          docker tag litellm:latest "$image"
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$image"

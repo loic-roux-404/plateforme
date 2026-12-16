@@ -13,6 +13,14 @@ locals {
       enable_supabase   = false
       enable_mail_relay = false
       enable_windmill   = true
+      # Shared LiteLLM gateway: enables itself once prod.yaml carries the
+      # opencode_api_key / zai_api_key / alibaba_token_api_key provider keys
+      # (same names as darwin.yaml). Image: ghcr.io/<repo>/litellm:latest,
+      # rebuilt by .github/workflows/litellm-image.yml on config edits.
+      enable_litellm = try(local.secret_vars.opencode_api_key, "") != ""
+      # windmill-extra (LSP + debugger) and the public websocket ingress:
+      # the mesh proxy only dials windmill-app, so /ws/* needs this route
+      windmill_enable_extra = true
       # The pre-mesh paas state has no enable_mesh output; the apps gate must
       # not block the teardown. The re-applied paas layer outputs true anyway.
       enable_mesh = true

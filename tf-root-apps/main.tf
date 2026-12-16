@@ -46,11 +46,49 @@ module "supabase" {
   github_redirect_allow_list = []
 }
 
+# SUPERADMIN_SECRET: windmill authenticates any Bearer equal to this env as a
+# full superadmin (server-only, read at startup). Generated here, not in the
+# module, because the restful provider above consumes it — a module output
+# would cycle. Rotation: taint the resource.
+resource "random_password" "windmill_superadmin" {
+  count   = var.enable_windmill ? 1 : 0
+  length  = 48
+  special = false
+}
+
 module "windmill" {
   source        = "../tf-modules-services/windmill"
   count         = var.enable_windmill ? 1 : 0
   storage_class = var.storage_class
   mesh_host     = "windmill.mesh.${var.paas_base_domain}"
+
+  enable_extra                = var.windmill_enable_extra
+  ws_public_host              = "windmill-ws.${var.paas_base_domain}"
+  cert_manager_cluster_issuer = var.cert_manager_cluster_issuer
+  k8s_ingress_class           = var.k8s_ingress_class
+  superadmin_secret           = one(random_password.windmill_superadmin[*].result)
+}
+
+module "litellm" {
+  source                      = "../tf-modules-services/litellm"
+  count                       = var.enable_litellm ? 1 : 0
+  litellm_hostname            = "litellm.${var.paas_base_domain}"
+  cert_manager_cluster_issuer = var.cert_manager_cluster_issuer
+  k8s_ingress_class           = var.k8s_ingress_class
+  opencode_api_key            = var.opencode_api_key
+  zai_api_key                 = var.zai_api_key
+  alibaba_token_api_key       = var.alibaba_token_api_key
+}
+
+output "litellm_master_key" {
+  description = "Gateway master key — CI/client auth (Authorization: Bearer / x-api-key) on litellm_url"
+  value       = var.enable_litellm ? module.litellm[0].litellm_master_key : null
+  sensitive   = true
+}
+
+output "litellm_url" {
+  description = "OpenAI- and Anthropic-compatible base URL of the shared gateway"
+  value       = var.enable_litellm ? module.litellm[0].litellm_url : null
 }
 
 output "n8n_encryption_key" {

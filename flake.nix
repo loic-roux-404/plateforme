@@ -124,13 +124,19 @@
         # bootstrap part: apiserver structured authn OFF — the dex issuer only
         # exists after the paas layer (see paas.kube.apiserverOidcAuthn).
         # Merged into both initial images and both deploy-bootstrap attrs.
-        bootstrap = { paas.kube.apiserverOidcAuthn = false; };
+        bootstrap = {
+          paas.kube.apiserverOidcAuthn = false;
+        };
         contabo = default ++ [ ./nixos/contabo.nix ];
         # local (libvirt) images: static IP + pebble CA import — see nixos/local.nix
         local = default ++ [ ./nixos/local.nix ];
         deploy = local ++ [ ./nixos/deploy.nix ];
         deployBootstrap = deploy ++ [ bootstrap ];
-        deployContabo = default ++ [ ./nixos/deploy.nix ./nixos/contabo.nix ./nixos/contabo-master-0.nix ];
+        deployContabo = default ++ [
+          ./nixos/deploy.nix
+          ./nixos/contabo.nix
+          ./nixos/contabo-master-0.nix
+        ];
         deployBootstrapContabo = deployContabo ++ [ bootstrap ];
       };
 
@@ -183,131 +189,147 @@
         paasCli = pkgs.callPackage ./nixpkgs/paas-cli.nix { };
       in
       {
-      apps.paas = {
-        type = "app";
-        program = "${paasCli}/paas";
-      };
-
-      packages.paasCli = paasCli;
-
-      packages.nixosConfigurations =
-        let
-          system = builtins.replaceStrings [ "darwin" ] [ "linux" ] baseSystem;
-          srvosPackages = import inputs.nixpkgs-srvos (nixpkgsDefaults // { inherit system; });
-          srvosPackagesX64 = import inputs.nixpkgs-srvos (nixpkgsDefaults // { system = "x86_64-linux"; });
-          legacyPackages = import inputs.nixpkgs-legacy (nixpkgsDefaults // { inherit system; });
-          legacyPackagesX64 = import inputs.nixpkgs-legacy (nixpkgsDefaults // { system = "x86_64-linux"; });
-          specialArgs = {
-            inherit srvosPackages legacyPackages;
-          };
-          specialArgsX64 = {
-            srvosPackages = srvosPackagesX64;
-            legacyPackages = legacyPackagesX64;
-          };
-        in
-        {
-          ## Libvirt configurations
-
-          initial = nixosSystem {
-            inherit system specialArgs;
-            modules = self.nixosAllModules.local ++ [ self.nixosAllModules.bootstrap ];
-          };
-
-          deploy = nixosSystem {
-            inherit system specialArgs;
-            modules = self.nixosAllModules.deploy;
-          };
-
-          # local bootstrap phase: no apiserver structured authn (see
-          # nixosAllModules.deployBootstrap) — steady state is `deploy`
-          deploy-bootstrap = nixosSystem {
-            inherit system specialArgs;
-            modules = self.nixosAllModules.deployBootstrap;
-          };
-
-          ## Contabo-specific configurations
-
-          initial-contabo = nixosSystem {
-            specialArgs = specialArgsX64;
-            system = "x86_64-linux";
-            modules = self.nixosAllModules.contabo ++ [ self.nixosAllModules.bootstrap ];
-          };
-
-          deploy-contabo = nixosSystem {
-            specialArgs = specialArgsX64;
-            system = "x86_64-linux";
-            modules = self.nixosAllModules.deployContabo;
-          };
-
-          # contabo bootstrap phase: same as deploy-contabo but WITHOUT the
-          # apiserver structured authn (prod destroy/reapply window — dex does
-          # not exist yet, see paas.kube.apiserverOidcAuthn)
-          deploy-bootstrap-contabo = nixosSystem {
-            specialArgs = specialArgsX64;
-            system = "x86_64-linux";
-            modules = self.nixosAllModules.deployBootstrapContabo;
-          };
-
-          ## Docker configurations
-          container = nixosSystem {
-            modules = self.nixosAllModules.default ++ [
-              nixos-generators.nixosModules.docker
-              ./nixos/docker.nix
-            ];
-          };
+        apps.paas = {
+          type = "app";
+          program = "${paasCli}/paas";
         };
 
-      # Development shells
-      # Shell environments for development
-      # With `nix.registry.my.flake = inputs.self`, development shells can be created by running,
-      # e.g., `nix develop my#python`.
-      devShells =
-        let
-          system = baseSystem;
-          pkgs = import inputs.nixpkgs-srvos (nixpkgsDefaults // { inherit system; });
-          agentLspPkg = pkgs.callPackage ./nixpkgs/agent-lsp.nix { };
-        in
-        {
-          default = pkgs.mkShell {
-            name = "default";
-            packages = attrValues {
-              inherit (pkgs)
-                nil
-                nixfmt
-                nixos-rebuild
-                pebble
-                cntb
-                kubernetes-helm
+        packages.paasCli = paasCli;
 
-                terraform
-                terragrunt
-                sops
-                ssh-to-age
-                ;
-              inherit agentLspPkg;
-            };
-            shellHook = ''
-              # SOPS age env from the operator SSH key (ex-platforme-secrets/init-sops;
-              # ssh-to-age is a package of this shell).
-              export SOPS_AGE_KEY=$(ssh-to-age -private-key < ~/.ssh/id_ed25519)
-              export SOPS_AGE_RECIPIENTS=$(ssh-to-age < ~/.ssh/id_ed25519.pub)
-            '';
+        # Cluster LiteLLM gateway image — same gateway as the macOS LaunchAgent
+        # (nixos-darwin/litellm.nix). CI (.github/workflows/litellm-image.yml,
+        # x86_64 runner) pushes it to ghcr.io/<repo>/litellm:latest for the
+        # Contabo node; tf-modules-services/litellm deploys it. Per-system like
+        # nixosConfigurations: on Apple Silicon this builds the aarch64-linux
+        # twin through the linux-builder (local VM / smoke tests).
+        packages.litellm-image =
+          let
+            system = builtins.replaceStrings [ "darwin" ] [ "linux" ] baseSystem;
+            linuxPkgs = import inputs.nixpkgs-srvos (nixpkgsDefaults // { inherit system; });
+          in
+          linuxPkgs.callPackage ./nixpkgs/litellm-gateway.nix {
+            unstablePkgs = import inputs.nixpkgs-unstable (nixpkgsDefaults // { inherit system; });
           };
 
-          builder = pkgs.mkShell {
-            name = "builder";
-            packages = attrValues {
-              inherit (pkgs) bashInteractive nix;
+        packages.nixosConfigurations =
+          let
+            system = builtins.replaceStrings [ "darwin" ] [ "linux" ] baseSystem;
+            srvosPackages = import inputs.nixpkgs-srvos (nixpkgsDefaults // { inherit system; });
+            srvosPackagesX64 = import inputs.nixpkgs-srvos (nixpkgsDefaults // { system = "x86_64-linux"; });
+            legacyPackages = import inputs.nixpkgs-legacy (nixpkgsDefaults // { inherit system; });
+            legacyPackagesX64 = import inputs.nixpkgs-legacy (nixpkgsDefaults // { system = "x86_64-linux"; });
+            specialArgs = {
+              inherit srvosPackages legacyPackages;
             };
-            shellHook = ''
-              # Bootstrap moved to the ../secrets wrapper (real secrets via
-              # secretsSopsFile + working-tree override). Never switch from
-              # here: this repo standalone would activate sops-defaults
-              # placeholders. Run: make bootstrap (delegates to ../secrets).
-              echo "builder shell: bootstrap is 'make bootstrap' (../secrets wrapper)."
-              echo "See Makefile target bootstrap for details."
-            '';
+            specialArgsX64 = {
+              srvosPackages = srvosPackagesX64;
+              legacyPackages = legacyPackagesX64;
+            };
+          in
+          {
+            ## Libvirt configurations
+
+            initial = nixosSystem {
+              inherit system specialArgs;
+              modules = self.nixosAllModules.local ++ [ self.nixosAllModules.bootstrap ];
+            };
+
+            deploy = nixosSystem {
+              inherit system specialArgs;
+              modules = self.nixosAllModules.deploy;
+            };
+
+            # local bootstrap phase: no apiserver structured authn (see
+            # nixosAllModules.deployBootstrap) — steady state is `deploy`
+            deploy-bootstrap = nixosSystem {
+              inherit system specialArgs;
+              modules = self.nixosAllModules.deployBootstrap;
+            };
+
+            ## Contabo-specific configurations
+
+            initial-contabo = nixosSystem {
+              specialArgs = specialArgsX64;
+              system = "x86_64-linux";
+              modules = self.nixosAllModules.contabo ++ [ self.nixosAllModules.bootstrap ];
+            };
+
+            deploy-contabo = nixosSystem {
+              specialArgs = specialArgsX64;
+              system = "x86_64-linux";
+              modules = self.nixosAllModules.deployContabo;
+            };
+
+            # contabo bootstrap phase: same as deploy-contabo but WITHOUT the
+            # apiserver structured authn (prod destroy/reapply window — dex does
+            # not exist yet, see paas.kube.apiserverOidcAuthn)
+            deploy-bootstrap-contabo = nixosSystem {
+              specialArgs = specialArgsX64;
+              system = "x86_64-linux";
+              modules = self.nixosAllModules.deployBootstrapContabo;
+            };
+
+            ## Docker configurations
+            container = nixosSystem {
+              modules = self.nixosAllModules.default ++ [
+                nixos-generators.nixosModules.docker
+                ./nixos/docker.nix
+              ];
+            };
           };
-        };
-    });
+
+        # Development shells
+        # Shell environments for development
+        # With `nix.registry.my.flake = inputs.self`, development shells can be created by running,
+        # e.g., `nix develop my#python`.
+        devShells =
+          let
+            system = baseSystem;
+            pkgs = import inputs.nixpkgs-srvos (nixpkgsDefaults // { inherit system; });
+            agentLspPkg = pkgs.callPackage ./nixpkgs/agent-lsp.nix { };
+          in
+          {
+            default = pkgs.mkShell {
+              name = "default";
+              packages = attrValues {
+                inherit (pkgs)
+                  nil
+                  nixfmt
+                  nixos-rebuild
+                  pebble
+                  cntb
+                  kubernetes-helm
+
+                  terraform
+                  terragrunt
+                  sops
+                  ssh-to-age
+                  ;
+                inherit agentLspPkg;
+              };
+              shellHook = ''
+                # SOPS age env from the operator SSH key (ex-platforme-secrets/init-sops;
+                # ssh-to-age is a package of this shell).
+                export SOPS_AGE_KEY=$(ssh-to-age -private-key < ~/.ssh/id_ed25519)
+                export SOPS_AGE_RECIPIENTS=$(ssh-to-age < ~/.ssh/id_ed25519.pub)
+              '';
+            };
+
+            builder = pkgs.mkShell {
+              name = "builder";
+              packages = attrValues {
+                inherit (pkgs) bashInteractive nix;
+              };
+              shellHook = ''
+                # Bootstrap moved to the ../secrets wrapper (real secrets via
+                # secretsSopsFile + working-tree override). Never switch from
+                # here: this repo standalone would activate sops-defaults
+                # placeholders. Run: make bootstrap (delegates to ../secrets).
+                echo "builder shell: bootstrap is 'make bootstrap' (../secrets wrapper)."
+                echo "See Makefile target bootstrap for details."
+              '';
+            };
+          };
+      }
+    );
 }
