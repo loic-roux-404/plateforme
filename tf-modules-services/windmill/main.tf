@@ -216,13 +216,15 @@ locals {
   zen_default_model = "kimi-k3.1-pro"
   zen_fast_model    = "deepseek-v4.1-flash"
 
-  instance_settings = merge(
+  # null-filtered instead of a conditional map: the true/false object types
+  # of a conditional must match, and {} lacks the ai_config attribute
+  instance_settings = { for k, v in merge(
     var.enable_extra && var.ws_public_host != "" ? {
       # the editor's sockets leave the mesh for the public websocket ingress
       ws_base_url = "wss://${var.ws_public_host}"
     } : {},
-    local.ai_enabled ? {
-      ai_config = {
+    {
+      ai_config = local.ai_enabled ? {
         providers = {
           customai = {
             resource_path = "u/admin/litellm"
@@ -246,10 +248,10 @@ locals {
         copilot_disabled           = false
         sessions_storage_disabled  = false
         sessions_retention_days    = 30
-      }
-      ai_sessions_instance_storage_fallback = true
-    } : {}
-  )
+      } : null
+      ai_sessions_instance_storage_fallback = local.ai_enabled ? true : null
+    }
+  ) : k => v if v != null }
 }
 
 # customai resource in admins, pointing at the in-cluster LiteLLM Service.
