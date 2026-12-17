@@ -67,10 +67,13 @@ paas tg apps/local output -json n8n_encryption_key   # needed to restore importe
 - **Windmill**: default superadmin `admin@windmill.dev` / `changeme` — replace
   it on first login.
 
-### Windmill AI prerequisite
+### Windmill AI
 
-The apps apply configures windmill's AI (OpenCode Zen models) through the
-windmill API. The secret variable `freed_customai` (the OpenCode Zen key)
-must exist in the `admins` workspace — create it in the windmill UI
-(Workspace settings → Variables, type secret). A missing variable fails at
-AI request time, not at apply time.
+The apps apply wires windmill's AI to the shared LiteLLM gateway when
+`enable_litellm` is true: a create-or-update Job stores the gateway master
+key as the secret variable `u/admin/litellm_master_key` and points the
+`customai` resource (`u/admin/litellm`) at the in-cluster gateway Service.
+The gateway owns the provider keys, the Zen session header and the
+cross-provider failovers; the model ids (`kimi-k3.1-pro`,
+`deepseek-v4.1-flash`) are served verbatim. No operator variable is needed.
+With `enable_litellm` false the AI wiring is skipped entirely.
