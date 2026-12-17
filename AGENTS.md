@@ -53,9 +53,6 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 │                              #   the private wrapper repo — authoring copy for
 │                              #   secrets + wrapper flake (bootstrap)
 ├── nixpkgs/paas-cli.nix      # paas CLI + skeleton wrapper template (packaged)
-├── terragrunt/               # VESTIGIAL stubs (dependencies.hcl only) — all
-│                              #   units live in skeleton/ (golden source) and
-│                              #   the wrapper (deployment copy + state)
 ├── tf-modules-cloud/         # Terraform modules for cloud providers
 │   ├── contabo/              # Contabo VPS module
 │   ├── gandi/                # Gandi DNS module
@@ -198,7 +195,7 @@ terraform -chdir=/tmp/paas-tf-root/tf-root-paas init -backend=false && terraform
 > touched). Terragrunt sources the modules from
 > `git::https://github.com/loic-roux-404/plateforme.git//<module>?ref=<locked rev>`;
 > `PLATFORM_DIR` overrides everything to a plateforme working tree. See
-> `docs/4-distribution.md`. The in-repo `terragrunt/` tree is vestigial stubs.
+> `docs/4-distribution.md`. The in-repo `terragrunt/` tree is removed — the wrapper owns all units and state.
 
 ```bash
 # From the wrapper (cd secrets, or make -C secrets tg LAYER=... ARGS=...):

@@ -67,6 +67,11 @@ module "windmill" {
   cert_manager_cluster_issuer = var.cert_manager_cluster_issuer
   k8s_ingress_class           = var.k8s_ingress_class
   superadmin_secret           = one(random_password.windmill_superadmin[*].result)
+
+  # AI copilot rides the shared gateway: in-cluster Service DNS (no TLS
+  # hairpin through the public ingress). Off when the gateway is not deployed.
+  litellm_base_url = var.enable_litellm ? "http://litellm.litellm.svc.cluster.local:4000/v1" : ""
+  litellm_api_key  = var.enable_litellm ? module.litellm[0].litellm_master_key : ""
 }
 
 module "litellm" {

@@ -204,31 +204,28 @@ resource "kubernetes_ingress_v1" "ws" {
 
 # Instance-level configuration through the windmill API (restful provider in
 # tf-root-apps: https://<mesh_host>, Bearer = the generated SUPERADMIN_SECRET
-# the server pod also gets). Both restful resources depend on the helm release
-# so the API is up before the first call. Operator prerequisite: the secret
-# variable u/admin/freed_customai (the OpenCode Zen key) must exist in the
-# admins workspace — a missing variable fails at AI request time, not at
-# apply time.
+# the server pod also gets). The settings depend on the helm release so the
+# API is up before the first call. AI is wired only when the shared LiteLLM
+# gateway is deployed (litellm_base_url non-empty): the gateway owns the
+# provider keys, the Zen session header and the cross-provider failovers.
 locals {
-  # Zen ids verified for chat-completions in this repo (nixos-darwin/litellm.nix
-  # zenModels); token windows from nixos-darwin/vscode-agent.nix.
+  ai_enabled = var.litellm_base_url != ""
+
+  # Zen ids the gateway serves verbatim (nixpkgs/litellm-gateway.nix zenModels);
+  # token windows from nixos-darwin/vscode-agent.nix.
   zen_default_model = "kimi-k3.1-pro"
   zen_fast_model    = "deepseek-v4.1-flash"
-
-  # Zen rejects header-less requests with 400 MissingSessionID. Same static
-  # routing hint as litellm.nix zenSessionId — affinity, not auth.
-  zen_session_id = "5f3e1c2a-7b8d-4e6f-9a0b-1c2d3e4f5a6b"
 
   instance_settings = merge(
     var.enable_extra && var.ws_public_host != "" ? {
       # the editor's sockets leave the mesh for the public websocket ingress
       ws_base_url = "wss://${var.ws_public_host}"
     } : {},
-    {
+    local.ai_enabled ? {
       ai_config = {
         providers = {
           customai = {
-            resource_path = "u/admin/opencode_zen"
+            resource_path = "u/admin/litellm"
             models        = [local.zen_default_model, local.zen_fast_model]
           }
         }
@@ -251,35 +248,61 @@ locals {
         sessions_retention_days    = 30
       }
       ai_sessions_instance_storage_fallback = true
-    }
+    } : {}
   )
 }
 
-# customai resource in admins. The key stays a $var reference, never inline.
-# windmill's resource create/update endpoints answer with plain text
+# customai resource in admins, pointing at the in-cluster LiteLLM Service.
+# The master key stays a $var reference, never inline: the Job stores it as
+# the secret variable u/admin/litellm_master_key first (Terraform-managed).
+# windmill's resource/variable create/update endpoints answer with plain text
 # ("resource <path> created"), which the restful provider cannot parse — a
 # local probe showed only empty response bodies pass, and v0.26.0 is the
-# latest provider. So the resource goes through a hash-named create-or-update
-# Job (same pattern as the postgres initdb replay); the settings below, whose
-# POST answers empty, stay restful.
+# latest provider. So both go through a hash-named create-or-update Job (same
+# pattern as the postgres initdb replay); the settings below, whose POST
+# answers empty, stay restful.
 locals {
   customai_body = {
-    path          = "u/admin/opencode_zen"
+    path          = "u/admin/litellm"
     resource_type = "customai"
-    description   = "OpenCode Zen (OpenAI-compatible)"
+    description   = "LiteLLM gateway (OpenAI-compatible)"
     is_oauth      = false
     value = {
-      base_url          = "https://opencode.ai/zen/go/v1"
-      api_key           = "$var:u/admin/freed_customai"
-      headers           = { "x-opencode-session" = local.zen_session_id }
+      base_url = var.litellm_base_url
+      api_key  = "$var:u/admin/litellm_master_key"
+      # the gateway adds the Zen session header itself
+      headers           = {}
       request_overrides = {}
     }
   }
 }
 
-resource "kubernetes_job_v1" "customai" {
+resource "kubernetes_secret_v1" "litellm_key" {
+  count = local.ai_enabled ? 1 : 0
+
   metadata {
-    name      = "windmill-customai-${substr(sha256(jsonencode(local.customai_body)), 0, 8)}"
+    name      = "windmill-litellm"
+    namespace = kubernetes_namespace_v1.windmill.metadata[0].name
+  }
+
+  data = {
+    LITELLM_API_KEY = var.litellm_api_key
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.litellm_api_key != ""
+      error_message = "litellm_base_url is set but litellm_api_key is empty: wire the gateway master key from tf-root-apps."
+    }
+  }
+}
+
+resource "kubernetes_job_v1" "customai" {
+  count = local.ai_enabled ? 1 : 0
+
+  metadata {
+    # the key joins the hash so a master-key rotation re-runs the variable update
+    name      = "windmill-customai-${substr(sha256("${jsonencode(local.customai_body)}${var.litellm_api_key}"), 0, 8)}"
     namespace = kubernetes_namespace_v1.windmill.metadata[0].name
   }
 
@@ -297,11 +320,18 @@ resource "kubernetes_job_v1" "customai" {
             BASE=http://windmill-app.windmill.svc.cluster.local:8000
             AUTH="Authorization: Bearer $SUPERADMIN_SECRET"
             CT="Content-Type: application/json"
+            # master key is alphanumeric (random_password special=false): JSON-safe
+            VAR_BODY='{"path":"u/admin/litellm_master_key","value":"'"$LITELLM_API_KEY"'","is_secret":true,"description":"LiteLLM gateway master key (Terraform-managed)"}'
+            code=$(curl -s -o /tmp/out -w '%%{http_code}' -X POST "$BASE/api/w/admins/variables/create" -H "$AUTH" -H "$CT" -d "$VAR_BODY")
+            if [ "$code" != "201" ]; then
+              echo "variable create returned $code: $(cat /tmp/out); updating instead"
+              curl -sf -X POST "$BASE/api/w/admins/variables/update/u/admin/litellm_master_key" -H "$AUTH" -H "$CT" -d "$VAR_BODY"
+            fi
             BODY='${jsonencode(local.customai_body)}'
             code=$(curl -s -o /tmp/out -w '%%{http_code}' -X POST "$BASE/api/w/admins/resources/create" -H "$AUTH" -H "$CT" -d "$BODY")
             if [ "$code" != "201" ]; then
               echo "create returned $code: $(cat /tmp/out); updating instead"
-              curl -sf -X POST "$BASE/api/w/admins/resources/update/u/admin/opencode_zen" -H "$AUTH" -H "$CT" -d "$BODY"
+              curl -sf -X POST "$BASE/api/w/admins/resources/update/u/admin/litellm" -H "$AUTH" -H "$CT" -d "$BODY"
             fi
           SH
           ]
@@ -312,6 +342,16 @@ resource "kubernetes_job_v1" "customai" {
               secret_key_ref {
                 name = kubernetes_secret_v1.superadmin.metadata[0].name
                 key  = "SUPERADMIN_SECRET"
+              }
+            }
+          }
+
+          env {
+            name = "LITELLM_API_KEY"
+            value_from {
+              secret_key_ref {
+                name = kubernetes_secret_v1.litellm_key[0].metadata[0].name
+                key  = "LITELLM_API_KEY"
               }
             }
           }
