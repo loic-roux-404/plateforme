@@ -71,7 +71,7 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 ├── tf-modules-nix/           # Terraform modules for Nix deployment
 │   └── deploy/               # NixOS deployment via SOPS + SSH
 ├── tf-modules-services/      # Terraform modules for applications
-│   ├── litellm/              # Shared LLM gateway (nix-built image, CI-pushed to GHCR latest)
+│   ├── litellm/              # Shared LLM gateway (mesh-only, nix-built image, GHCR latest)
 │   ├── listmonk/             # Newsletter/mailing list
 │   ├── minio/                # (empty, placeholder)
 │   ├── mongodb/              # MongoDB database
@@ -364,7 +364,7 @@ The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps ch
 - **RKE2**: Single-node cluster with Canal CNI
 - **Ingress**: NGINX ingress controller
 - **TLS**: cert-manager with Let's Encrypt (staging/prod) or internal CA (local)
-- **Auth**: Dex OIDC for kube login only (GitHub org/team based). Admin UIs have one gate: NetBird identity — NetBird Reverse Proxy (BYOP pod `tf-modules-k8s/netbird-proxy`, paas layer) with NetBird-Only Access (groups `ops`/`ci`), direct-upstream targets on the admin ClusterIP Services. No admin ingress, no operator routing peer; the four services are `restful_resource` objects (the netbird provider lacks `private`/`access_groups`). See `docs/5-mesh-access.md`. Public routes rely on the app's own auth (n8n webhook auth, Supabase API keys and JWT).
+- **Auth**: Dex OIDC for kube login only (GitHub org/team based). Admin UIs have one gate: NetBird identity — NetBird Reverse Proxy (BYOP pod `tf-modules-k8s/netbird-proxy`, paas layer) with NetBird-Only Access (groups `ops`/`ci`), direct-upstream targets on the admin ClusterIP Services. No admin ingress, no operator routing peer; the five services are `restful_resource` objects (the netbird provider lacks `private`/`access_groups`). See `docs/5-mesh-access.md`. Public routes rely on the app's own auth (n8n webhook auth, Supabase API keys and JWT).
 - **Storage**: Longhorn with S3 backup target
 - **DNS**: CoreDNS wildcard for internal hosts (local), Gandi for production
 

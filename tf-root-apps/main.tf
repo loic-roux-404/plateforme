@@ -75,16 +75,14 @@ module "windmill" {
 }
 
 module "litellm" {
-  source                      = "../tf-modules-services/litellm"
-  count                       = var.enable_litellm ? 1 : 0
-  litellm_hostname            = "litellm.${var.paas_base_domain}"
-  cert_manager_cluster_issuer = var.cert_manager_cluster_issuer
-  k8s_ingress_class           = var.k8s_ingress_class
-  opencode_api_key            = var.opencode_api_key
-  zai_api_key                 = var.zai_api_key
-  alibaba_token_api_key       = var.alibaba_token_api_key
-  registry_username           = var.github_username
-  registry_password           = var.github_token
+  source                = "../tf-modules-services/litellm"
+  count                 = var.enable_litellm ? 1 : 0
+  mesh_host             = "litellm.mesh.${var.paas_base_domain}"
+  opencode_api_key      = var.opencode_api_key
+  zai_api_key           = var.zai_api_key
+  alibaba_token_api_key = var.alibaba_token_api_key
+  registry_username     = var.github_username
+  registry_password     = var.github_token
 }
 
 output "litellm_master_key" {

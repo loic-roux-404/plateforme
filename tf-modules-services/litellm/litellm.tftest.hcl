@@ -1,6 +1,7 @@
 # Plan-level proof of the gateway wiring without a cluster: the image already
 # carries the model catalog, so the module must only inject credentials and
-# expose the API behind master-key auth + TLS.
+# serve the API on the mesh (NetBird reverse proxy, paas layer) behind
+# master-key auth. No public ingress exists in this module.
 
 mock_provider "kubernetes" {}
 mock_provider "random" {}
@@ -18,27 +19,38 @@ run "missing_provider_keys_rejected" {
   command = plan
 
   variables {
-    litellm_hostname            = "litellm.example.com"
-    cert_manager_cluster_issuer = "letsencrypt-prod"
-    opencode_api_key            = ""
-    zai_api_key                 = "test"
-    alibaba_token_api_key       = "test"
+    mesh_host             = "litellm.mesh.example.com"
+    opencode_api_key      = ""
+    zai_api_key           = "test"
+    alibaba_token_api_key = "test"
   }
 
   expect_failures = [kubernetes_secret_v1.litellm]
+}
+
+run "no_mesh_host_is_rejected" {
+  command = plan
+
+  variables {
+    mesh_host             = ""
+    opencode_api_key      = "test"
+    zai_api_key           = "test"
+    alibaba_token_api_key = "test"
+  }
+
+  expect_failures = [var.mesh_host]
 }
 
 run "gateway_wiring" {
   command = plan
 
   variables {
-    litellm_hostname            = "litellm.example.com"
-    cert_manager_cluster_issuer = "letsencrypt-prod"
-    opencode_api_key            = "test"
-    zai_api_key                 = "test"
-    alibaba_token_api_key       = "test"
-    registry_username           = "test-user"
-    registry_password           = "test-token"
+    mesh_host             = "litellm.mesh.example.com"
+    opencode_api_key      = "test"
+    zai_api_key           = "test"
+    alibaba_token_api_key = "test"
+    registry_username     = "test-user"
+    registry_password     = "test-token"
   }
 
   assert {
@@ -82,22 +94,12 @@ run "gateway_wiring" {
   }
 
   assert {
-    condition     = kubernetes_ingress_v1.litellm.spec[0].rule[0].host == "litellm.example.com"
-    error_message = "the ingress must serve the gateway hostname"
+    condition     = kubernetes_service_v1.litellm.spec[0].port[0].port == 4000
+    error_message = "the ClusterIP Service is the reverse-proxy target (paas layer admin_services)"
   }
 
   assert {
-    condition     = kubernetes_ingress_v1.litellm.metadata[0].annotations["cert-manager.io/cluster-issuer"] == "letsencrypt-prod"
-    error_message = "TLS must come from the cluster issuer"
-  }
-
-  assert {
-    condition     = kubernetes_ingress_v1.litellm.spec[0].tls[0].secret_name == "litellm.example.com-tls"
-    error_message = "the ingress must reference its TLS secret"
-  }
-
-  assert {
-    condition     = output.litellm_url == "https://litellm.example.com"
-    error_message = "the URL output must be the TLS base URL clients point at"
+    condition     = output.litellm_url == "https://litellm.mesh.example.com"
+    error_message = "the URL output must be the mesh host served by the NetBird reverse proxy"
   }
 }

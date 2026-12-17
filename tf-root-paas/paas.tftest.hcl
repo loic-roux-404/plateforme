@@ -116,8 +116,8 @@ run "reverse_proxy_is_the_only_gate" {
   }
 
   assert {
-    condition     = length(restful_resource.admin_service) == 4
-    error_message = "one NetBird-Only service per admin UI (longhorn, windmill, n8n, supabase)."
+    condition     = length(restful_resource.admin_service) == 5
+    error_message = "one NetBird-Only service per admin surface (longhorn, windmill, n8n, supabase, litellm)."
   }
 
   assert {
