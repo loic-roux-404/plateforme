@@ -1,6 +1,6 @@
 # NetBird admin access
 
-Admin UIs (n8n editor, Supabase Studio, Windmill, Longhorn) are reachable
+Admin UIs (n8n editor, Supabase Studio, Windmill, Longhorn) and the LiteLLM gateway are reachable
 **only by NetBird peers in the `ops`/`ci` groups**, with TLS and friendly
 hostnames. Public apps keep their own auth on the public ingress; kubectl
 keeps the `wt0` + Dex path; SSH is gated separately (see
@@ -22,6 +22,7 @@ public ingress returns 404 for them: there is no admin Ingress at all.
 | Longhorn UI | `https://longhorn.mesh.kube.test/` | NetBird `ops`/`ci` |
 | n8n editor | `https://n8n.mesh.kube.test/` | NetBird `ops`/`ci` |
 | Supabase Studio | `https://supabase.mesh.kube.test/` | NetBird `ops`/`ci` + Kong basic auth |
+| LiteLLM gateway | `https://litellm.mesh.kube.test/` | NetBird `ops`/`ci` + master key |
 | n8n webhooks/forms | `https://n8n.kube.test/webhook…`, `/form…` | public, n8n's own auth |
 | Supabase API | `https://supabase.kube.test/auth/v1…`, `/rest/v1…` | public, API keys/JWT |
 | Dex (kube login) | `https://dex.kube.test` | public OIDC |
@@ -43,6 +44,7 @@ Same scheme with your Gandi domain (`paas_base_domain`, e.g.
 | Longhorn UI | `https://longhorn.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` |
 | n8n editor | `https://n8n.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` |
 | Supabase Studio | `https://supabase.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` + Kong basic auth |
+| LiteLLM gateway | `https://litellm.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` + master key |
 | n8n webhooks/forms | `https://n8n.<paas_base_domain>/webhook…` | public, n8n's own auth |
 | Supabase API | `https://supabase.<paas_base_domain>/auth/v1…` | public, API keys/JWT |
 | Dex (kube login) | `https://dex.<paas_base_domain>` | public OIDC |

@@ -1,15 +1,11 @@
-variable "litellm_hostname" {
-  description = "Public hostname of the gateway. No admin UI exists (DISABLE_ADMIN_UI); every LLM route authenticates with the generated master key — same pattern as the Supabase API routes."
+variable "mesh_host" {
+  description = "Gateway host inside the mesh zone (required: no public ingress). Served by the NetBird reverse proxy (paas layer); every LLM route still authenticates with the generated master key."
   type        = string
-}
 
-variable "cert_manager_cluster_issuer" {
-  type = string
-}
-
-variable "k8s_ingress_class" {
-  type    = string
-  default = "nginx"
+  validation {
+    condition     = var.mesh_host != ""
+    error_message = "mesh_host is required: the litellm gateway lives behind the NetBird reverse proxy, never on a public ingress."
+  }
 }
 
 variable "image" {

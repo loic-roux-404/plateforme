@@ -30,6 +30,7 @@ locals {
     windmill = { service = "windmill-app", namespace = "windmill", port = 8000 }
     n8n      = { service = "n8n", namespace = "n8n", port = 5678 }
     supabase = { service = "supabase-supabase-kong", namespace = "supabase", port = 8000 }
+    litellm  = { service = "litellm", namespace = "litellm", port = 4000 }
   } : {}
   mesh_domain = "mesh.${var.paas_base_domain}"
   # ACME's HTTP-01 self-check runs inside cert-manager: the proxy cert's mesh

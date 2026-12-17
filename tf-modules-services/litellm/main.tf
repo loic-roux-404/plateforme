@@ -159,48 +159,6 @@ resource "kubernetes_service_v1" "litellm" {
   }
 }
 
-resource "kubernetes_ingress_v1" "litellm" {
-  metadata {
-    name      = "litellm"
-    namespace = kubernetes_namespace_v1.litellm.metadata[0].name
-    annotations = {
-      "cert-manager.io/cluster-issuer"                 = var.cert_manager_cluster_issuer
-      "nginx.ingress.kubernetes.io/proxy-body-size"    = "10m"
-      # LLM responses stream for minutes
-      "nginx.ingress.kubernetes.io/proxy-read-timeout" = "3600"
-      "nginx.ingress.kubernetes.io/proxy-send-timeout" = "3600"
-      "nginx.ingress.kubernetes.io/ssl-redirect"       = "true"
-    }
-  }
-
-  spec {
-    ingress_class_name = var.k8s_ingress_class
-
-    tls {
-      hosts       = [var.litellm_hostname]
-      secret_name = "${var.litellm_hostname}-tls"
-    }
-
-    rule {
-      host = var.litellm_hostname
-      http {
-        path {
-          path      = "/"
-          path_type = "Prefix"
-          backend {
-            service {
-              name = kubernetes_service_v1.litellm.metadata[0].name
-              port {
-                number = 4000
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
 output "litellm_master_key" {
   description = "Master key for every gateway route (Authorization: Bearer / x-api-key). Retrieve: make terragrunt/apps/contabo 1='output -json litellm_master_key'"
   value       = "sk-${random_password.master_key.result}"
@@ -208,6 +166,6 @@ output "litellm_master_key" {
 }
 
 output "litellm_url" {
-  description = "OpenAI- and Anthropic-compatible base URL (CI: ANTHROPIC_BASE_URL / OPENAI_BASE_URL)"
-  value       = "https://${var.litellm_hostname}"
+  description = "OpenAI- and Anthropic-compatible base URL on the mesh (CI: ANTHROPIC_BASE_URL / OPENAI_BASE_URL; runners join NetBird first)"
+  value       = "https://${var.mesh_host}"
 }
