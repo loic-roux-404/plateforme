@@ -50,6 +50,19 @@ variable "superadmin_secret" {
   sensitive   = true
 }
 
+variable "litellm_base_url" {
+  description = "OpenAI-compatible base URL of the shared LiteLLM gateway (in-cluster Service). Empty disables the AI wiring: no customai resource, no ai_config."
+  type        = string
+  default     = ""
+}
+
+variable "litellm_api_key" {
+  description = "LiteLLM master key. Stored as the secret variable u/admin/litellm_master_key; the customai resource references it as $var, never inline."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
 variable "app_resources" {
   description = "CPU/memory requests and limits for the Windmill app (server) pod"
   type = object({

@@ -27,20 +27,8 @@ pull-testing-x86:
 	@rm -rf result && mkdir result
 	@wget -q --show-progress -O result/nixos.qcow2 $(TESTING_X86_URL)
 
-TERRAGRUNT_FILES:=$(shell find terragrunt -type d -name '.*' -prune -o -name 'terragrunt.hcl' -exec dirname {} \;)
-
-# All terragrunt/<layer>/<env> targets delegate here. 1 is the natural
-# way to pass any terragrunt subcommand; it defaults to a plain apply so the
-# layer targets stay one-shot:
-#
-#   make terragrunt/cloud/local                    # apply -auto-approve
-#   make terragrunt/network/contabo 1='plan'
-#   make terragrunt/apps/local 1='destroy'   # any subcommand works
-#   make terragrunt/network/contabo 1='output -json k3s_config | yq -p json -o yaml'
-1?=apply -auto-approve
-
-$(TERRAGRUNT_FILES):
-	@terragrunt --working-dir $@ $(1)
+# Terragrunt deployment lives in the wrapper: make -C secrets tg LAYER=... ARGS=...
+# (or cd secrets && ./paas tg <layer>/<env> ...). Unit templates: skeleton/.
 
 ENV?=local
 
