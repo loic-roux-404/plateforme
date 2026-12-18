@@ -1,8 +1,10 @@
 # NetBird admin access
 
 Admin UIs (n8n editor, Supabase Studio, Windmill, Longhorn) and the LiteLLM gateway are reachable
-**only by NetBird peers in the `ops`/`ci` groups**, with TLS and friendly
-hostnames. Public apps keep their own auth on the public ingress; kubectl
+**only through the NetBird mesh**, with TLS and friendly hostnames.
+Longhorn, n8n and LiteLLM additionally require peers in the `ops`/`ci`
+groups; **Windmill and Supabase accept any connected mesh peer** (built-in
+`All` group — the app's own login is the account gate). Public apps keep their own auth on the public ingress; kubectl
 keeps the `wt0` + Dex path; SSH is gated separately (see
 [6. Nix options](6-nix-options.md)); CI access has its own page
 ([7. CI access](7-ci-access.md)).
@@ -10,18 +12,19 @@ keeps the `wt0` + Dex path; SSH is gated separately (see
 ## URLs
 
 Mesh hostnames resolve **only while your machine is a connected NetBird
-peer in `ops` (people) or `ci` (runners)** — NetBird serves them through
-private DNS. Off the mesh the names do not resolve to the proxy, and the
+peer** (the zone distributes to the built-in `All` group) — NetBird serves
+them through private DNS. Resolution is not access: each service still
+checks its own access groups. Off the mesh the names do not resolve to the proxy, and the
 public ingress returns 404 for them: there is no admin Ingress at all.
 
 ### Testing (local libvirt environment)
 
 | Service | URL | Gate |
 |---|---|---|
-| Windmill | `https://windmill.mesh.kube.test/` | NetBird `ops`/`ci` |
+| Windmill | `https://windmill.mesh.kube.test/` | any NetBird peer (`All`) |
 | Longhorn UI | `https://longhorn.mesh.kube.test/` | NetBird `ops`/`ci` |
 | n8n editor | `https://n8n.mesh.kube.test/` | NetBird `ops`/`ci` |
-| Supabase Studio | `https://supabase.mesh.kube.test/` | NetBird `ops`/`ci` + Kong basic auth |
+| Supabase Studio | `https://supabase.mesh.kube.test/` | any NetBird peer (`All`) + Kong basic auth |
 | LiteLLM gateway | `https://litellm.mesh.kube.test/` | NetBird `ops`/`ci` + master key |
 | n8n webhooks/forms | `https://n8n.kube.test/webhook…`, `/form…` | public, n8n's own auth |
 | Supabase API | `https://supabase.kube.test/auth/v1…`, `/rest/v1…` | public, API keys/JWT |
@@ -40,10 +43,10 @@ Same scheme with your Gandi domain (`paas_base_domain`, e.g.
 
 | Service | URL | Gate |
 |---|---|---|
-| Windmill | `https://windmill.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` |
+| Windmill | `https://windmill.mesh.<paas_base_domain>/` | any NetBird peer (`All`) |
 | Longhorn UI | `https://longhorn.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` |
 | n8n editor | `https://n8n.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` |
-| Supabase Studio | `https://supabase.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` + Kong basic auth |
+| Supabase Studio | `https://supabase.mesh.<paas_base_domain>/` | any NetBird peer (`All`) + Kong basic auth |
 | LiteLLM gateway | `https://litellm.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` + master key |
 | n8n webhooks/forms | `https://n8n.<paas_base_domain>/webhook…` | public, n8n's own auth |
 | Supabase API | `https://supabase.<paas_base_domain>/auth/v1…` | public, API keys/JWT |
@@ -107,8 +110,8 @@ sequenceDiagram
     P->>D: resolve windmill.mesh.<domain>
     D-->>P: proxy mesh IP (100.94.x.x)
     P->>X: HTTPS over WireGuard (peer identity)
-    X->>X: map source to peer, check ops/ci groups
-    alt peer in ops or ci
+    X->>X: map source to peer, check service access groups
+    alt peer in access groups (windmill/supabase: All)
         X->>S: HTTP direct_upstream (cluster DNS)
         S-->>X: response
         X-->>P: 200/302 + identity headers upstream
@@ -127,8 +130,9 @@ sequenceDiagram
   the management PAT.
 - **NetBird-Only Access**: the proxy resolves the caller back to a NetBird
   peer through its WireGuard tunnel and checks the service's access
-  groups (`ops`, `ci`). No login page, no source-IP guess. Peers outside
-  the groups get 403; off-mesh callers cannot reach the proxy at all.
+  groups (`ops`, `ci`; windmill and supabase use the built-in `All` group,
+  so any connected peer passes). No login page, no source-IP guess. Peers
+  outside the groups get 403; off-mesh callers cannot reach the proxy at all.
   Identity headers (`X-NetBird-User`, `X-NetBird-Groups`) are stamped on
   upstream requests; the management API auto-generates the ACL policy
   from the access groups.
@@ -216,9 +220,9 @@ Troubleshooting, in order of likelihood:
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `dig` returns the public IP or nothing | plain `dig` bypasses NetBird's scoped DNS on macOS; or daemon down / peer outside `ops`/`ci` | query the NetBird resolver: `dig @100.94.255.254 +short …`; `sudo netbird up`; check group membership in the dashboard |
+| `dig` returns the public IP or nothing | plain `dig` bypasses NetBird's scoped DNS on macOS; or daemon down | query the NetBird resolver: `dig @100.94.255.254 +short …`; `sudo netbird up` |
 | curl/browser hangs, `netbird status` not Connected | daemon stopped (reboot) | `sudo netbird up` |
-| 403 from the proxy | peer connected but outside `ops`/`ci` | add the peer to the group (Terraform for operator machines) |
+| 403 from the proxy | peer connected but outside the service's access groups (`ops`/`ci` for longhorn/n8n/litellm; windmill/supabase accept any peer) | add the peer to the group (Terraform for operator machines) |
 | TLS "unable to get local issuer" locally | keychain trusts a stale pebble CA | re-import the root: `curl -sk https://192.168.2.1:15000/roots/0 > /tmp/pebble-ca.pem && sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain /tmp/pebble-ca.pem` (`trustRoot`, not `trustAsRoot` — the latter is rejected for self-signed certs and leaves the root untrusted; macOS shows a GUI authorization dialog, approve it) |
 | 404 on a mesh host | you are off-mesh (public ingress has no admin Ingress) | join the mesh; 404 off-mesh is the design |
 | 502 from the proxy | the app behind the service is not deployed | apply the apps layer for that app |

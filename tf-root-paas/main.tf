@@ -25,12 +25,14 @@ locals {
   # Admin UIs: NetBird reverse proxy (BYOP pod, NetBird-Only access). One
   # entry per admin Service; the proxy dials it directly over cluster DNS
   # (target_type cluster + direct_upstream). No ingress in the admin path.
+  # mesh_wide: any connected mesh peer (built-in All group), no ops/ci
+  # membership needed. The app's own login remains the account gate.
   admin_services = var.enable_mesh ? {
-    longhorn = { service = "longhorn-frontend", namespace = "longhorn-system", port = 80 }
-    windmill = { service = "windmill-app", namespace = "windmill", port = 8000 }
-    n8n      = { service = "n8n", namespace = "n8n", port = 5678 }
-    supabase = { service = "supabase-supabase-kong", namespace = "supabase", port = 8000 }
-    litellm  = { service = "litellm", namespace = "litellm", port = 4000 }
+    longhorn = { service = "longhorn-frontend", namespace = "longhorn-system", port = 80, mesh_wide = false }
+    windmill = { service = "windmill-app", namespace = "windmill", port = 8000, mesh_wide = true }
+    n8n      = { service = "n8n", namespace = "n8n", port = 5678, mesh_wide = false }
+    supabase = { service = "supabase-supabase-kong", namespace = "supabase", port = 8000, mesh_wide = true }
+    litellm  = { service = "litellm", namespace = "litellm", port = 4000, mesh_wide = false }
   } : {}
   mesh_domain = "mesh.${var.paas_base_domain}"
   # ACME's HTTP-01 self-check runs inside cert-manager: the proxy cert's mesh
@@ -69,7 +71,8 @@ locals {
   cert_manager_acme_url         = local.letsencrypt_envs_dynamic[var.cert_manager_letsencrypt_env]
   cert_manager_acme_ca_cert_url = local.letsencrypt_envs_ca_certs_dynamic[var.cert_manager_letsencrypt_env]
 
-  # Admin UI gate: NetBird-Only reverse-proxy services (access groups ops/ci).
+  # Admin UI gate: NetBird-Only reverse-proxy services (access groups ops/ci,
+  # or the built-in All group for mesh_wide services).
   # The token guard keeps the NetBird resources out of the plan when the
   # enable_mesh validation is about to reject a missing token.
   mesh_on = local.netbird_ci
@@ -212,6 +215,14 @@ data "netbird_group" "ci" {
   name  = var.netbird_ci_group
 }
 
+# Built-in group: every peer in the account, cannot be modified or removed.
+# Access group for mesh_wide services (windmill, supabase): mesh connection
+# is the only gate, no ops/ci membership.
+data "netbird_group" "all" {
+  count = local.mesh_on ? 1 : 0
+  name  = "All"
+}
+
 resource "time_rotating" "netbird_ci_key" {
   count = local.netbird_ci ? 1 : 0
 
@@ -271,11 +282,13 @@ resource "restful_operation" "proxy_token" {
 }
 
 resource "netbird_dns_zone" "mesh" {
-  count               = local.mesh_on ? 1 : 0
-  name                = local.mesh_domain
-  domain              = local.mesh_domain
-  enabled             = true
-  distribution_groups = [netbird_group.ops[0].id, data.netbird_group.ci[0].id]
+  count   = local.mesh_on ? 1 : 0
+  name    = local.mesh_domain
+  domain  = local.mesh_domain
+  enabled = true
+  # All: mesh_wide services must resolve for every mesh peer, not only
+  # ops/ci. Resolution is not access — each service still checks its groups.
+  distribution_groups = [netbird_group.ops[0].id, data.netbird_group.ci[0].id, data.netbird_group.all[0].id]
 }
 
 # kube.mesh A record (kubectl path): the proxy serves only its built-in
@@ -332,6 +345,8 @@ data "netbird_reverse_proxy_clusters" "mesh" {
 # is the account cluster itself with direct_upstream, so the in-cluster proxy
 # dials the ClusterIP Service over cluster DNS. The netbird provider cannot
 # express private/access_groups (0.0.11 and main) — hence restful.
+# access_groups is required when private=true: mesh_wide services use the
+# built-in All group (any connected peer) instead of ops/ci.
 resource "restful_resource" "admin_service" {
   for_each = local.admin_services
 
@@ -344,7 +359,7 @@ resource "restful_resource" "admin_service" {
     mode              = "http"
     enabled           = true
     private           = true
-    access_groups     = [netbird_group.ops[0].id, data.netbird_group.ci[0].id]
+    access_groups     = each.value.mesh_wide ? [data.netbird_group.all[0].id] : [netbird_group.ops[0].id, data.netbird_group.ci[0].id]
     pass_host_header  = true
     rewrite_redirects = true
     targets = [{

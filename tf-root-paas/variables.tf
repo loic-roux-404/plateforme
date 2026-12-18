@@ -196,7 +196,8 @@ variable "enable_mesh" {
   description = <<-EOT
     Admin UIs (longhorn here, n8n/supabase/windmill in the apps layer) live on
     <app>.mesh.<paas_base_domain>, served by the NetBird reverse proxy (BYOP
-    pod) with NetBird-Only Access (access groups ops/ci). No admin ingress
+    pod) with NetBird-Only Access (access groups ops/ci; windmill/supabase
+    use the built-in All group — any connected mesh peer). No admin ingress
     exists. It must be true: no environment may run with public admin UIs
     (oauth2-proxy, the source-IP allowlist and the internal ingress were all
     removed). Local env: true.

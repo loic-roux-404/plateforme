@@ -23,6 +23,9 @@ let
 
   agent-lsp = pkgs.callPackage ../nixpkgs/agent-lsp.nix { };
 
+  # Windmill CLI (`wmill`) — not in nixpkgs, packaged from the npm bundle.
+  windmill-cli = pkgs.callPackage ../nixpkgs/windmill-cli.nix { };
+
   shellAliases = {
     gco = "git checkout";
     gcoam = "git add . && git commit --amend && git push --force-with-lease";
@@ -100,6 +103,9 @@ in
     e2fsprogs
     libvirt
     qemu
+
+    # tools
+    windmill-cli
 
     # Common lsp
     gopls
