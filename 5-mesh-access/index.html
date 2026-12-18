@@ -1,0 +1,971 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://loic-roux-404.github.io/plateforme/5-mesh-access/">
+      
+      
+        <link rel="prev" href="../8-apps/">
+      
+      
+        <link rel="next" href="../6-nix-options/">
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.4.2, mkdocs-material-9.0.6">
+    
+    
+      
+        <title>NetBird admin access - Plateforme</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.558e4712.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.2505c338.min.css">
+      
+      
+
+    
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings2.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings3.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings4.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings5.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings6.css">
+    
+      <link rel="stylesheet" href="../css/print-site.css">
+    
+      <link rel="stylesheet" href="../css/print-site-material.css">
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="" data-md-color-accent="">
+  
+    
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#netbird-admin-access" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Plateforme" class="md-header__button md-logo" aria-label="Plateforme" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54Z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3V6m0 5h18v2H3v-2m0 5h18v2H3v-2Z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Plateforme
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              NetBird admin access
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/loic-roux-404/plateforme" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81z"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Plateforme" class="md-nav__button md-logo" aria-label="Plateforme" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54Z"/></svg>
+
+    </a>
+    Plateforme
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/loic-roux-404/plateforme" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81z"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        Home
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../1-install/" class="md-nav__link">
+        Install
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../3-skeleton/" class="md-nav__link">
+        Skeleton wrapper
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../4-distribution/" class="md-nav__link">
+        Distribution
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../8-apps/" class="md-nav__link">
+        Apps
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+    
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" data-md-toggle="toc" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          NetBird admin access
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        NetBird admin access
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#urls" class="md-nav__link">
+    URLs
+  </a>
+  
+    <nav class="md-nav" aria-label="URLs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#testing-local-libvirt-environment" class="md-nav__link">
+    Testing (local libvirt environment)
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#production-contabo" class="md-nav__link">
+    Production (Contabo)
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#architecture" class="md-nav__link">
+    Architecture
+  </a>
+  
+    <nav class="md-nav" aria-label="Architecture">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#components" class="md-nav__link">
+    Components
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-each-service-is" class="md-nav__link">
+    What each service is
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#accessing-the-mesh-with-netbird" class="md-nav__link">
+    Accessing the mesh with NetBird
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notes" class="md-nav__link">
+    Notes
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../6-nix-options/" class="md-nav__link">
+        Nix options
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../7-ci-access/" class="md-nav__link">
+        CI access
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../2-help/" class="md-nav__link">
+        Help
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../print_page/" class="md-nav__link">
+        Print Site
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#urls" class="md-nav__link">
+    URLs
+  </a>
+  
+    <nav class="md-nav" aria-label="URLs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#testing-local-libvirt-environment" class="md-nav__link">
+    Testing (local libvirt environment)
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#production-contabo" class="md-nav__link">
+    Production (Contabo)
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#architecture" class="md-nav__link">
+    Architecture
+  </a>
+  
+    <nav class="md-nav" aria-label="Architecture">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#components" class="md-nav__link">
+    Components
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-each-service-is" class="md-nav__link">
+    What each service is
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#accessing-the-mesh-with-netbird" class="md-nav__link">
+    Accessing the mesh with NetBird
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notes" class="md-nav__link">
+    Notes
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+    <a href="https://github.com/loic-roux-404/plateforme/edit/main/docs/5-mesh-access.md" title="Edit this page" class="md-content__button md-icon">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4v-2m10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1 2.1 2.1Z"/></svg>
+    </a>
+  
+  
+
+
+
+<h1 id="netbird-admin-access">NetBird admin access<a class="headerlink" href="#netbird-admin-access" title="Permanent link">&para;</a></h1>
+<p>Admin UIs (n8n editor, Supabase Studio, Windmill, Longhorn) and the LiteLLM gateway are reachable
+<strong>only through the NetBird mesh</strong>, with TLS and friendly hostnames.
+Longhorn, n8n and LiteLLM additionally require peers in the <code>ops</code>/<code>ci</code>
+groups; <strong>Windmill and Supabase accept any connected mesh peer</strong> (built-in
+<code>All</code> group — the app's own login is the account gate). Public apps keep their own auth on the public ingress; kubectl
+keeps the <code>wt0</code> + Dex path; SSH is gated separately (see
+<a href="../6-nix-options/">6. Nix options</a>); CI access has its own page
+(<a href="../7-ci-access/">7. CI access</a>).</p>
+<h2 id="urls">URLs<a class="headerlink" href="#urls" title="Permanent link">&para;</a></h2>
+<p>Mesh hostnames resolve <strong>only while your machine is a connected NetBird
+peer</strong> (the zone distributes to the built-in <code>All</code> group) — NetBird serves
+them through private DNS. Resolution is not access: each service still
+checks its own access groups. Off the mesh the names do not resolve to the proxy, and the
+public ingress returns 404 for them: there is no admin Ingress at all.</p>
+<h3 id="testing-local-libvirt-environment">Testing (local libvirt environment)<a class="headerlink" href="#testing-local-libvirt-environment" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Service</th>
+<th>URL</th>
+<th>Gate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windmill</td>
+<td><code>https://windmill.mesh.kube.test/</code></td>
+<td>any NetBird peer (<code>All</code>)</td>
+</tr>
+<tr>
+<td>Longhorn UI</td>
+<td><code>https://longhorn.mesh.kube.test/</code></td>
+<td>NetBird <code>ops</code>/<code>ci</code></td>
+</tr>
+<tr>
+<td>n8n editor</td>
+<td><code>https://n8n.mesh.kube.test/</code></td>
+<td>NetBird <code>ops</code>/<code>ci</code></td>
+</tr>
+<tr>
+<td>Supabase Studio</td>
+<td><code>https://supabase.mesh.kube.test/</code></td>
+<td>any NetBird peer (<code>All</code>) + Kong basic auth</td>
+</tr>
+<tr>
+<td>LiteLLM gateway</td>
+<td><code>https://litellm.mesh.kube.test/</code></td>
+<td>NetBird <code>ops</code>/<code>ci</code> + master key</td>
+</tr>
+<tr>
+<td>n8n webhooks/forms</td>
+<td><code>https://n8n.kube.test/webhook…</code>, <code>/form…</code></td>
+<td>public, n8n's own auth</td>
+</tr>
+<tr>
+<td>Supabase API</td>
+<td><code>https://supabase.kube.test/auth/v1…</code>, <code>/rest/v1…</code></td>
+<td>public, API keys/JWT</td>
+</tr>
+<tr>
+<td>Dex (kube login)</td>
+<td><code>https://dex.kube.test</code></td>
+<td>public OIDC</td>
+</tr>
+<tr>
+<td>Kubernetes API</td>
+<td><code>https://kube.mesh.kube.test:6443</code></td>
+<td>NetBird peer + Dex OIDC</td>
+</tr>
+</tbody>
+</table>
+<p>Local TLS is issued by the host's pebble CA; its root is imported into the
+macOS keychain at activation. If pebble's CA rotates, re-import the root
+(<code>curl -sk https://192.168.2.1:15000/roots/0</code>) or browsers/curl will not
+trust the mesh certificates.</p>
+<h3 id="production-contabo">Production (Contabo)<a class="headerlink" href="#production-contabo" title="Permanent link">&para;</a></h3>
+<p>Same scheme with your Gandi domain (<code>paas_base_domain</code>, e.g.
+<code>kube.example.com</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Service</th>
+<th>URL</th>
+<th>Gate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windmill</td>
+<td><code>https://windmill.mesh.&lt;paas_base_domain&gt;/</code></td>
+<td>any NetBird peer (<code>All</code>)</td>
+</tr>
+<tr>
+<td>Longhorn UI</td>
+<td><code>https://longhorn.mesh.&lt;paas_base_domain&gt;/</code></td>
+<td>NetBird <code>ops</code>/<code>ci</code></td>
+</tr>
+<tr>
+<td>n8n editor</td>
+<td><code>https://n8n.mesh.&lt;paas_base_domain&gt;/</code></td>
+<td>NetBird <code>ops</code>/<code>ci</code></td>
+</tr>
+<tr>
+<td>Supabase Studio</td>
+<td><code>https://supabase.mesh.&lt;paas_base_domain&gt;/</code></td>
+<td>any NetBird peer (<code>All</code>) + Kong basic auth</td>
+</tr>
+<tr>
+<td>LiteLLM gateway</td>
+<td><code>https://litellm.mesh.&lt;paas_base_domain&gt;/</code></td>
+<td>NetBird <code>ops</code>/<code>ci</code> + master key</td>
+</tr>
+<tr>
+<td>n8n webhooks/forms</td>
+<td><code>https://n8n.&lt;paas_base_domain&gt;/webhook…</code></td>
+<td>public, n8n's own auth</td>
+</tr>
+<tr>
+<td>Supabase API</td>
+<td><code>https://supabase.&lt;paas_base_domain&gt;/auth/v1…</code></td>
+<td>public, API keys/JWT</td>
+</tr>
+<tr>
+<td>Dex (kube login)</td>
+<td><code>https://dex.&lt;paas_base_domain&gt;</code></td>
+<td>public OIDC</td>
+</tr>
+<tr>
+<td>Kubernetes API</td>
+<td><code>https://kube.mesh.&lt;paas_base_domain&gt;:6443</code></td>
+<td>NetBird peer + Dex OIDC</td>
+</tr>
+</tbody>
+</table>
+<p>Join the mesh first: <code>make login</code> (or <code>make login ENV=contabo</code>) starts
+<code>sudo netbird up</code> when the machine is not a connected peer, then prints
+the Dex kubeconfig setup. The operator machine's peer is managed into the
+<code>ops</code> group by Terraform (<code>netbird_ops_peers</code>); CI runners join <code>ci</code> with
+the ephemeral setup key.</p>
+<h2 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">&para;</a></h2>
+<p>There is <strong>no ingress controller and no operator routing peer in the
+admin path</strong>. A BYOP (bring-your-own-proxy) NetBird reverse-proxy pod runs
+in the cluster, joins the mesh as its own peer, and terminates TLS for
+the mesh hostnames. NetBird-Only Access checks the caller's peer group
+before any request reaches a backend; the proxy then dials the admin
+ClusterIP Service directly over cluster DNS (<code>direct_upstream</code>).</p>
+<pre class="mermaid"><code>flowchart LR
+    subgraph clients [Clients]
+        mac["Operator Mac&lt;br/&gt;(ops peer)"]
+        ci["CI runner&lt;br/&gt;(ci peer)"]
+        off["Off-mesh caller"]
+    end
+
+    subgraph cloud [NetBird Cloud]
+        mgmt["Management + private DNS&lt;br/&gt;mesh.&amp;lt;domain&amp;gt; zone"]
+    end
+
+    subgraph node [Single-node RKE2 cluster]
+        proxy["netbird-proxy pod&lt;br/&gt;BYOP, embedded peer&lt;br/&gt;TLS: cert-manager multi-SAN cert"]
+        svc["Admin ClusterIP Services&lt;br/&gt;windmill-app:8000 / longhorn-frontend&lt;br/&gt;n8n:5678 / supabase-kong:8000"]
+        pub["Public ingress-nginx&lt;br/&gt;dex + n8n webhooks + Supabase API"]
+        api["kube-apiserver :6443"]
+        wt0["Node wt0 peer"]
+    end
+
+    mac -- "WireGuard&lt;br/&gt;https://app.mesh.&amp;lt;domain&amp;gt;" --&gt; proxy
+    ci -- "WireGuard&lt;br/&gt;https://app.mesh.&amp;lt;domain&amp;gt;" --&gt; proxy
+    mgmt -- "group membership + private DNS" --&gt; proxy
+    proxy -- "direct_upstream&lt;br/&gt;cluster DNS, HTTP" --&gt; svc
+    off -- "https://app.mesh.&amp;lt;domain&amp;gt;&lt;br/&gt;404 / no resolution" --&gt; pub
+    mac -- "public paths" --&gt; pub
+    mac -- "kubectl via wt0 + Dex" --&gt; wt0
+    wt0 --&gt; api</code></pre>
+<p>Request path for an admin UI:</p>
+<pre class="mermaid"><code>sequenceDiagram
+    participant P as Operator peer (ops)
+    participant D as NetBird private DNS
+    participant X as netbird-proxy pod
+    participant S as Admin ClusterIP Service
+
+    P-&gt;&gt;D: resolve windmill.mesh.&lt;domain&gt;
+    D--&gt;&gt;P: proxy mesh IP (100.94.x.x)
+    P-&gt;&gt;X: HTTPS over WireGuard (peer identity)
+    X-&gt;&gt;X: map source to peer, check service access groups
+    alt peer in access groups (windmill/supabase: All)
+        X-&gt;&gt;S: HTTP direct_upstream (cluster DNS)
+        S--&gt;&gt;X: response
+        X--&gt;&gt;P: 200/302 + identity headers upstream
+    else peer outside groups
+        X--&gt;&gt;P: 403
+    end</code></pre>
+<h3 id="components">Components<a class="headerlink" href="#components" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>BYOP proxy pod</strong> (<code>tf-modules-k8s/netbird-proxy</code>, paas layer):
+  <code>netbirdio/reverse-proxy</code> in embedded mode (<code>NB_PROXY_PRIVATE=true</code>).
+  NetBird Cloud's shared proxy clusters do not advertise the <code>Private</code>
+  capability; an account cluster with an embedded peer does. The proxy
+  token is created by Terraform (<code>restful_operation.proxy_token</code>) from
+  the management PAT.</li>
+<li><strong>NetBird-Only Access</strong>: the proxy resolves the caller back to a NetBird
+  peer through its WireGuard tunnel and checks the service's access
+  groups (<code>ops</code>, <code>ci</code>; windmill and supabase use the built-in <code>All</code> group,
+  so any connected peer passes). No login page, no source-IP guess. Peers
+  outside the groups get 403; off-mesh callers cannot reach the proxy at all.
+  Identity headers (<code>X-NetBird-User</code>, <code>X-NetBird-Groups</code>) are stamped on
+  upstream requests; the management API auto-generates the ACL policy
+  from the access groups.</li>
+<li><strong>Direct upstream targets</strong>: private services target the proxy cluster
+  itself (<code>target_type: cluster</code>, <code>options.direct_upstream: true</code>). The
+  in-cluster proxy dials <code>longhorn-frontend.longhorn-system</code>,
+  <code>windmill-app.windmill:8000</code>, <code>n8n.n8n:5678</code>,
+  <code>supabase-supabase-kong.supabase:8000</code> over cluster DNS. WebSocket and
+  SSE are supported on HTTP services.</li>
+<li><strong>Domains and TLS</strong>: built-in account-cluster domains
+  <code>{sub}.{NB_PROXY_DOMAIN}</code> with <code>NB_PROXY_DOMAIN=mesh.&lt;paas_base_domain&gt;</code>
+  — no CNAME verification, no public DNS. One multi-SAN cert-manager
+  <code>Certificate</code> (all four admin hosts) feeds the proxy in static cert
+  mode; cert-manager's http-01 solver creates transient public challenge
+  Ingresses per SAN, so issuance works without any admin public ingress.
+  Rotation hot-reloads. The mesh DNS zone and the <code>ops</code> group are
+  Terraform-managed in <code>tf-root-paas</code>; the <code>kube.mesh.&lt;domain&gt;</code> A record
+  (kubectl path) is too — <code>netbird_dns_record.kube</code>, content looked up
+  from the node peer by name (<code>node_hostname</code>, default <code>nixos</code>).</li>
+<li><strong>Windmill websockets</strong>: the proxy dials <code>windmill-app:8000</code> only, so the
+  editor's LSP (<code>/ws/</code>) and debugger (<code>/ws_debug/</code>) sockets take a separate
+  public ingress <code>windmill-ws.&lt;paas_base_domain&gt;</code> (apps layer,
+  <code>windmill_enable_extra</code>). It is rate-limited (5 rps, 10 connections per IP)
+  and windmill's gateway still requires signed tokens on every route except
+  ping/health. The apps layer sets the instance setting <code>ws_base_url</code> to
+  <code>wss://windmill-ws.&lt;paas_base_domain&gt;</code> automatically (windmill module, via a
+  generated <code>SUPERADMIN_SECRET</code>), so the mesh UI uses it after a reload.
+  Multiplayer (<code>/ws_mp/</code>) needs Enterprise Edition.</li>
+<li><strong>Terraform layout</strong>: the four services are <code>restful_resource</code> objects
+  (magodo/restful) against the management API — the <code>netbirdio/netbird</code>
+  provider has no <code>private</code>/<code>access_groups</code> fields. Zone, ops group, CI
+  setup key and the proxy token operation live in <code>tf-root-paas</code>; the
+  network layer keeps only the node deploy, <code>wt0</code> peer and SSH gate.</li>
+</ul>
+<h2 id="what-each-service-is">What each service is<a class="headerlink" href="#what-each-service-is" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Service</th>
+<th>What it does</th>
+<th>Signing in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Windmill</strong></td>
+<td>Code-first workflows, scripts and internal apps over your databases and APIs.</td>
+<td>Default superadmin <code>admin@windmill.dev</code> / <code>changeme</code> — replace the account on first login (see notes below).</td>
+</tr>
+<tr>
+<td><strong>Longhorn UI</strong></td>
+<td>Storage dashboard for the cluster's persistent volumes: replicas, snapshots, S3 backups.</td>
+<td>No application login — the NetBird group check is the only gate.</td>
+</tr>
+<tr>
+<td><strong>n8n editor</strong></td>
+<td>Workflow automation builder. The editor is mesh-only; webhooks and forms stay public with n8n's own auth.</td>
+<td>Owner account created on first visit; credentials live in the n8n database.</td>
+</tr>
+<tr>
+<td><strong>Supabase Studio</strong></td>
+<td>Postgres dashboard + API management for the Supabase stack. The REST/Auth/Storage APIs stay public with keys/JWT.</td>
+<td>Kong basic auth in front of Studio; username/password are generated Terraform outputs (below).</td>
+</tr>
+</tbody>
+</table>
+<p>Generated credentials are never hardcoded. After an apps apply, retrieve
+them from the layer's outputs (wrapper <code>paas</code> script shown; the in-repo
+Makefile equivalent is <code>make terragrunt/apps/&lt;env&gt; 1='output -json &lt;key&gt;'</code>):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>paas<span class="w"> </span>tg<span class="w"> </span>apps/local<span class="w"> </span>output<span class="w"> </span>-json<span class="w"> </span>supabase_dashboard_username
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>paas<span class="w"> </span>tg<span class="w"> </span>apps/local<span class="w"> </span>output<span class="w"> </span>-json<span class="w"> </span>supabase_dashboard_password
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>paas<span class="w"> </span>tg<span class="w"> </span>apps/local<span class="w"> </span>output<span class="w"> </span>-json<span class="w"> </span>n8n_encryption_key<span class="w">   </span><span class="c1"># needed to restore imported credentials</span>
+</code></pre></div>
+<h2 id="accessing-the-mesh-with-netbird">Accessing the mesh with NetBird<a class="headerlink" href="#accessing-the-mesh-with-netbird" title="Permanent link">&para;</a></h2>
+<p>The NetBird CLI is installed by <code>make bootstrap</code> (home-manager package).
+It is not a daemon: each login starts it, and a reboot stops it until the
+next login.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># 1. Join the mesh (opens a browser for SSO; needs sudo once per boot)</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>sudo<span class="w"> </span>netbird<span class="w"> </span>up
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># 2. Confirm you are a connected peer</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>netbird<span class="w"> </span>status<span class="w">          </span><span class="c1"># Management: Connected, Signal: Connected, NetBird IP: 100.94.x.x</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="c1"># 3. Confirm private DNS resolves a mesh host to the proxy's mesh IP.</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="c1">#    Query the NetBird resolver directly: plain dig bypasses macOS scoped DNS.</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>dig<span class="w"> </span>@100.94.255.254<span class="w"> </span>+short<span class="w"> </span>windmill.mesh.kube.test<span class="w">   </span><span class="c1"># expect 100.94.x.x, NOT 192.168.2.100</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="c1"># 4. Open the UI</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>open<span class="w"> </span>https://windmill.mesh.kube.test/
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>
+<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="c1"># Leave the mesh (admin URLs stop resolving)</span>
+<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a>sudo<span class="w"> </span>netbird<span class="w"> </span>down
+</code></pre></div>
+<p><code>make login</code> (or <code>make login ENV=contabo</code>) wraps steps 1–2 for kubectl: it
+starts NetBird when needed and prints the Dex kubeconfig setup command.
+Your peer must be in <code>ops</code> — Terraform manages the operator peer id there
+(<code>netbird_ops_peers</code> in the paas unit's <code>env.hcl</code>); a new machine means
+adding its peer id (dashboard Peers page) and applying the paas layer.</p>
+<p>Troubleshooting, in order of likelihood:</p>
+<table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dig</code> returns the public IP or nothing</td>
+<td>plain <code>dig</code> bypasses NetBird's scoped DNS on macOS; or daemon down</td>
+<td>query the NetBird resolver: <code>dig @100.94.255.254 +short …</code>; <code>sudo netbird up</code></td>
+</tr>
+<tr>
+<td>curl/browser hangs, <code>netbird status</code> not Connected</td>
+<td>daemon stopped (reboot)</td>
+<td><code>sudo netbird up</code></td>
+</tr>
+<tr>
+<td>403 from the proxy</td>
+<td>peer connected but outside the service's access groups (<code>ops</code>/<code>ci</code> for longhorn/n8n/litellm; windmill/supabase accept any peer)</td>
+<td>add the peer to the group (Terraform for operator machines)</td>
+</tr>
+<tr>
+<td>TLS "unable to get local issuer" locally</td>
+<td>keychain trusts a stale pebble CA</td>
+<td>re-import the root: <code>curl -sk https://192.168.2.1:15000/roots/0 &gt; /tmp/pebble-ca.pem &amp;&amp; sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain /tmp/pebble-ca.pem</code> (<code>trustRoot</code>, not <code>trustAsRoot</code> — the latter is rejected for self-signed certs and leaves the root untrusted; macOS shows a GUI authorization dialog, approve it)</td>
+</tr>
+<tr>
+<td>404 on a mesh host</td>
+<td>you are off-mesh (public ingress has no admin Ingress)</td>
+<td>join the mesh; 404 off-mesh is the design</td>
+</tr>
+<tr>
+<td>502 from the proxy</td>
+<td>the app behind the service is not deployed</td>
+<td>apply the apps layer for that app</td>
+</tr>
+<tr>
+<td>ACME challenges <code>invalid</code>, pebble got 502 or wrong-app HTML</td>
+<td>the Mac is a mesh peer: NetBird DNS sends pebble's validation to the proxy, not the ingress solver</td>
+<td>temporarily pin the mesh hosts to the ingress IP in <code>/etc/hosts</code>, clear the cert backoff (AGENTS pitfall 28), reissue, remove the pins</td>
+</tr>
+<tr>
+<td>browser resolves public IP while <code>dig</code> is fine</td>
+<td>browser DNS-over-HTTPS bypasses NetBird DNS</td>
+<td>disable secure DNS for the test</td>
+</tr>
+</tbody>
+</table>
+<p>Proxy-side inspection (needs kubectl access):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>kubectl<span class="w"> </span>--context<span class="w"> </span>plateforme<span class="w"> </span>-n<span class="w"> </span>netbird<span class="w"> </span>logs<span class="w"> </span>deploy/netbird-proxy<span class="w"> </span>--tail<span class="o">=</span><span class="m">50</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>kubectl<span class="w"> </span>--context<span class="w"> </span>plateforme<span class="w"> </span>-n<span class="w"> </span>netbird<span class="w"> </span>get<span class="w"> </span>certificate,secret
+</code></pre></div>
+<h2 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Windmill default login</strong>: replace the default superadmin account
+  (<code>admin@windmill.dev</code> / <code>changeme</code>) on first login, so mesh access is
+  not the only account gate.</li>
+<li><strong>Prod TLS</strong>: the local http-01 trick needs the mesh SANs to resolve
+  publicly for Let's Encrypt. Decide in the prod window: public A
+  records for the mesh names (404 off-mesh, challenge-only ingresses)
+  vs DNS-01 with a Gandi webhook for cert-manager.</li>
+</ul>
+<p>Parked stack improvements live in <code>.agent/plans/plan-mesh-improvements.md</code>
+(local, not published).</p>
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    <script id="__config" type="application/json">{"base": "..", "features": ["content.code.copy", "content.action.edit"], "search": "../assets/javascripts/workers/search.e5c33ebb.min.js", "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.51d95adb.min.js"></script>
+      
+        <script src="../js/print-site.js"></script>
+      
+    
+  </body>
+</html>

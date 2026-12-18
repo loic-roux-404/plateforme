@@ -1,0 +1,786 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://loic-roux-404.github.io/plateforme/6-nix-options/">
+      
+      
+        <link rel="prev" href="../5-mesh-access/">
+      
+      
+        <link rel="next" href="../7-ci-access/">
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.4.2, mkdocs-material-9.0.6">
+    
+    
+      
+        <title>Nix options - Plateforme</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.558e4712.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.2505c338.min.css">
+      
+      
+
+    
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings2.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings3.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings4.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings5.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings6.css">
+    
+      <link rel="stylesheet" href="../css/print-site.css">
+    
+      <link rel="stylesheet" href="../css/print-site-material.css">
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="" data-md-color-accent="">
+  
+    
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#nix-options-paas" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Plateforme" class="md-header__button md-logo" aria-label="Plateforme" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54Z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3V6m0 5h18v2H3v-2m0 5h18v2H3v-2Z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Plateforme
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Nix options
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/loic-roux-404/plateforme" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81z"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Plateforme" class="md-nav__button md-logo" aria-label="Plateforme" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54Z"/></svg>
+
+    </a>
+    Plateforme
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/loic-roux-404/plateforme" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81z"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        Home
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../1-install/" class="md-nav__link">
+        Install
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../3-skeleton/" class="md-nav__link">
+        Skeleton wrapper
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../4-distribution/" class="md-nav__link">
+        Distribution
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../8-apps/" class="md-nav__link">
+        Apps
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../5-mesh-access/" class="md-nav__link">
+        NetBird admin access
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+    
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" data-md-toggle="toc" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          Nix options
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        Nix options
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#node-enrolment-and-mesh" class="md-nav__link">
+    Node enrolment and mesh
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ssh-access-and-the-gate" class="md-nav__link">
+    SSH access and the gate
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cluster-shape" class="md-nav__link">
+    Cluster shape
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#host-behaviour" class="md-nav__link">
+    Host behaviour
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#firewall-notes-contabo" class="md-nav__link">
+    Firewall notes (Contabo)
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../7-ci-access/" class="md-nav__link">
+        CI access
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../2-help/" class="md-nav__link">
+        Help
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../print_page/" class="md-nav__link">
+        Print Site
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#node-enrolment-and-mesh" class="md-nav__link">
+    Node enrolment and mesh
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ssh-access-and-the-gate" class="md-nav__link">
+    SSH access and the gate
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cluster-shape" class="md-nav__link">
+    Cluster shape
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#host-behaviour" class="md-nav__link">
+    Host behaviour
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#firewall-notes-contabo" class="md-nav__link">
+    Firewall notes (Contabo)
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+    <a href="https://github.com/loic-roux-404/plateforme/edit/main/docs/6-nix-options.md" title="Edit this page" class="md-content__button md-icon">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4v-2m10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1 2.1 2.1Z"/></svg>
+    </a>
+  
+  
+
+
+
+<h1 id="nix-options-paas">Nix options (<code>paas.*</code>)<a class="headerlink" href="#nix-options-paas" title="Permanent link">&para;</a></h1>
+<p>Reference for the custom NixOS option namespace this stack provides.
+Source of truth: <code>nixos-options/default.nix</code>; consumed by the node configs
+in <code>nixos/</code> (local VM and Contabo) and, for <code>aiStack</code>, by the darwin modules.
+Set them in a node configuration (e.g. <code>nixos/contabo-master-0.nix</code>) or via
+the wrapper; the Terraform network layer uploads the matching transient
+SOPS secrets.</p>
+<h2 id="node-enrolment-and-mesh">Node enrolment and mesh<a class="headerlink" href="#node-enrolment-and-mesh" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Type</th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>paas.mesh.enable</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Join the NetBird mesh as a plain WireGuard peer. Enrols <code>services.netbird.clients.wt0</code> with the transient secret <code>netbirdSetupKey</code>, disables NetBird DNS management, accepts the apiserver on <code>wt0:6443</code>, adds the mesh hostname to <code>tls-san</code>.</td>
+</tr>
+<tr>
+<td><code>paas.mesh.host</code></td>
+<td>str</td>
+<td><code>"kube"</code></td>
+<td>Apiserver hostname inside the mesh zone: <code>&lt;host&gt;.mesh.&lt;paasDomain&gt;</code> (the SOPS secret <code>paasDomain</code>, never <code>dns.name</code>).</td>
+</tr>
+<tr>
+<td><code>paas.dns.name</code></td>
+<td>str</td>
+<td><code>"kube.test"</code></td>
+<td>Cluster domain (<code>cluster-domain</code> in the rendered rke2 config). Must stay explicit: omitting it desyncs apiserver and controller-manager token audiences.</td>
+</tr>
+<tr>
+<td><code>paas.dns.dest-ips</code></td>
+<td>list str</td>
+<td><code>["127.0.0.1"]</code></td>
+<td>Target IPs for <code>dns.name</code> (local dev only).</td>
+</tr>
+<tr>
+<td><code>paas.kube.apiserverOidcAuthn</code></td>
+<td>bool</td>
+<td><code>true</code></td>
+<td>Wire <code>--authentication-config</code> (Dex JWT issuer) into rke2. <strong>Must be false on a fresh node</strong> until Dex exists, or all pod service-account tokens fail (Canal CrashLoop, node NotReady). <code>paas reset</code> phases it via the <code>deploy-bootstrap</code> flake attr.</td>
+</tr>
+<tr>
+<td><code>paas.kube.importLocalAcmeCa</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Trust the local pebble root CA (secret <code>pebbleRootCa</code>) in the host trust store so the apiserver can verify the Dex ingress cert during OIDC discovery. Local only.</td>
+</tr>
+<tr>
+<td><code>paas.dex.dexClientId</code></td>
+<td>str</td>
+<td><code>"dex-paas-org-404"</code></td>
+<td>Dex client ID in the legacy oidc-issuer args.</td>
+</tr>
+</tbody>
+</table>
+<p>Enrolment flow: the network layer writes <code>netbirdSetupKey</code> (and
+<code>paasDomain</code>) as transient SOPS secrets; with <code>paas.mesh.enable = true</code> the
+node boots <code>netbird-wt0.service</code> + <code>netbird-wt0-login.service</code> (CLI:
+<code>netbird-wt0</code>). Session expiry recovery: stop <code>netbird-wt0-login</code>, restart
+<code>netbird-wt0</code>, start <code>netbird-wt0-login</code>.</p>
+<h2 id="ssh-access-and-the-gate">SSH access and the gate<a class="headerlink" href="#ssh-access-and-the-gate" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Type</th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>paas.user.name</code></td>
+<td>str</td>
+<td><code>"admin"</code></td>
+<td>Operator user on the node.</td>
+</tr>
+<tr>
+<td><code>paas.user.key</code></td>
+<td>str</td>
+<td>operator key</td>
+<td>Main SSH public key.</td>
+</tr>
+<tr>
+<td><code>paas.user.emergencyKeys</code></td>
+<td>list str</td>
+<td><code>[]</code></td>
+<td>Rescue public keys, authorized next to <code>user.key</code> for <code>admin</code> <strong>and</strong> <code>reader</code>. Generate with <code>ssh-keygen -t ed25519 -a 100 -f ~/.ssh/id_ed25519_paas-rescue -C paas-rescue</code>; keep the private key in a password manager + offline backup. A public key is not a secret.</td>
+</tr>
+<tr>
+<td><code>paas.user.defaultPassword</code></td>
+<td>str</td>
+<td>hashed</td>
+<td>Console password hash (SSH is keys-only).</td>
+</tr>
+<tr>
+<td><code>paas.user.sshGate</code></td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Narrow public SSH (TCP 22 on the public NIC) to the IPv4 addresses/CIDRs of the transient secret <code>sshAllowlist</code> (comma-separated, written by the network layer from <code>ssh_allowlist</code>).</td>
+</tr>
+</tbody>
+</table>
+<p>Gate mechanics (<code>nixos/deploy.nix</code>): the ruleset is the SOPS template
+<code>sshgate.nft</code>, rendered by sops-nix and loaded by the <strong>activation script</strong>
+<code>ssh-gate</code> (ordered after <code>setupSecrets</code>, not a systemd unit — this repo has
+no <code>sops-install-secrets.service</code>). Re-applied at every boot and switch.
+<code>nft</code> is on PATH only while the gate is on. The nft set uses <code>auto-merge</code>
+(overlapping entries otherwise reject the ruleset).</p>
+<ul>
+<li><strong>Fail-open by design</strong>: an empty/missing allowlist or a failed apply
+  leaves port 22 open to every source (keys + fail2ban still apply).</li>
+<li><strong>Only narrows</strong>: SSH on <code>wt0</code> (the mesh) is never gated.</li>
+<li><strong>IPv4 only</strong>: SSH over IPv6 to the public address is dropped while on —
+  connect with <code>ssh -4</code> or over the mesh.</li>
+<li><strong>Emergency exit</strong>: <code>sudo nft delete table inet sshgate</code> reopens port 22
+  immediately; also set <code>paas.user.sshGate = false</code> or the next activation
+  recreates it. If the allowlist is stale and the mesh is down, use the
+  rescue key or the provider console.</li>
+<li>Tests: <code>tests/ssh-gate.sh</code> (Docker integration on the linux-builder).</li>
+</ul>
+<h2 id="cluster-shape">Cluster shape<a class="headerlink" href="#cluster-shape" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Type</th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>paas.kube.config</code></td>
+<td>path</td>
+<td><code>/etc/rancher/rke2/rke2.yaml</code></td>
+<td>Kubeconfig path on the node.</td>
+</tr>
+<tr>
+<td><code>paas.kube.addr</code></td>
+<td>str</td>
+<td><code>"192.168.2.2"</code></td>
+<td>Node service address; pinned as rke2 <code>node-ip</code>/<code>advertise-address</code> (multi-NIC VMs must not advertise the NAT address).</td>
+</tr>
+<tr>
+<td><code>paas.kube.serviceHost</code> / <code>serviceIp</code> / <code>servicePort</code></td>
+<td>str</td>
+<td><code>127.0.0.1</code> / <code>10.43.0.1</code> / <code>6443</code></td>
+<td>Apiserver <code>tls-san</code> entries.</td>
+</tr>
+<tr>
+<td><code>paas.kube.podCIDR</code></td>
+<td>str</td>
+<td><code>10.42.0.0/16</code></td>
+<td>Pod CIDR.</td>
+</tr>
+<tr>
+<td><code>paas.kube.podIpv6CIDR</code></td>
+<td>str</td>
+<td><code>2001:cafe:42::/56</code></td>
+<td>Pod IPv6 CIDR.</td>
+</tr>
+<tr>
+<td><code>paas.kube.serviceCIDR</code></td>
+<td>str</td>
+<td><code>10.43.0.0/16</code></td>
+<td>Service CIDR.</td>
+</tr>
+<tr>
+<td><code>paas.kube.token</code></td>
+<td>str</td>
+<td><code>""</code></td>
+<td>Cluster token.</td>
+</tr>
+<tr>
+<td><code>paas.kube.disableServices</code></td>
+<td>list str</td>
+<td><code>[]</code></td>
+<td>Disable bundled k8s services (e.g. <code>traefik</code>, <code>servicelb</code>).</td>
+</tr>
+<tr>
+<td><code>paas.kube.serverExtraArgs</code></td>
+<td>list str</td>
+<td><code>[]</code></td>
+<td>Extra rke2 server args.</td>
+</tr>
+<tr>
+<td><code>paas.cert-manager.version</code></td>
+<td>str</td>
+<td><code>"1.15.2"</code></td>
+<td>cert-manager chart version in the auto-applied manifest.</td>
+</tr>
+<tr>
+<td><code>paas.manifests</code></td>
+<td>attrsOf submodule</td>
+<td>cert-manager + local-path</td>
+<td>Auto-applied rke2 server manifests (<code>enable</code>, <code>targetDir</code>, <code>content</code>).</td>
+</tr>
+<tr>
+<td><code>paas.defaultKubeDistribConfigPath</code></td>
+<td>path</td>
+<td>rendered</td>
+<td>The rendered rke2 <code>server-config.yaml</code> (node-ip, cluster-domain, tls-san, oidc args).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="host-behaviour">Host behaviour<a class="headerlink" href="#host-behaviour" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Type</th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>paas.autoRebootOnKernelChange</code></td>
+<td>bool</td>
+<td><code>true</code></td>
+<td>Reboot after activation when the generation boots a different kernel (stale kernels break kubelet subPath mounts cluster-wide). Detached systemd unit, never interrupts activation. NixOS only.</td>
+</tr>
+<tr>
+<td><code>paas.certs</code></td>
+<td>list path</td>
+<td>pebble cert</td>
+<td>Extra CA certs to trust (impure fetch).</td>
+</tr>
+<tr>
+<td><code>paas.aiStack.enable</code></td>
+<td>bool</td>
+<td><code>true</code></td>
+<td>Darwin only: deploy the local AI dev stack home-manager modules (litellm, claude-code, VS Code models). Needs <code>opencode_api_key</code>/<code>zai_api_key</code> in the darwin SOPS file; the example wrapper disables it.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="firewall-notes-contabo">Firewall notes (Contabo)<a class="headerlink" href="#firewall-notes-contabo" title="Permanent link">&para;</a></h2>
+<p>The prod firewall lists live in <strong>two</strong> files: <code>nixos/contabo.nix</code> (global
+lists + CIDR <code>extraCommands</code>) and <code>nixos/contabo-master-0.nix</code>
+(<code>interfaces.ens18.allowedTCPPorts</code>). <code>lib.mkForce</code> replaces a list;
+<code>interfaces.&lt;name&gt;.*</code> only adds — edit both together whenever 6443 enters
+or leaves the public surface. <code>networking.firewall.extraInputRules</code> is a
+silent no-op with the iptables backend: use <code>extraCommands</code> ending in
+<code>-j nixos-fw-accept</code>.</p>
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    <script id="__config" type="application/json">{"base": "..", "features": ["content.code.copy", "content.action.edit"], "search": "../assets/javascripts/workers/search.e5c33ebb.min.js", "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.51d95adb.min.js"></script>
+      
+        <script src="../js/print-site.js"></script>
+      
+    
+  </body>
+</html>
