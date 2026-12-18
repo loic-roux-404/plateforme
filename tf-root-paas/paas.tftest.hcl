@@ -126,8 +126,19 @@ run "reverse_proxy_is_the_only_gate" {
   }
 
   assert {
-    condition     = alltrue([for s in restful_resource.admin_service : s.body.private == true && length(s.body.access_groups) == 2])
-    error_message = "every admin service must be private with the ops+ci access groups."
+    condition = alltrue([
+      for k, s in restful_resource.admin_service :
+      s.body.private == true && (contains(["windmill", "supabase"], k) ? length(s.body.access_groups) == 1 : length(s.body.access_groups) == 2)
+    ])
+    error_message = "every admin service must be private; windmill/supabase gate on one group (All), the rest on ops+ci."
+  }
+
+  assert {
+    condition = alltrue([
+      for k, s in restful_resource.admin_service :
+      contains(["windmill", "supabase"], k) ? s.body.access_groups[0] == data.netbird_group.all[0].id : true
+    ])
+    error_message = "windmill and supabase must use the built-in All group: any connected mesh peer, no ops/ci membership."
   }
 
   assert {
