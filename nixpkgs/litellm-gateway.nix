@@ -101,8 +101,26 @@ let
         "kimi-k3.1-pro"
       ];
 
+  # Supabase Studio hardcodes gpt-6-luna for every AI feature (apps/studio
+  # lib/ai/model.utils.ts) and speaks the Responses API (@ai-sdk/openai
+  # default). The real gpt-*-luna ids are Responses-only upstream and cannot
+  # be served here, so the alias maps onto the frontier Zen model; litellm
+  # bridges /v1/responses to chat-completions. deepseek flash is the failover.
+  supabaseAliases = [
+    (
+      (mkEntry opencodeZenBase "OPENCODE_API_KEY" "kimi-k3.1-pro")
+      // {
+        model_name = "gpt-6-luna";
+      }
+    )
+  ];
+
   # Z.ai <-> Zen failover. Litellm fallbacks do not cascade (depth 1).
   fallbackPairs = [
+    [
+      "gpt-6-luna"
+      "deepseek-v4.1-flash"
+    ]
     [
       "alibaba/glm-5.4"
       "GLM-5.4"
@@ -174,6 +192,7 @@ let
       ++ map (mkEntry zaiCodingBase "ZAI_API_KEY") glmModels
       ++ glmAliases
       ++ zenAliases
+      ++ supabaseAliases
       ++ map (
         m: (mkEntry alibabaTokenBase "ALIBABA_TOKEN_API_KEY" m) // { model_name = "alibaba/${m}"; }
       ) alibabaTokenModels
