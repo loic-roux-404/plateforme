@@ -73,6 +73,19 @@ variable "persistence_size" {
   default     = "256Mi"
 }
 
+variable "litellm_base_url" {
+  description = "OpenAI-compatible base URL of the shared LiteLLM gateway (in-cluster Service). Empty disables the Studio AI assistant: no OPENAI_BASE_URL, empty OPENAI_API_KEY. Studio hardcodes model gpt-6-luna — the gateway must alias it."
+  type        = string
+  default     = ""
+}
+
+variable "litellm_api_key" {
+  description = "LiteLLM master key for the Studio AI assistant (secret.dashboard.openAiApiKey). Required when litellm_base_url is set."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
 variable "github_oauth_enabled" {
   description = "Enable GitHub OAuth for Supabase app users via GoTrue"
   type        = bool

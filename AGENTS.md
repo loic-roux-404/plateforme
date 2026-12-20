@@ -13,7 +13,7 @@ The stack uses:
 - **Terraform/Terragrunt** for infrastructure provisioning and Kubernetes app deployment
 - **SOPS + age** for secrets management
 - **RKE2** as the Kubernetes distribution
-- **Dex** for authentication (kube login only) and **NetBird** for network access (the only gate on the admin UIs)
+- **Dex** for authentication (kube login + Windmill SSO) and **NetBird** for network access (the only gate on the admin UIs)
 - **cert-manager** for TLS certificates
 - **Longhorn** for persistent storage
 
@@ -79,6 +79,7 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 │   ├── postgres/             # PostgreSQL database
 │   ├── smtp-relay/           # SMTP relay (postfix)
 │   ├── supabase/             # Supabase backend-as-a-service
+│   ├── supabase-config/      # Supabase runtime settings via REST (Dex OIDC, buckets, pgvector)
 │   ├── valkey/               # Valkey (Redis fork) cache
 │   └── windmill/             # Windmill code-first workflows and apps
 ├── tf-modules-github/        # Terraform modules for GitHub
@@ -252,51 +253,15 @@ The macOS host runs several `launchd` daemons (configured in `nixos-darwin/confi
 
 #### Linux builder VM networking
 
-The Nix `linux-builder` VM runs as a root LaunchDaemon (`org.nixos.linux-builder`) and doubles as the Docker host for project dev stacks. It has **two** NICs:
+The `linux-builder` VM (root LaunchDaemon `org.nixos.linux-builder`, also the Docker host) has two NICs: `eth0` SLiRP NAT (`10.0.2.15`, only `virtualisation.forwardPorts` reachable: `31022` SSH, `2375` Docker API) and `eth1` `vmnet-shared` (`192.168.2.x` on host `bridge100`, **every port** natively reachable). Rules:
 
-| NIC | Backend | Address | Reachable from macOS |
-|-----|---------|---------|----------------------|
-| `eth0` | SLiRP (`-netdev user`) | `10.0.2.15` (NAT) | Only the ports in `virtualisation.forwardPorts`: `31022` (SSH, used by `nix.buildMachines`) and `2375` (Docker API → `DOCKER_HOST`) |
-| `eth1` | `vmnet-shared` (`nixos-darwin/configuration.nix`) | `192.168.2.x` via DHCP on host `bridge100` | **Every port**, natively |
+- Reach guest services at the vmnet address from `linux-builder-ip` — never add SLiRP forwards (`hostfwd` has no wildcard; a bound port refuses the whole VM start).
+- Containers must publish on the wildcard (`"8787:8787"`, not `"127.0.0.1:8787:8787"`) or they stay unreachable over vmnet.
+- NIC layout changes need the VM disk recreated (`nix.linux-builder.ephemeral = false` reuses `/var/lib/linux-builder/nixos.qcow2`).
+- Docker CLI plugins come from Nix (`DOCKER_CLI_PLUGIN_DIRS`); a dangling `~/.docker/cli-plugins` entry silently shadows them — delete it.
+- `make bootstrap` restarts the builder only when its LaunchDaemon plist changes (any `nix.linux-builder.config` change); watch for `reloading service org.nixos.linux-builder`.
 
-SLiRP cannot forward arbitrary ports — `hostfwd` has no wildcard or range form, and QEMU refuses to start the whole VM if any one listed host port is already bound. The `vmnet-shared` NIC solves that: any service the guest listens on is reachable at its `bridge100` address, with no NixOS rebuild and no port list to maintain.
-
-- Find the guest address with `linux-builder-ip` (a `writeShellScriptBin` in `nixos-darwin/configuration.nix`; reads the DHCP lease for the fixed MAC `de:ad:be:ef:aa:bb`, falling back to `arp`).
-- Containers must publish on the guest's **wildcard** address — `"8787:8787"` in compose, *not* `"127.0.0.1:8787:8787"`. A loopback-bound container stays unreachable over vmnet even though the port is open.
-- Requires QEMU to run as root, which the LaunchDaemon already does.
-- Changing the NIC layout requires recreating the VM disk: `nix.linux-builder.ephemeral` is `false`, so `/var/lib/linux-builder/nixos.qcow2` is reused and the guest config would otherwise not be rebuilt.
-
-**Docker CLI plugins come from Nix, not `~/.docker/cli-plugins`.** The `docker-client` package in `nixos-darwin/home-manager.nix` wraps the CLI with `DOCKER_CLI_PLUGIN_DIRS` pointing at the `docker-plugins` symlink farm (`docker-buildx` + `docker-compose`). Docker's **user** plugin dir `~/.docker/cli-plugins` takes *precedence* over those, so a stale entry there silently shadows the working Nix plugin.
-
-This bit us once: two dead symlinks from a long-gone Rancher Desktop install (`~/.docker/cli-plugins/docker-{buildx,compose}` → `/Users/loic/.rd/bin/…`, dated Mar 2023) made *every* project fail at:
-
-```
-fork/exec /Users/loic/.docker/cli-plugins/docker-buildx: no such file or directory
-```
-
-Confusingly, `docker compose version` and `docker system info` still worked — the `compose` plugin itself resolved from Nix, but `docker compose build` shells out to `buildx`, which hit the dead user-level link. Diagnose and fix with:
-
-```bash
-docker system info --format '{{range .ClientInfo.Plugins}}{{.Name}} -> {{.Path}}{{"\n"}}{{end}}'
-for f in ~/.docker/cli-plugins/*; do [ -e "$(readlink "$f")" ] || echo "dangling: $f"; done
-```
-
-Delete any dangling entry under `~/.docker/cli-plugins` — the Nix plugin farm is already on the search path and needs no link there. Nothing in this repo recreates those links, so once removed they stay gone.
-
-**When `make bootstrap` restarts the builder — and when it does not.** `make bootstrap` runs `darwin-rebuild switch`, and nix-darwin only reloads a LaunchDaemon when its **plist content changes** (it diffs `/run/current-system/Library/LaunchDaemons/org.nixos.linux-builder.plist` against `/Library/LaunchDaemons/…`). The plist embeds the *store path* of `linux-builder-start`, so:
-
-| Change | Plist diff? | VM restarted? |
-|--------|-------------|---------------|
-| Anything inside `nix.linux-builder.config` (QEMU args, guest config, `forwardPorts`) | **yes** — new `linux-builder-start` path | yes |
-| `ephemeral`, `maxJobs`, `workingDirectory`, … | yes | yes |
-| Nothing / host-side files only | no | **no** — stays up, no downtime |
-
-So a stale VM after editing builder config was *not* a reload bug; the common trap is editing the config, then checking the VM without running `make bootstrap` at all — or having an earlier `darwin-rebuild` already consume the change, so the next bootstrap correctly finds nothing to do. Confirm a reload happened by watching for `reloading service org.nixos.linux-builder` in the output, and compare PIDs across the run:
-
-```bash
-sudo launchctl list | grep linux-builder          # first column = daemon PID
-sudo ps -Ao pid,command | grep '[q]emu-system'    # VM process
-```
+Full recipes (diagnosis commands, reload table, plugin-shadowing incident): trail learning "Linux builder VM networking, docker plugin shadowing, and when bootstrap reloads the VM".
 
 **Relation to `cert-manager` and `internal-ca` modules** (`tf-root-paas`, local env only):
 
@@ -364,17 +329,13 @@ The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps ch
 - **RKE2**: Single-node cluster with Canal CNI
 - **Ingress**: NGINX ingress controller
 - **TLS**: cert-manager with Let's Encrypt (staging/prod) or internal CA (local)
-- **Auth**: Dex OIDC for kube login only (GitHub org/team based). Admin UIs have one gate: NetBird identity — NetBird Reverse Proxy (BYOP pod `tf-modules-k8s/netbird-proxy`, paas layer) with NetBird-Only Access (groups `ops`/`ci`; windmill and supabase use the built-in `All` group — any connected mesh peer, app login is the account gate), direct-upstream targets on the admin ClusterIP Services. No admin ingress, no operator routing peer; the five services are `restful_resource` objects (the netbird provider lacks `private`/`access_groups`). See `docs/5-mesh-access.md`. Public routes rely on the app's own auth (n8n webhook auth, Supabase API keys and JWT).
+- **Auth**: Dex OIDC for kube login (GitHub org/team based) and Windmill SSO (Dex static client id `windmill`, apps layer `oauths` entry keyed `dex`; Dex admits org members of the ops/apps teams, windmill creates each SSO user at first login; on Community Edition the `admins` workspace is superadmin-only, so SSO users land in the team workspace `apps` (auto-add, developer role) — group-to-role mapping is Enterprise Edition). Admin UIs have one gate: NetBird identity — NetBird Reverse Proxy (BYOP pod `tf-modules-k8s/netbird-proxy`, paas layer) with NetBird-Only Access (groups `ops`/`ci`; windmill and supabase use the built-in `All` group — any connected mesh peer, app login is the account gate), direct-upstream targets on the admin ClusterIP Services. No admin ingress, no operator routing peer; the five services are `restful_resource` objects (the netbird provider lacks `private`/`access_groups`). See `docs/5-mesh-access.md`. Public routes rely on the app's own auth (n8n webhook auth, Supabase API keys and JWT).
 - **Storage**: Longhorn with S3 backup target
 - **DNS**: CoreDNS wildcard for internal hosts (local), Gandi for production
 
 ## Common Pitfalls
 
-1. **Terragrunt cache permission denied**: After `make bootstrap`, the `result/` folder is owned by root. Delete it or `chown` to `$USER`.
-
-2. **DNS cache issues**: After recreating VMs, clear Chrome DNS cache at `chrome://net-internals/#dns` or use different `dex_hostname`/`paas_hostname` per environment.
-
-3. **RKE2 restart**: `terragrunt/network/<env>` changes trigger a long RKE2 service restart.
+Debug recipes live in **trail learnings** (`.trail/learnings/`): run `trail ask "<symptom>"` before debugging — the hook surfaces the ones matching the task. Without trail, grep that directory directly. Only always-on guardrails stay here; original numbering is kept, moved numbers are indexed at the end of this section.
 
 4. **Libvirt on macOS**: Requires `libvirtd` and `virtlogd` launchd daemons (configured in `nixos-darwin/configuration.nix`).
 
@@ -384,33 +345,25 @@ The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps ch
 
 6b. **Never `darwin-rebuild switch` from k3s-paas standalone**: without the wrapper, `mkDarwinSystem` falls back to `sops-defaults/darwin.yaml` — *placeholder* values that would activate fake API keys onto the real machine. Always bootstrap via `make bootstrap` (delegates to `../secrets`, which injects the real `darwin.yaml` via `secretsSopsFile` and builds the sibling working tree via `--override-input`). Likewise never author secrets under `./secrets` — it is a symlink to `../secrets`, the single authoring copy.
 
-7. **Service in the linux-builder VM unreachable from macOS**: Two separate causes, both required. (a) SLiRP only forwards the `virtualisation.forwardPorts` list — use the guest's `vmnet-shared` address from `linux-builder-ip` instead of trying to add forwards. (b) A container published on `127.0.0.1:PORT:PORT` is bound to guest loopback and stays unreachable over vmnet; publish on the wildcard (`PORT:PORT`). See [Linux builder VM networking](#linux-builder-vm-networking).
-
 8. **`darwin-rebuild switch` fails with "path … does not exist" for a new `.nix` file**: the flake only sees git-tracked files. `git add` the new module before switching.
-
-9. **`docker compose build` fails with `fork/exec ~/.docker/cli-plugins/docker-buildx: no such file or directory`**: a dangling user-level plugin symlink is shadowing the Nix-provided plugin. Delete it — see [Docker CLI plugins come from Nix](#linux-builder-vm-networking).
 
 10. **Local paas apply must never manage the GitHub org**: `tf-root-paas` has `enable_github_integration` (default `true` for contabo). `paas/local/env.hcl` sets it `false` — the wrapper points at the same real org as prod, and `repo_secrets`/`repo_variables` have no env prefix, so a local apply would overwrite prod repo secrets with local values (kube.test CA, local dex client, minioadmin S3). If a local wrapper's state still tracks `github_actions_*` resources from a pre-gate run, the next gate-off apply DESTROYS them on GitHub. Forget them first: strip the resources from `secrets/terragrunt/.terragrunt/local/paas/local/terraform.tfstate` (or `terragrunt state rm` each) before switching the gate off. Restore prod values with the contabo state: `(cd secrets && ./paas tg paas/contabo apply -auto-approve -replace=<each github_actions_secret address>)` (secrets are write-only; a plain apply sees no drift).
 
-11. **Fresh local cluster: apiserver structured authn must be phased**: `paas.kube.apiserverOidcAuthn` wires `--authentication-config` to `https://dex.<domain>`. On a fresh node dex does not exist yet and a failing OIDC authenticator rejects ALL pod service-account tokens (rke2-canal CrashLoop, `error getting ClusterInformation: unauthorized`, node NotReady). `paas reset` therefore deploys network with the `deploy-bootstrap` flake attr (flag off), applies paas, then re-deploys `deploy` — the rke2 restart trigger in `nixos/deploy.nix` reloads the apiserver. Local also embeds the pebble root CA (`nixos/pebble-root-ca.pem`) into the jwt issuer `certificateAuthority`; refresh it with `curl -sk https://192.168.2.1:15000/roots/0 > nixos/pebble-root-ca.pem` after a pebble CA rotation.
+11. **Fresh local cluster: phase the apiserver OIDC authn** — enabling `paas.kube.apiserverOidcAuthn` before dex exists rejects ALL pod service-account tokens (node NotReady). `paas reset` phases it: `deploy-bootstrap` attr → paas apply → `deploy`. Phasing + pebble CA refresh recipe in the "Local cluster debugging" learning.
 
-12. **`cluster-domain` must stay explicit in the rendered rke2 config**: the initial image boots rke2 with `cluster-domain: <dns.name>`; if the deploy template omits it the apiserver falls back to `cluster.local` while kube-controller-manager keeps minting tokens with `svc.<dns.name>` → `invalid bearer token` for every pod (CNI sandboxes stuck `ContainerCreating`).
+12. **Keep `cluster-domain` explicit in the rendered rke2 config** — omitting it makes the apiserver fall back to `cluster.local` and every pod token fails (`invalid bearer token`, CNI sandboxes stuck). Details in the "NixOS deploy traps" learning.
 
-13. **NixOS deploy may need a reboot (switchInhibitors)**: some generation changes refuse a live `switch-to-configuration` — e.g. dbus→broker (nixpkgs 26.11) fails the pre-switch `switchInhibitors` check. `tf-modules-nix/deploy` handles this automatically: on switch failure it retries via `nixos-rebuild boot` + remote reboot + wait-for-ssh + a confirming no-op switch. Expect ~5 min node downtime (single-node cluster down) the first time such a generation lands in an env; the local env will hit the same dbus cutover as contabo did.
+13. **NixOS deploy may auto-reboot (switchInhibitors)** — e.g. dbus→broker refuses a live switch; `tf-modules-nix/deploy` retries via boot + reboot. Expect ~5 min single-node downtime. Details in the "NixOS deploy traps" learning.
 
-14. **Mermaid in the docs is Mermaid 9.3.0, rendered in the browser**: `mkdocs-material==9.0.6` has no bundled Mermaid; it loads `mermaid@9.3.0` from unpkg when a page contains a `mermaid` fence (`pymdownx.superfences` custom fence in `mkdocs.yml`). Diagram syntax must therefore stay 9.3-compatible: no `~~~` invisible links, no `architecture-beta`/`block-beta`, no reverse arrows (`a <== b`). The architecture diagram in `docs/index.md` (converted from the StarUML source `docs/images/archi.mdj`) uses rank hints written as plain `---` links hidden by `linkStyle <edge index> stroke:transparent` — renumber that index whenever an edge is added or removed. The page sets `hide: toc` and `docs/stylesheets/extra.css` drops the empty toc sidebar that 9.0.6 would otherwise keep (242px), so the diagram gets the full content width.
+15. **Firewall backend is iptables-nft**: `networking.firewall.extraInputRules` is a silent no-op — use `extraCommands` in iptables syntax ending `-j nixos-fw-accept`. Details in the "NixOS deploy traps" learning.
 
-15. **`networking.firewall.extraInputRules` is a silent no-op with the iptables backend**: this repo runs iptables-nft (`networking.nftables.enable` stays false), and `extraInputRules` is only honoured by the nftables backend. Express rules with `networking.firewall.extraCommands` in iptables syntax and end them with `-j nixos-fw-accept` so they land before the final refuse rule — `nixos/contabo.nix` does this for the pod/service CIDR access to 6443 and 10250.
-
-16. **`sops-install-secrets.service` does not exist in this repo**: `sops.useSystemdActivation` is false, so secrets are installed by the activation scripts `setupSecrets` / `setupSecretsForUsers`, re-run at every boot and every `nixos-rebuild switch`. Never put that unit name in `After=`/`Requires=` or `login.systemdDependencies` (a `Requires=` on a missing unit fails the transaction); order activation scripts with `lib.stringAfter [ "setupSecrets" ]` instead (the SSH gate does).
+16. **`sops-install-secrets.service` does not exist here** — never `After=`/`Requires=` that unit (fails the transaction); order activation scripts with `lib.stringAfter [ "setupSecrets" ]`. Details in the "NixOS deploy traps" learning.
 
 17. **A secret-value-only deploy never reaches the node without the `changed_secrets` trigger**: SOPS secrets live at a runtime path (`sops.defaultSopsFile`, `validateSopsFiles = false`), so a value-only rotation does not change the toplevel derivation and `tf-modules-nix/deploy` would skip `nixos-rebuild switch`. `terraform_data.deploy.triggers_replace` includes `data.local_sensitive_file.encrypted_secrets.content` for this reason — removing it silently drops rotated secrets (e.g. `sshAllowlist`).
 
 18. **Dex is the only kube login method**: `enable_dex` must stay true. Do not disable Dex or `paas.kube.apiserverOidcAuthn` while enabling the mesh: the admin UIs move to NetBird, but people and CI keep authenticating through Dex. GitHub-hosted runners join NetBird with the ephemeral `NETBIRD_SETUP_KEY`, then use `setup-kube-dex` (Dex token exchange).
 
-19. *(Removed 2026-12-13: the admin-host source-IP allowlist was deleted — NetBird identity is the gate. Historical note: unknown ingress-nginx annotation keys are silently ignored, which is why the old gate sent both `allowlist-source-range` and its `whitelist-source-range` alias.)*
-
-20. **supabase's chart Ingress rewrites everything to `/` unless overridden**: the chart default annotation `nginx.ingress.kubernetes.io/rewrite-target: /` must be set to `null`, or every request to the public API lands on Studio. Its Kong Service is `supabase-supabase-kong` (release + `nameOverride`), not `supabase-kong`; and the values key is `ingress.className` (`class` is ignored).
+19. *(Removed 2026-12-13: the admin-host source-IP allowlist was deleted — NetBird identity is the gate.)*
 
 21. **The prod firewall lists live in two files**: `nixos/contabo.nix` (global lists + the CIDR `extraCommands`) and `nixos/contabo-master-0.nix` (`interfaces.ens18.allowedTCPPorts`). `lib.mkForce` replaces a list, and `interfaces.<name>.*` only adds, so both files must be edited together whenever 6443 enters or leaves the public surface. Leave `nixos/configuration.nix` alone: the local VM reaches its own apiserver through that list.
 
@@ -418,18 +371,19 @@ The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps ch
 
 23. **The admin UIs have a single gate**: NetBird identity via the reverse proxy. `enable_mesh` must stay `true` and requires both `netbird_api_token` and `netbird_proxy_token` (validations reject otherwise). The operator, internal ingress, `admin_ingress_class` plumbing, `paas-admin` group/policy and supabase `mesh_host` were removed 2026-12-13; n8n `mesh_host` stays required (it pins `editorBaseUrl`). The CI setup key (`netbird_setup_key.ci`) needs an existing NetBird group `ci`: Terraform reads it, it does not create it. While the group is missing, the paas plan stops with `Error: No match` on `data.netbird_group.ci`; create the group by hand.
 
-24. **Reverse-proxy first apply: token, then cluster, then services**: the proxy token is `restful_operation.proxy_token` (magodo/restful 0.26.0, `use_sensitive_output`), NOT `restful_resource`: `plain_token` exists only in the POST response, and `restful_resource` always reads back after create/update (the list model has no `plain_token`, so the value is silently lost). The operation never reads back, so the token persists in state; rotation = taint the operation. `sensitive_output` is a dynamic type: attribute access fails while unknown, so a fresh state needs `-target=restful_operation.proxy_token` first, then the full apply. The account cluster only appears in `netbird_reverse_proxy_clusters` after the proxy pod connects; the data source `depends_on` the proxy module so a fresh state defers the read to apply time, and the service precondition fails loudly if the cluster is missing (check the pod: token, `NB_PROXY_DOMAIN`, management connection). Services are `restful_resource` (the netbird provider has no `private`/`access_groups` fields): dashboard edits are overwritten on the next apply, not merged. Operator peer membership is code-managed via `netbird_ops_peers` (NetBird Cloud has no GitHub IdP group sync). Prod: import a hand-made mesh zone/ops group instead of creating. Off-mesh `*.mesh` requests cannot resolve (private DNS) or get 403, never an admin page. Runbook: `docs/5-mesh-access.md`.
+### Moved to trail learnings (original numbers preserved)
 
-25. **Ghost public controller pod**: a pod whose container is gone from containerd while kubelet still reports `Running` (empty `CNI-HOSTPORT-DNAT` chain) refuses node :443 — force-delete the pod so the daemonset recreates it. Cause unknown; watch for recurrence. (Historical, internal ingress deleted 2026-12-13: a second ingress-nginx needs its own `controller.ingressClassResource.controllerValue` — controllers match IngressClasses by `spec.controller`, not by class name, and `spec.controller` is immutable.)
+| Old # | Learning title |
+|-------|----------------|
+| 1, 2, 3, 11, 26, 28 | Local cluster debugging: phased OIDC authn, DNS caches, CoreDNS deadlock, pebble ACME while the Mac is a mesh peer |
+| 7, 9 (+ builder deep-dives) | Linux builder VM networking, docker plugin shadowing, and when bootstrap reloads the VM |
+| 12, 13, 15, 16 | NixOS deploy traps: reboot inhibitors, cluster-domain, firewall backend, sops activation ordering |
+| 14 | Docs diagrams must stay Mermaid 9.3 compatible |
+| 20, 29, 31 | Windmill and Supabase chart traps: DB roles, editor websockets, and ingress rewrites |
+| 24, 30 | NetBird reverse proxy lifecycle: token-first apply, vanishing peers, and the node setup key |
+| 25, 27 | Stuck-Terminating pods poison cluster operations on the single node |
 
-26. **CoreDNS rollout deadlock on the single node**: the internal-ca CoreDNS ConfigMap change rolls the deployment; the new pod stays `Pending` (required pod anti-affinity, one node) while the old pod hangs `Terminating` (health-plugin lameduck loop). Cluster DNS then refuses connections and every ACME http-01 self-check times out. Fix: `kubectl delete pod -n kube-system <old-coredns-pod> --force --grace-period=0`; the replacement schedules and the challenges clear on their next retry.
-
-27. **Stuck-Terminating longhorn-manager poisons every PVC operation**: the manager pod serves the `longhorn-admission-webhook` Service; when it hangs `Terminating` (same node-level pattern as pitfall 26) the webhook has no endpoints, PVC deletes/patches hang on `pvc-protection`, and every helm install that needs a PVC times out with pods `Pending: persistentvolumeclaim … is being deleted`. Fix: force-delete the manager pod (daemonset recreates, endpoints return), patch the stale PVC finalizers to null, `helm uninstall` any `pending-install` release left by a killed apply, then re-apply. Never retry the install before clearing the PVCs — the retry budget burns on the same symptom.
-
-28. **Local ACME issuance fails while the Mac is a mesh peer**: pebble runs on the Mac, and NetBird private DNS resolves `*.mesh.kube.test` to the proxy IP — so pebble's http-01 validation hits the reverse proxy (502, or another app's HTML) instead of the ingress solver and every challenge goes `invalid`. The in-cluster self-check still passes (CoreDNS rewrite), which makes it look like a solver bug. Permanent fix (coded): the pebble LaunchDaemon passes `-dnsserver 127.0.0.1:53` — the VA resolves through dnsmasq (whose `address=/kube.test/<kube.addr>` wildcard already answers with the ingress IP), bypassing NetBird's scoped-resolver precedence; needs `make bootstrap` to activate. Until then, or to recover a failed issuance: temporarily pin the mesh hostnames to the ingress IP in `/etc/hosts`, clear the backoff (`kubectl patch certificate <cert> -n netbird --subresource=status --type=merge -p '{"status":{"lastFailureTime":null}}'` + delete the invalid Order), wait for Ready, remove the pins. Prod Let's Encrypt validators are public and unaffected — but mesh SANs still need public resolution there (prod TLS decision, handoff §4a).
-29. **Windmill needs `windmill_admin`/`windmill_user` roles pre-created**: its early migrations create `windmill_admin WITH BYPASSRLS` inside error-swallowing DO blocks, so a non-superuser connection user silently skips them and the first bare GRANT migration fails (`role "windmill_admin" does not exist`). The windmill module passes upstream `init-db-as-superuser.sql` (idempotent) through the postgres module's `postgres_initdb_scripts`. Bitnami chart 18.x traps: the key is `primary.initdb.scripts` (top-level `initdbScripts` is silently ignored), and scripts need `primary.initdb.user/password/existingSecret` to run as superuser over TCP — otherwise psql auth fails and `postgresql_execute` swallows the error. Init scripts only run on a fresh PGDATA: delete the PVC when adding them to an existing release.
-30. **Mesh peers vanish silently; the node key is code-managed**: the proxy's embedded peer is ephemeral — a disconnect (node reboot, pod restart, overnight network reset) deletes it from the account, and the pod can sit `1/1 Running` with a dead management session ("retry silently" in logs, no re-registration). Fix: delete the proxy pod; services follow the account cluster, no Terraform change. The node's SOPS-authored setup key expired the same way (`netbird-wt0-login` fails "setup key is invalid" at boot → `NeedsLogin` → kubectl over mesh dead while direct-IP kubectl still works). The node key is now a reusable, non-expiring `netbird_setup_key.node` in **tf-root-network** (the boot-time consumer; a paas-layer home would cycle network↔paas dependencies), gated by `enable_mesh`. After a key rotation restart `netbird-wt0-login` (it only runs at boot). Re-login creates a NEW peer id/IP — the `kube.mesh` A record (`netbird_dns_record.kube`, paas layer) re-reads it on the next apply. Provider quirk: `data.netbird_peers` returns `ids` only (its `ip` stays null, `hostname` filter matches nothing — filter by `name`); chain `data.netbird_peer` by id for the IP.
-31. **Windmill editor websockets do not ride the mesh proxy**: the reverse-proxy service dials `windmill-app.windmill:8000` only, while `/ws/*` (LSP), `/ws_debug/*` (debugger) and `/ws_mp/*` (multiplayer) belong to `windmill-extra:3000`. Through the mesh the app answers the upgrade with its SPA HTML (HTTP 200, `content-type: text/html`), so every browser socket fails with no useful status. Fix (apps layer): `windmill_enable_extra = true` deploys the extra pod and a public `windmill-ws` Ingress (`/ws/` + `/ws_debug/`, `limit-rps 5`, `limit-connections 10`, 3600 s proxy timeouts); the windmill module then sets the instance setting `ws_base_url` to `wss://windmill-ws.<paas_base_domain>` through the windmill API, authenticated by a generated `SUPERADMIN_SECRET` (`random_password` in `tf-root-apps` → `windmill-superadmin` Secret → app pod env + the restful provider Bearer; rotation = taint the password). It is a DB setting: the `WS_BASE_URL` env var does NOT seed it (not in `ENV_SETTINGS`). The settings go through `restful_operation` (their POST answers empty, which the provider tolerates); the `customai` resource goes through a hash-named create-or-update `kubernetes_job_v1` because windmill's resource create/update answer with plain text that no restful resource type can parse (probe-proven, provider v0.26.0 latest). The extra gateway still requires windmill-signed tokens on every route except ping/health, so the public route is not an open debugger; `debugAllowedOrigins` pins the mesh UI origin. `/ws_mp/*` stays dead on Community Edition (`enterprise.enabled`). Probe a handshake with `curl --http1.1` plus Upgrade headers — over HTTP/2 the same request gives a misleading 400.
+New failure modes go to trail learnings too (`trail note`), not back into this list — unless they are always-on guardrails against irreversible damage.
 
 ## Environment Variables
 

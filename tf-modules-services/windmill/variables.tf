@@ -63,6 +63,17 @@ variable "litellm_api_key" {
   default     = ""
 }
 
+variable "oidc_client" {
+  description = "Dex OIDC client for SSO (paas layer client id 'windmill'): null keeps password login as the only method. issuer is the Dex base URL; endpoints are <issuer>/auth, /token, /userinfo."
+  type = object({
+    client_id     = string
+    client_secret = string
+    issuer        = string
+  })
+  sensitive = true
+  default   = null
+}
+
 variable "app_resources" {
   description = "CPU/memory requests and limits for the Windmill app (server) pod"
   type = object({

@@ -1,5 +1,24 @@
 locals {
   n8n_hostname = "${var.n8n_subdomain}.${var.paas_base_domain}"
+
+  # Windmill SSO rides the paas layer's Dex client id "windmill" (its
+  # redirect URI is windmill's mesh callback). Missing client (paas state
+  # predates it, dex off) -> no SSO entry, password login only.
+  windmill_oidc_client = try([
+    for client in var.dex_clients : client if client.id == "windmill"
+  ][0], null)
+
+  # Supabase app-user SSO rides the paas layer's Dex client id "supabase"
+  # (redirect https://supabase.<domain>/auth/v1/callback). Missing client
+  # (paas state predates it) -> no custom provider registered.
+  supabase_oidc_client = try([
+    for client in var.dex_clients : client if client.id == "supabase"
+  ][0], null)
+
+  # AI features ride the shared gateway: in-cluster Service DNS (no TLS
+  # hairpin through the public ingress). Off when the gateway is not deployed.
+  litellm_base_url = var.enable_litellm ? "http://litellm.litellm.svc.cluster.local:4000/v1" : ""
+  litellm_api_key  = var.enable_litellm ? module.litellm[0].litellm_master_key : ""
 }
 
 module "n8n" {
@@ -44,6 +63,35 @@ module "supabase" {
   github_client_id           = var.supabase.github.client_id
   github_client_secret       = var.supabase.github.client_secret
   github_redirect_allow_list = []
+
+  # Studio AI assistant rides the shared gateway (same locals as windmill).
+  litellm_base_url = local.litellm_base_url
+  litellm_api_key  = local.litellm_api_key
+}
+
+# Runtime settings via the REST APIs (provider alias below). No cycle: the
+# supabase module itself never uses the restful provider, so the alias may
+# consume its key output.
+module "supabase_config" {
+  source = "../tf-modules-services/supabase-config"
+  count  = var.enable_supabase ? 1 : 0
+
+  providers = {
+    restful = restful.supabase
+  }
+
+  # The provider token only references the module OUTPUT, so without this the
+  # REST calls race the helm upgrade and hit the previous Kong (stale key
+  # credentials -> 401) while the release is still rolling.
+  depends_on = [module.supabase]
+
+  oidc_client = local.supabase_oidc_client != null ? {
+    client_id     = local.supabase_oidc_client.id
+    client_secret = local.supabase_oidc_client.secret
+    issuer        = "https://dex.${var.paas_base_domain}"
+  } : null
+
+  buckets = var.supabase_buckets
 }
 
 # SUPERADMIN_SECRET: windmill authenticates any Bearer equal to this env as a
@@ -68,10 +116,14 @@ module "windmill" {
   k8s_ingress_class           = var.k8s_ingress_class
   superadmin_secret           = one(random_password.windmill_superadmin[*].result)
 
-  # AI copilot rides the shared gateway: in-cluster Service DNS (no TLS
-  # hairpin through the public ingress). Off when the gateway is not deployed.
-  litellm_base_url = var.enable_litellm ? "http://litellm.litellm.svc.cluster.local:4000/v1" : ""
-  litellm_api_key  = var.enable_litellm ? module.litellm[0].litellm_master_key : ""
+  oidc_client = local.windmill_oidc_client != null ? {
+    client_id     = local.windmill_oidc_client.id
+    client_secret = local.windmill_oidc_client.secret
+    issuer        = "https://dex.${var.paas_base_domain}"
+  } : null
+
+  litellm_base_url = local.litellm_base_url
+  litellm_api_key  = local.litellm_api_key
 }
 
 module "litellm" {
@@ -111,5 +163,17 @@ output "supabase_dashboard_username" {
 output "supabase_dashboard_password" {
   description = "Supabase Studio login (password) — printed after apply for the operator to test login"
   value       = var.enable_supabase ? module.supabase[0].supabase_dashboard_password : null
+  sensitive   = true
+}
+
+output "supabase_publishable_key" {
+  description = "Supabase client-side API key (sb_publishable_...) for supabase-js — replaces the legacy anon key"
+  value       = var.enable_supabase ? module.supabase[0].supabase_publishable_key : null
+  sensitive   = true
+}
+
+output "supabase_secret_key" {
+  description = "Supabase server-side API key (sb_secret_...) — bypasses RLS, keep server-side only"
+  value       = var.enable_supabase ? module.supabase[0].supabase_secret_key : null
   sensitive   = true
 }

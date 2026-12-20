@@ -46,6 +46,19 @@
       url = "github:JuliusBrussee/caveman";
       flake = false;
     };
+
+    # Composable TypeScript/React skills (CC-BY-4.0). Only the three skills
+    # named in claude-code.nix are exposed; the pack also ships Angular/Vue.
+    frontend-skills = {
+      url = "github:danielteles/awesome-agent-skills";
+      flake = false;
+    };
+
+    # Functional answers to the GoF catalog, library-free (MIT).
+    dot-skills = {
+      url = "github:pproenca/dot-skills";
+      flake = false;
+    };
   };
 
   outputs =
@@ -304,6 +317,7 @@
                   terragrunt
                   sops
                   ssh-to-age
+                  nodejs # supabase auth-keys.js external data source (ES256 key generator)
                   ;
                 inherit agentLspPkg;
               };

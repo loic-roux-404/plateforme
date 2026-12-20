@@ -7,6 +7,19 @@ variable "k8s_ingress_class" {
   default = "nginx"
 }
 
+variable "dex_clients" {
+  description = "Dex static clients (paas layer output `dex_clients`). Windmill SSO uses the client with id 'windmill'."
+  type = list(object({
+    id           = string
+    redirectURIs = list(string)
+    name         = string
+    secret       = string
+    public       = bool
+  }))
+  sensitive = true
+  default   = []
+}
+
 variable "dex_hostname" {
   default = "dex.kube.test"
 }
@@ -89,6 +102,16 @@ variable "supabase_public_paths" {
     condition     = !contains(var.supabase_public_paths, "/") && alltrue([for p in var.supabase_public_paths : startswith(p, "/")])
     error_message = "supabase_public_paths must start with / and must not contain \"/\": a / on the public host reopens the admin UI."
   }
+}
+
+variable "supabase_buckets" {
+  description = "Storage buckets managed by the supabase-config module (REST). Keyed by bucket name."
+  type = map(object({
+    public             = optional(bool, false)
+    file_size_limit    = optional(number)
+    allowed_mime_types = optional(list(string))
+  }))
+  default = {}
 }
 
 variable "smtp_main_username" {

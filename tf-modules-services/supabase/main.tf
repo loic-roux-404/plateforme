@@ -27,8 +27,11 @@ resource "random_password" "supabase_db_user" {
 }
 
 resource "random_password" "supabase_db_password" {
-  length  = 32
-  special = true
+  length = 32
+  # URI-safe only: the chart feeds the raw value to pg-meta (no passwordEncoded
+  # key), which builds a connection URI — '@', ':', '/', '?', '#', '%' in the
+  # password make it authenticate with a truncated password (28P01).
+  special = false
 }
 
 resource "random_password" "supabase_analytics_public_token" {
@@ -67,6 +70,10 @@ resource "random_password" "supabase_dashboard_username" {
 resource "random_password" "supabase_dashboard_password" {
   length  = 24
   special = true
+  # Copy-safe: the chart substitutes this into Kong's config with sed and the
+  # operator pastes it into a browser prompt; '$', '<', quotes and '|' break
+  # shell/JSON/sed handling.
+  override_special = "_-"
 }
 
 resource "random_password" "supabase_s3_key_id" {
@@ -81,10 +88,49 @@ resource "random_password" "supabase_s3_access_key" {
   upper   = false
 }
 
+# New API keys + ES256 asymmetric auth (self-hosted-auth-keys guide). The chart
+# wires secret.apikey.* into GoTrue (GOTRUE_JWT_KEYS), PostgREST/Realtime/
+# Storage (JWKS) and Kong (sb_ keyauth credentials swapped to ES256 JWTs).
+resource "tls_private_key" "supabase_jwt_signing" {
+  algorithm   = "ECDSA"
+  ecdsa_curve = "P256"
+}
+
+# base64url charset, same as upstream's randomBytes(17).base64url.slice(0, 22)
+resource "random_password" "supabase_publishable_key_random" {
+  length           = 22
+  special          = true
+  override_special = "-_"
+}
+
+resource "random_password" "supabase_secret_key_random" {
+  length           = 22
+  special          = true
+  override_special = "-_"
+}
+
+data "external" "supabase_auth_keys" {
+  program = ["node", "${path.module}/auth-keys.js"]
+  query = {
+    jwt_secret         = local.supabase_jwt_secret
+    private_key_pem    = tls_private_key.supabase_jwt_signing.private_key_pem
+    publishable_random = random_password.supabase_publishable_key_random.result
+    secret_random      = random_password.supabase_secret_key_random.result
+  }
+}
+
 locals {
   supabase_jwt_secret  = random_password.supabase_jwt_secret.result
   supabase_anon_key    = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzc0MTM0MDAwLCJleHAiOjE5MzE5MDA0MDB9.${random_password.supabase_anon_key_suffix.result}"
   supabase_service_key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiaXNzIjoic3VwYWJhc2UiLCJpYXQiOjE3NzQxMzQwMDAsImV4cCI6MTkzMTkwMDQwMH0.${random_password.supabase_service_key_suffix.result}"
+
+  # Kong and functions read secret.apikey only at pod start, and the chart's
+  # pod checksum covers just the config template — this hash rolls them on any
+  # key change, otherwise they keep serving the previous keys
+  apikey_hash = sha256(jsonencode([
+    for k in ["publishableKey", "secretKey", "anonKeyAsymmetric", "serviceRoleKeyAsymmetric"] :
+    data.external.supabase_auth_keys.result[k]
+  ]))
 
   db_service_name = "supabase-supabase-db" # release.name + "-supabase-db"
 
@@ -98,6 +144,16 @@ locals {
         anonKey    = local.supabase_anon_key
         serviceKey = local.supabase_service_key
         secret     = local.supabase_jwt_secret
+      }
+      # legacy HS256 keys stay: the JWKS carries the symmetric secret too, so
+      # existing clients and sessions keep working alongside the sb_ keys
+      apikey = {
+        publishableKey           = data.external.supabase_auth_keys.result.publishableKey
+        secretKey                = data.external.supabase_auth_keys.result.secretKey
+        anonKeyAsymmetric        = data.external.supabase_auth_keys.result.anonKeyAsymmetric
+        serviceRoleKeyAsymmetric = data.external.supabase_auth_keys.result.serviceRoleKeyAsymmetric
+        jwtKeys                  = data.external.supabase_auth_keys.result.jwtKeys
+        jwtJwks                  = data.external.supabase_auth_keys.result.jwtJwks
       }
       db = {
         # direct values: `secretRefKey` is a *key-name remapping* map for
@@ -118,6 +174,9 @@ locals {
       dashboard = {
         username = random_password.supabase_dashboard_username.result
         password = random_password.supabase_dashboard_password.result
+        # Studio AI assistant key (chart renders OPENAI_API_KEY from this).
+        # Empty = assistant off; the gateway master key when litellm is on.
+        openAiApiKey = var.litellm_api_key
       }
       s3 = {
         keyId     = random_password.supabase_s3_key_id.result
@@ -180,7 +239,11 @@ locals {
       auth = [
         for k, v in merge(
           {
-            API_EXTERNAL_URL                        = "https://${var.domain}"
+            # /auth/v1 suffix is mandatory: GoTrue builds a custom OIDC
+            # provider's callback as API_EXTERNAL_URL + "/callback", and only
+            # /auth/v1/callback is an open Kong route. Mailer URL paths are
+            # absolute, so they keep resolving against the bare host.
+            API_EXTERNAL_URL                        = "https://${var.domain}/auth/v1"
             GOTRUE_API_HOST                         = "0.0.0.0"
             GOTRUE_API_PORT                         = "9999"
             GOTRUE_SITE_URL                         = "https://${var.domain}"
@@ -210,9 +273,6 @@ locals {
             # Explicit origin globs the GoTrue redirect policy accepts. The module
             # always allows the app's own origin first, then any extra origins.
             GOTRUE_URI_ALLOW_LIST = join(",", concat(["https://${var.domain}/**"], var.github_redirect_allow_list))
-            # Explicit origin globs the GoTrue redirect policy accepts. The module
-            # always allows the app's own origin first, then any extra origins.
-            GOTRUE_URI_ALLOW_LIST = join(",", concat(["https://${var.domain}/**"], var.github_redirect_allow_list))
           },
           var.github_oauth_enabled ? {
             GOTRUE_EXTERNAL_GITHUB_ENABLED      = "true"
@@ -229,11 +289,17 @@ locals {
       # and OPENAI_API_KEY itself — listing them here duplicates the env keys
       # and the apiserver rejects the deployment
       studio = [
-        for k, v in {
-          SUPABASE_PUBLIC_URL             = "https://${var.domain}"
-          NEXT_PUBLIC_ENABLE_LOGS         = true
-          NEXT_ANALYTICS_BACKEND_PROVIDER = "postgres"
-        } : { name = k, value = tostring(v) }
+        for k, v in merge(
+          {
+            SUPABASE_PUBLIC_URL             = "https://${var.domain}"
+            NEXT_PUBLIC_ENABLE_LOGS         = true
+            NEXT_ANALYTICS_BACKEND_PROVIDER = "postgres"
+          },
+          # Studio's AI assistant (@ai-sdk/openai) reads OPENAI_BASE_URL from
+          # the env; OPENAI_API_KEY comes from secret.dashboard.openAiApiKey.
+          # The gateway owns the provider keys, like windmill's ai_config.
+          var.litellm_base_url != "" ? { OPENAI_BASE_URL = var.litellm_base_url } : {}
+        ) : { name = k, value = tostring(v) }
       ]
     }
 
@@ -249,6 +315,16 @@ locals {
             emptyDir = {}
           }
         ]
+      }
+      kong = {
+        podAnnotations = {
+          "checksum/supabase-apikeys" = local.apikey_hash
+        }
+      }
+      functions = {
+        podAnnotations = {
+          "checksum/supabase-apikeys" = local.apikey_hash
+        }
       }
     }
 
@@ -296,6 +372,13 @@ resource "helm_release" "supabase" {
   name      = "supabase"
   namespace = kubernetes_namespace_v1.supabase.metadata[0].name
 
+  lifecycle {
+    precondition {
+      condition     = var.litellm_base_url == "" || var.litellm_api_key != ""
+      error_message = "litellm_api_key (gateway master key) is required when litellm_base_url is set."
+    }
+  }
+
   repository = "https://supabase-community.github.io/supabase-kubernetes"
   chart      = "supabase"
   version    = var.chart_version
@@ -338,5 +421,17 @@ output "supabase_dashboard_username" {
 output "supabase_dashboard_password" {
   description = "Supabase Studio (Kong basic-auth) password"
   value       = random_password.supabase_dashboard_password.result
+  sensitive   = true
+}
+
+output "supabase_publishable_key" {
+  description = "Client-side API key (sb_publishable_...) — supabase-js apikey, replaces the legacy anon key"
+  value       = data.external.supabase_auth_keys.result.publishableKey
+  sensitive   = true
+}
+
+output "supabase_secret_key" {
+  description = "Server-side API key (sb_secret_...) — bypasses RLS, never ship to a browser"
+  value       = data.external.supabase_auth_keys.result.secretKey
   sensitive   = true
 }
