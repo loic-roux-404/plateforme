@@ -181,6 +181,30 @@ module "dex" {
     public       = true
     redirectURIs = []
     secret       = random_password.github_action_client_secret.result
+    }, {
+    # Windmill SSO: the mesh UI logs in through this Dex client (GitHub
+    # connector, org members of the ops/apps teams). Callback path is
+    # windmill's `{BASE_URL}/user/login_callback/{oauths key}`. Secret reuses
+    # the apps-team password left over from the removed oauth2-proxy client.
+    id   = "windmill"
+    name = "windmill"
+    redirectURIs = [
+      "https://windmill.mesh.${var.paas_base_domain}/user/login_callback/dex"
+    ]
+    secret = random_password.github_apps_client_secret.result
+    public = false
+    }, {
+    # Supabase app-user SSO: GoTrue custom OIDC provider (supabase-config
+    # module). Callback is API_EXTERNAL_URL + "/callback", so the redirect
+    # lands on Kong's open /auth/v1/callback route. Secret reuses the
+    # apps-team password, same as windmill.
+    id   = "supabase"
+    name = "supabase"
+    redirectURIs = [
+      "https://supabase.${var.paas_base_domain}/auth/v1/callback"
+    ]
+    secret = random_password.github_apps_client_secret.result
+    public = false
   }]
 }
 

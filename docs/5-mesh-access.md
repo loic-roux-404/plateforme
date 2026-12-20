@@ -171,7 +171,7 @@ sequenceDiagram
 
 | Service | What it does | Signing in |
 |---|---|---|
-| **Windmill** | Code-first workflows, scripts and internal apps over your databases and APIs. | Default superadmin `admin@windmill.dev` / `changeme` — replace the account on first login (see notes below). |
+| **Windmill** | Code-first workflows, scripts and internal apps over your databases and APIs. | "GitHub" button: SSO through Dex (GitHub org, ops/apps teams), user created at first login and auto-added to the `apps` workspace as developer (the `admins` workspace is superadmin-only on Community Edition). Password login stays on; default superadmin `admin@windmill.dev` / `changeme` — replace it on first login (see notes below). |
 | **Longhorn UI** | Storage dashboard for the cluster's persistent volumes: replicas, snapshots, S3 backups. | No application login — the NetBird group check is the only gate. |
 | **n8n editor** | Workflow automation builder. The editor is mesh-only; webhooks and forms stay public with n8n's own auth. | Owner account created on first visit; credentials live in the n8n database. |
 | **Supabase Studio** | Postgres dashboard + API management for the Supabase stack. The REST/Auth/Storage APIs stay public with keys/JWT. | Kong basic auth in front of Studio; username/password are generated Terraform outputs (below). |

@@ -37,6 +37,22 @@
         "type": "github"
       }
     },
+    "dot-skills": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1786816321,
+        "narHash": "sha256-nhOWMPJOM5xnzT2qx/pFP+SWw3/R2W8pmUGvnqVH/40=",
+        "owner": "pproenca",
+        "repo": "dot-skills",
+        "rev": "cf93c57cac89d6fc3e4194686000411567f5caf3",
+        "type": "github"
+      },
+      "original": {
+        "owner": "pproenca",
+        "repo": "dot-skills",
+        "type": "github"
+      }
+    },
     "flake-compat": {
       "flake": false,
       "locked": {
@@ -68,6 +84,22 @@
       "original": {
         "owner": "numtide",
         "repo": "flake-utils",
+        "type": "github"
+      }
+    },
+    "frontend-skills": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1788396124,
+        "narHash": "sha256-QS5OQi1/SPI48nYDEhz8lT+qMU7ElG6NEGVT1c6Avl4=",
+        "owner": "danielteles",
+        "repo": "awesome-agent-skills",
+        "rev": "2b817480020ca1457f3c93b3509880f932a3cd01",
+        "type": "github"
+      },
+      "original": {
+        "owner": "danielteles",
+        "repo": "awesome-agent-skills",
         "type": "github"
       }
     },
@@ -230,8 +262,10 @@
       "inputs": {
         "caveman": "caveman",
         "darwin": "darwin",
+        "dot-skills": "dot-skills",
         "flake-compat": "flake-compat",
         "flake-utils": "flake-utils",
+        "frontend-skills": "frontend-skills",
         "home-manager": "home-manager",
         "nixos-generators": "nixos-generators",
         "nixpkgs": "nixpkgs",

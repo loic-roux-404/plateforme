@@ -8,10 +8,10 @@ locals {
       storage_class            = "longhorn"
       smtp_relay_storage_class = "longhorn"
       # 2026-12 prod window: n8n deleted (windmill covers its use cases),
-      # supabase/mail relay stay off. Explicit here so prod.yaml flags cannot
+      # mail relay stays off. Explicit here so prod.yaml flags cannot
       # re-enable them by accident.
       enable_n8n        = false
-      enable_supabase   = false
+      enable_supabase   = true
       enable_mail_relay = false
       enable_windmill   = true
       # windmill-extra (LSP + debugger) and the public websocket ingress:

@@ -98,6 +98,8 @@ lib.mkIf (osConfig.paas.aiStack.enable or true) {
           "Bash(terragrunt plan:*)"
           "Bash(terragrunt output:*)"
           "Bash(make login)"
+          # Exact match: --base-url/--token/--plain-secrets variants stay classifier-gated.
+          "Bash(wmill sync push --yes)"
         ];
         deny = [
           # SOPS ciphertext and local tfstate (plaintext secrets inside)
@@ -249,6 +251,18 @@ lib.mkIf (osConfig.paas.aiStack.enable or true) {
     marketplaces = {
       ponytail = "${inputs.ponytail}";
       caveman = "${inputs.caveman}";
+    };
+
+    # Functional TypeScript/React skills, pinned by flake.lock. Each value is
+    # a store directory, so SKILL.md plus its references/ ship together and
+    # load only when a task needs them. core-typescript is the base the other
+    # two build on; functional-patterns replaces GoF class hierarchies with
+    # functions and tagged unions, without pulling in fp-ts.
+    skills = {
+      core-typescript = "${inputs.frontend-skills}/skills/core-typescript";
+      architecture-and-design = "${inputs.frontend-skills}/skills/architecture-and-design";
+      react = "${inputs.frontend-skills}/skills/react";
+      implementation-functional-patterns = "${inputs.dot-skills}/skills/.curated/implementation-functional-patterns";
     };
 
     context = ''

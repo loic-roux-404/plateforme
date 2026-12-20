@@ -250,6 +250,25 @@ locals {
         sessions_retention_days    = 30
       } : null
       ai_sessions_instance_storage_fallback = local.ai_enabled ? true : null
+      # password login stays on alongside SSO: a dashboard toggle to true
+      # would lock out every password account, so each apply reverts it
+      disable_password_login = false
+      # SSO through Dex (GitHub connector, org + teams allowlist there). The
+      # key is the callback suffix registered on the Dex client:
+      # {BASE_URL}/user/login_callback/dex
+      oauths = var.oidc_client != null ? {
+        dex = {
+          id           = var.oidc_client.client_id
+          secret       = var.oidc_client.client_secret
+          display_name = "GitHub"
+          login_config = {
+            auth_url     = "${var.oidc_client.issuer}/auth"
+            token_url    = "${var.oidc_client.issuer}/token"
+            userinfo_url = "${var.oidc_client.issuer}/userinfo"
+            scopes       = ["openid", "profile", "email", "groups"]
+          }
+        }
+      } : null
     }
   ) : k => v if v != null }
 }
@@ -376,14 +395,89 @@ resource "kubernetes_job_v1" "customai" {
 # the settings live in the windmill DB this module's namespace destroy removes.
 resource "restful_operation" "instance_setting" {
   # for_each over the KEYS: the settings map mixes value types (string,
-  # object, bool), which is neither a map nor a set of strings for for_each
-  for_each = toset(keys(local.instance_settings))
+  # object, bool), which is neither a map nor a set of strings for for_each.
+  # nonsensitive: the oauths secret marks the whole map sensitive, the keys
+  # are not
+  for_each = toset(nonsensitive(keys(local.instance_settings)))
 
   path   = "/api/settings/global/${each.key}"
   method = "POST"
   body   = { value = local.instance_settings[each.key] }
 
   depends_on = [helm_release.windmill, kubernetes_job_v1.customai]
+}
+
+# SSO creates instance users without workspace membership ("You are not a
+# member of any workspace yet"), and on Community Edition the default
+# "admins" workspace refuses anyone but superadmins ("The admins workspace is
+# reserved for superadmins"). So SSO users get their own team workspace:
+# created here, with auto-add on, which inserts every new user as a developer
+# on their next login. Accounts created before auto-add was on need a manual
+# add (invite_user). invite_all stays off: no SMTP, and group-scoped
+# auto-assignment is Enterprise Edition. These endpoints answer plain text
+# (windmill echoes a message), which no restful resource type can parse (same
+# as customai above): a hash-named Job POSTs them, re-running only when a
+# body changes. Create fails on an existing id, so the job only requires the
+# workspace to exist afterwards.
+locals {
+  team_workspace = {
+    id   = "apps"
+    name = "Apps"
+  }
+  auto_add_body = {
+    auto_add   = true
+    invite_all = false
+    operator   = false
+  }
+}
+
+resource "kubernetes_job_v1" "auto_add" {
+  metadata {
+    name      = "windmill-auto-add-${substr(sha256(jsonencode({ workspace = local.team_workspace, body = local.auto_add_body })), 0, 8)}"
+    namespace = kubernetes_namespace_v1.windmill.metadata[0].name
+  }
+
+  spec {
+    backoff_limit = 2
+    template {
+      metadata {}
+      spec {
+        restart_policy = "Never"
+        container {
+          name              = "curl"
+          image             = "curlimages/curl:8.11.1"
+          image_pull_policy = "IfNotPresent"
+          command = ["/bin/sh", "-ec", <<-SH
+            BASE=http://windmill-app.windmill.svc.cluster.local:8000
+            AUTH="Authorization: Bearer $SUPERADMIN_SECRET"
+            CT="Content-Type: application/json"
+            WS=${jsonencode(local.team_workspace.id)}
+            curl -s -o /dev/null -X POST "$BASE/api/workspaces/create" -H "$AUTH" -H "$CT" -d '${jsonencode(local.team_workspace)}'
+            curl -sf -o /dev/null "$BASE/api/w/$WS/workspaces/list_ws_specific" -H "$AUTH"
+            curl -sf -o /dev/null -X POST "$BASE/api/w/$WS/workspaces/edit_auto_invite" -H "$AUTH" -H "$CT" -d '${jsonencode(local.auto_add_body)}'
+          SH
+          ]
+
+          env {
+            name = "SUPERADMIN_SECRET"
+            value_from {
+              secret_key_ref {
+                name = kubernetes_secret_v1.superadmin.metadata[0].name
+                key  = "SUPERADMIN_SECRET"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  wait_for_completion = true
+  timeouts {
+    create = "5m"
+  }
+
+  depends_on = [helm_release.windmill]
 }
 
 output "namespace" {

@@ -165,8 +165,22 @@ run "reverse_proxy_is_the_only_gate" {
   }
 
   assert {
-    condition     = length(module.dex[0].dex_clients) == 2
-    error_message = "Dex must keep exactly the ops and GitHub Actions clients."
+    condition     = length(module.dex[0].dex_clients) == 4
+    error_message = "Dex must keep the ops, GitHub Actions, windmill and supabase clients."
+  }
+
+  assert {
+    condition = contains([
+      for c in module.dex[0].dex_clients : c.redirectURIs[0] if c.id == "windmill"
+    ], "https://windmill.mesh.kube.test/user/login_callback/dex")
+    error_message = "the windmill Dex client must redirect to windmill's mesh SSO callback (oauths key 'dex')."
+  }
+
+  assert {
+    condition = contains([
+      for c in module.dex[0].dex_clients : c.redirectURIs[0] if c.id == "supabase"
+    ], "https://supabase.kube.test/auth/v1/callback")
+    error_message = "the supabase Dex client must redirect to GoTrue's open /auth/v1/callback Kong route."
   }
 }
 

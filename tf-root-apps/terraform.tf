@@ -1,5 +1,9 @@
 terraform {
   required_providers {
+    external = {
+      source  = "hashicorp/external"
+      version = "2.4.2"
+    }
     helm = {
       source  = "hashicorp/helm"
       version = "3.1.1"
@@ -20,6 +24,10 @@ terraform {
       source  = "magodo/restful"
       version = "0.26.0"
     }
+    tls = {
+      source  = "hashicorp/tls"
+      version = "4.4.2"
+    }
   }
 }
 
@@ -33,6 +41,26 @@ provider "restful" {
     http = {
       token = {
         token  = var.enable_windmill ? random_password.windmill_superadmin[0].result : ""
+        scheme = "Bearer"
+      }
+    }
+  }
+}
+
+# Supabase REST APIs, mesh-only (Kong on supabase.mesh.<domain>). apikey
+# header passes Kong key-auth; Bearer sb_secret_ is the service_role identity
+# GoTrue/storage/pg-meta authorize against. Consumes the supabase module
+# output — no cycle, that module never uses the restful provider.
+provider "restful" {
+  alias    = "supabase"
+  base_url = "https://supabase.mesh.${var.paas_base_domain}"
+  header = {
+    apikey = var.enable_supabase ? module.supabase[0].supabase_secret_key : ""
+  }
+  security = {
+    http = {
+      token = {
+        token  = var.enable_supabase ? module.supabase[0].supabase_secret_key : ""
         scheme = "Bearer"
       }
     }

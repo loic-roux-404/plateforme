@@ -6,6 +6,24 @@
 mock_provider "kubernetes" {}
 mock_provider "helm" {}
 mock_provider "random" {}
+mock_provider "tls" {}
+mock_provider "external" {}
+
+# the external generator is mocked (empty result map); feed known key material
+# so the wiring assertions have concrete values to compare against
+override_data {
+  target = data.external.supabase_auth_keys
+  values = {
+    result = {
+      publishableKey           = "sb_publishable_test"
+      secretKey                = "sb_secret_test"
+      anonKeyAsymmetric        = "anon.jwt.test"
+      serviceRoleKeyAsymmetric = "service.jwt.test"
+      jwtKeys                  = "[{\"kty\":\"EC\"}]"
+      jwtJwks                  = "{\"keys\":[]}"
+    }
+  }
+}
 
 run "public_ingress_carries_only_api_paths" {
   command = plan
@@ -74,4 +92,118 @@ run "public_ingress_carries_only_api_paths" {
     condition     = local.kong_service_name == "supabase-supabase-kong"
     error_message = "the reverse-proxy target (paas layer) dials this Kong Service name — release + nameOverride"
   }
+}
+
+run "apikey_wires_asymmetric_and_keeps_legacy" {
+  # apply: the mocked random/external values are unknown at plan time
+  command = apply
+
+  variables {
+    domain                      = "supabase.example.com"
+    cert_manager_cluster_issuer = "letsencrypt-prod"
+    smtp_host                   = "smtp-relay"
+    smtp_port                   = 587
+    smtp_user                   = "supabase"
+    smtp_pass                   = "test"
+  }
+
+  assert {
+    condition     = local.generated_values.secret.apikey.jwtKeys == data.external.supabase_auth_keys.result.jwtKeys
+    error_message = "GOTRUE_JWT_KEYS must come from the signing-key generator"
+  }
+
+  assert {
+    condition     = local.generated_values.secret.apikey.jwtJwks == data.external.supabase_auth_keys.result.jwtJwks
+    error_message = "the verifier JWKS must come from the signing-key generator"
+  }
+
+  assert {
+    condition     = local.generated_values.secret.apikey.publishableKey == data.external.supabase_auth_keys.result.publishableKey
+    error_message = "the publishable sb_ key must be wired into secret.apikey"
+  }
+
+  assert {
+    condition     = local.generated_values.secret.jwt.secret == random_password.supabase_jwt_secret.result
+    error_message = "the legacy HS256 secret must stay: old sessions and keys keep verifying"
+  }
+
+  assert {
+    condition     = local.generated_values.deployment.kong.podAnnotations["checksum/supabase-apikeys"] == local.apikey_hash
+    error_message = "Kong reads secret.apikey only at pod start: the key hash must roll it on key changes"
+  }
+
+  assert {
+    condition     = local.generated_values.deployment.functions.podAnnotations["checksum/supabase-apikeys"] == local.apikey_hash
+    error_message = "functions reads secret.apikey only at pod start: the key hash must roll it on key changes"
+  }
+}
+
+run "ai_off_without_gateway" {
+  command = plan
+
+  variables {
+    domain                      = "supabase.example.com"
+    cert_manager_cluster_issuer = "letsencrypt-prod"
+    smtp_host                   = "smtp-relay"
+    smtp_port                   = 587
+    smtp_user                   = "supabase"
+    smtp_pass                   = "test"
+  }
+
+  assert {
+    condition     = !contains([for e in local.generated_values.environment.studio : e.name], "OPENAI_BASE_URL")
+    error_message = "no OPENAI_BASE_URL without the gateway"
+  }
+
+  assert {
+    condition     = local.generated_values.secret.dashboard.openAiApiKey == ""
+    error_message = "empty OPENAI_API_KEY keeps the Studio assistant off"
+  }
+
+  assert {
+    condition     = [for e in local.generated_values.environment.auth : e if e.name == "API_EXTERNAL_URL"][0].value == "https://supabase.example.com/auth/v1"
+    error_message = "API_EXTERNAL_URL needs /auth/v1 or the custom OIDC callback lands on an unrouted /callback"
+  }
+}
+
+run "ai_wiring" {
+  command = plan
+
+  variables {
+    domain                      = "supabase.example.com"
+    cert_manager_cluster_issuer = "letsencrypt-prod"
+    smtp_host                   = "smtp-relay"
+    smtp_port                   = 587
+    smtp_user                   = "supabase"
+    smtp_pass                   = "test"
+    litellm_base_url            = "http://litellm.litellm.svc.cluster.local:4000/v1"
+    litellm_api_key             = "sk-test-master-key"
+  }
+
+  assert {
+    condition     = [for e in local.generated_values.environment.studio : e if e.name == "OPENAI_BASE_URL"][0].value == "http://litellm.litellm.svc.cluster.local:4000/v1"
+    error_message = "the Studio assistant must point at the in-cluster gateway"
+  }
+
+  assert {
+    condition     = local.generated_values.secret.dashboard.openAiApiKey == "sk-test-master-key"
+    error_message = "the gateway master key must land in secret.dashboard.openAiApiKey (chart renders OPENAI_API_KEY from it)"
+  }
+}
+
+run "missing_master_key_rejected" {
+  command = plan
+
+  variables {
+    domain                      = "supabase.example.com"
+    cert_manager_cluster_issuer = "letsencrypt-prod"
+    smtp_host                   = "smtp-relay"
+    smtp_port                   = 587
+    smtp_user                   = "supabase"
+    smtp_pass                   = "test"
+    litellm_base_url            = "http://litellm.litellm.svc.cluster.local:4000/v1"
+    litellm_api_key             = ""
+  }
+
+  expect_failures = [helm_release.supabase]
 }
