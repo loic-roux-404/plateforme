@@ -26,14 +26,44 @@ locals {
   # entry per admin Service; the proxy dials it directly over cluster DNS
   # (target_type cluster + direct_upstream). No ingress in the admin path.
   # mesh_wide: any connected mesh peer (built-in All group), no ops/ci
-  # membership needed. The app's own login remains the account gate.
-  admin_services = var.enable_mesh ? {
+  # membership needed. The app's own login or LiteLLM master key remains the
+  # account gate.
+  cluster_admin_services = var.enable_mesh ? {
     longhorn = { service = "longhorn-frontend", namespace = "longhorn-system", port = 80, mesh_wide = false }
     windmill = { service = "windmill-app", namespace = "windmill", port = 8000, mesh_wide = true }
     n8n      = { service = "n8n", namespace = "n8n", port = 5678, mesh_wide = false }
     supabase = { service = "supabase-supabase-kong", namespace = "supabase", port = 8000, mesh_wide = true }
-    litellm  = { service = "litellm", namespace = "litellm", port = 4000, mesh_wide = false }
+    litellm  = { service = "litellm", namespace = "litellm", port = 4000, mesh_wide = true }
   } : {}
+
+  # Node-hosted upstreams (no cluster Service): the proxy dials the node's
+  # flannel.1 address directly — Calico accepts workload->host traffic and
+  # mesh peers have no route to that address, so the upstream never listens
+  # on the mesh. node_pod_ip is assigned at runtime by Canal; the node unit
+  # resolves the same address at start (nixos/t3code.nix).
+  node_admin_services = var.enable_mesh && var.enable_t3_worker ? {
+    t3 = { host = var.node_pod_ip, port = 3773 }
+  } : {}
+
+  # One NetBird-Only service per upstream: where the proxy dials and which
+  # groups may reach it. Node-hosted upstreams run code as the node's admin
+  # user — ops only, never ci or All.
+  admin_services = merge(
+    {
+      for name, s in local.cluster_admin_services : name => {
+        host   = "${s.service}.${s.namespace}.svc.cluster.local"
+        port   = s.port
+        groups = tolist(s.mesh_wide ? [data.netbird_group.all[0].id] : [netbird_group.ops[0].id, data.netbird_group.ci[0].id])
+      }
+    },
+    {
+      for name, s in local.node_admin_services : name => {
+        host   = s.host
+        port   = s.port
+        groups = tolist([netbird_group.ops[0].id])
+      }
+    },
+  )
   mesh_domain = "mesh.${var.paas_base_domain}"
   # ACME's HTTP-01 self-check runs inside cert-manager: the proxy cert's mesh
   # SANs need the same CoreDNS rewrite as the public hosts.
@@ -347,6 +377,17 @@ resource "netbird_dns_record" "kube" {
   ttl     = 300
 }
 
+# node.mesh A record: the node's generic mesh name (SSH, direct peer access),
+# next to the service-specific kube record above.
+resource "netbird_dns_record" "node" {
+  count   = length(data.netbird_peer.node) > 0 ? 1 : 0
+  zone_id = netbird_dns_zone.mesh[0].id
+  name    = "node.${local.mesh_domain}"
+  type    = "A"
+  content = data.netbird_peer.node[0].ip
+  ttl     = 300
+}
+
 module "netbird_proxy" {
   count                 = local.mesh_on ? 1 : 0
   depends_on            = [module.cert_manager]
@@ -364,13 +405,15 @@ data "netbird_reverse_proxy_clusters" "mesh" {
   depends_on = [module.netbird_proxy]
 }
 
-# One NetBird-Only service per admin UI. private=true + access_groups is the
-# gate (the API auto-generates the ACL policy to the proxy peer); the target
-# is the account cluster itself with direct_upstream, so the in-cluster proxy
-# dials the ClusterIP Service over cluster DNS. The netbird provider cannot
-# express private/access_groups (0.0.11 and main) — hence restful.
+# One NetBird-Only service per admin UI or node-hosted upstream. private=true
+# + access_groups is the gate (the API auto-generates the ACL policy to the
+# proxy peer); the target is the account cluster itself with direct_upstream,
+# so the in-cluster proxy dials the ClusterIP Service over cluster DNS, or
+# the node's flannel.1 address. The netbird provider cannot express
+# private/access_groups (0.0.11 and main) — hence restful.
 # access_groups is required when private=true: mesh_wide services use the
-# built-in All group (any connected peer) instead of ops/ci.
+# built-in All group (any connected peer) instead of ops/ci; node-hosted
+# upstreams are ops-only.
 resource "restful_resource" "admin_service" {
   for_each = local.admin_services
 
@@ -383,14 +426,14 @@ resource "restful_resource" "admin_service" {
     mode              = "http"
     enabled           = true
     private           = true
-    access_groups     = each.value.mesh_wide ? [data.netbird_group.all[0].id] : [netbird_group.ops[0].id, data.netbird_group.ci[0].id]
+    access_groups     = each.value.groups
     pass_host_header  = true
     rewrite_redirects = true
     targets = [{
       target_type = "cluster"
       target_id   = local.mesh_domain
       protocol    = "http"
-      host        = "${each.value.service}.${each.value.namespace}.svc.cluster.local"
+      host        = each.value.host
       port        = each.value.port
       enabled     = true
       path        = "/"

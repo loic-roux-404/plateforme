@@ -1,0 +1,215 @@
+# Claude Code configuration and tools shared by macOS and the NixOS T3 worker.
+# Endpoint URLs, credentials, mutable settings, allow rules and the rtk hook
+# stay platform-specific.
+{
+  inputs,
+  pkgs,
+}:
+let
+  flash = "alibaba/deepseek-v4.1-flash-1017";
+in
+{
+  # MCP servers need npx; TypeScript also needs tsserver. Keep these packages
+  # outside the aiStack gate so the Darwin editor tools remain available when
+  # the example wrapper disables the AI providers.
+  packages = with pkgs; [
+    nodejs
+    typescript
+    nil
+    fish-lsp
+    gopls
+    typescript-language-server
+    jdt-language-server
+    pyright
+    terraform-ls
+    yaml-language-server
+    taplo
+    bash-language-server
+    vscode-langservers-extracted
+  ];
+
+  programs = {
+    settings = {
+      # "opusplan" maps both model classes to the gateway's auto router.
+      model = "opusplan";
+
+      env = {
+        ANTHROPIC_DEFAULT_OPUS_MODEL = "auto";
+        ANTHROPIC_DEFAULT_SONNET_MODEL = "auto";
+        ANTHROPIC_DEFAULT_HAIKU_MODEL = flash;
+        CLAUDE_CODE_SUBAGENT_MODEL = flash;
+        CLAUDE_CODE_AUTO_COMPACT_WINDOW = "1000000";
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
+        CLAUDE_CODE_MAX_RETRIES = "2";
+        CLAUDE_CODE_AUTO_MODE_MODEL = flash;
+        # The LiteLLM upstreams cannot run Anthropic server-side auto-mode checks.
+        CLAUDE_CODE_AUTO_MODE_SERVER = "0";
+        API_TIMEOUT_MS = "3000000";
+      };
+
+      includeCoAuthoredBy = false;
+
+      # Activated via plugin-id@marketplace-id. This works everywhere
+      # settings.json is read, unlike the --plugin-dir wrapper.
+      enabledPlugins = {
+        "caveman@caveman" = true;
+        "ponytail@ponytail" = true;
+        "system-design-skills@system-design-skills" = true;
+      };
+
+      permissions = {
+        defaultMode = "auto";
+        deny = [
+          # SOPS ciphertext and local tfstate (plaintext secrets inside)
+          "Read(./secrets/*.y*ml)"
+          "Read(./.terragrunt/**)"
+          "Read(./.env)"
+          "Bash(sops -d:*)"
+          "Bash(sops decrypt:*)"
+          # Host switches stay operator-driven (repo constraint)
+          "Bash(darwin-rebuild switch:*)"
+          "Bash(nixos-rebuild switch:*)"
+        ];
+      };
+    };
+
+    # MCP auth comes from the process environment. On macOS home-manager.nix
+    # sources the sops-rendered *-env files. Never place keys in settings.json
+    # or argv literals: they would enter the world-readable Nix store or process
+    # list. mcp-remote expands ${VAR} inside --header itself.
+    mcpServers = {
+      context7 = {
+        type = "stdio";
+        command = "npx";
+        args = [
+          "-y"
+          "@upstash/context7-mcp"
+        ];
+      };
+
+      chrome-devtools = {
+        type = "stdio";
+        command = "npx";
+        args = [
+          "-y"
+          "chrome-devtools-mcp@latest"
+          "--isolated"
+          "--experimentalPageIdRouting"
+          "--screenshotFormat=webp"
+          "--screenshotQuality=75"
+          "--screenshotMaxWidth=1600"
+          "--screenshotMaxHeight=1200"
+          "--memoryDebugging"
+        ];
+      };
+
+      parallel-search = {
+        type = "stdio";
+        command = "npx";
+        args = [
+          "-y"
+          "mcp-remote"
+          "https://search.parallel.ai/mcp"
+          "--header"
+          "Authorization: Bearer \${PARALLEL_API_KEY}"
+        ];
+      };
+    };
+
+    lspServers = {
+      nix = {
+        command = "nil";
+        extensionToLanguage.".nix" = "nix";
+      };
+      fish = {
+        command = "fish-lsp";
+        extensionToLanguage.".fish" = "fish";
+      };
+      go = {
+        command = "gopls";
+        args = [ "serve" ];
+        extensionToLanguage.".go" = "go";
+      };
+      typescript = {
+        command = "typescript-language-server";
+        args = [ "--stdio" ];
+        extensionToLanguage = {
+          ".ts" = "typescript";
+          ".tsx" = "typescriptreact";
+          ".js" = "javascript";
+          ".jsx" = "javascriptreact";
+        };
+      };
+      java = {
+        command = "jdtls";
+        extensionToLanguage.".java" = "java";
+      };
+      python = {
+        command = "pyright-langserver";
+        args = [ "--stdio" ];
+        extensionToLanguage.".py" = "python";
+      };
+      terraform = {
+        command = "terraform-ls";
+        args = [ "serve" ];
+        extensionToLanguage = {
+          ".tf" = "terraform";
+          ".tfvars" = "terraform";
+        };
+      };
+      yaml = {
+        command = "yaml-language-server";
+        args = [ "--stdio" ];
+        extensionToLanguage = {
+          ".yaml" = "yaml";
+          ".yml" = "yaml";
+        };
+      };
+      toml = {
+        command = "taplo";
+        args = [
+          "lsp"
+          "stdio"
+        ];
+        extensionToLanguage.".toml" = "toml";
+      };
+      bash = {
+        command = "bash-language-server";
+        args = [ "start" ];
+        extensionToLanguage = {
+          ".sh" = "shellscript";
+          ".bash" = "shellscript";
+        };
+      };
+      json = {
+        command = "vscode-json-language-server";
+        args = [ "--stdio" ];
+        extensionToLanguage.".json" = "json";
+      };
+    };
+
+    marketplaces = {
+      ponytail = "${inputs.ponytail}";
+      caveman = "${inputs.caveman}";
+      system-design-skills = "${inputs.system-design-skills}";
+    };
+
+    # Store directories include each SKILL.md and its references.
+    skills = {
+      core-typescript = "${inputs.frontend-skills}/skills/core-typescript";
+      architecture-and-design = "${inputs.frontend-skills}/skills/architecture-and-design";
+      react = "${inputs.frontend-skills}/skills/react";
+      implementation-functional-patterns = "${inputs.dot-skills}/skills/.curated/implementation-functional-patterns";
+    };
+
+    context = ''
+      # Global context
+
+      - Repos in this org carry an `AGENTS.md` — read it before working in a repo.
+      - Prefer prefixing shell commands with `rtk` when available.
+      - Secrets are SOPS-encrypted; never print decrypted values.
+      - Use caveman mode full when available.
+      - Use the `gh` CLI for all GitHub operations (issues, PRs, reviews, releases, Actions, gists, view code with gh api). Use structured output: `gh ... --json <fields> --jq <filter>` and read it programmatically.
+    '';
+  };
+}

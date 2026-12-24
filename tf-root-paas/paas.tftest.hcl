@@ -126,19 +126,29 @@ run "reverse_proxy_is_the_only_gate" {
   }
 
   assert {
-    condition = alltrue([
-      for k, s in restful_resource.admin_service :
-      s.body.private == true && (contains(["windmill", "supabase"], k) ? length(s.body.access_groups) == 1 : length(s.body.access_groups) == 2)
-    ])
-    error_message = "every admin service must be private; windmill/supabase gate on one group (All), the rest on ops+ci."
+    condition     = length(netbird_dns_record.node) == 1 && netbird_dns_record.node[0].name == "node.mesh.kube.test" && netbird_dns_record.node[0].content == "100.94.0.10"
+    error_message = "node.mesh must be a code-managed A record to the node peer IP (the node's generic mesh name)."
+  }
+
+  assert {
+    condition     = !contains(local.mesh_services, "t3.mesh")
+    error_message = "no worker, no t3 front: the t3 service needs enable_t3_worker."
   }
 
   assert {
     condition = alltrue([
       for k, s in restful_resource.admin_service :
-      contains(["windmill", "supabase"], k) ? s.body.access_groups[0] == data.netbird_group.all[0].id : true
+      s.body.private == true && (contains(["windmill", "supabase", "litellm"], k) ? length(s.body.access_groups) == 1 : length(s.body.access_groups) == 2)
     ])
-    error_message = "windmill and supabase must use the built-in All group: any connected mesh peer, no ops/ci membership."
+    error_message = "every admin service must be private; windmill/supabase/litellm gate on one group (All), the rest on ops+ci."
+  }
+
+  assert {
+    condition = alltrue([
+      for k, s in restful_resource.admin_service :
+      contains(["windmill", "supabase", "litellm"], k) ? s.body.access_groups[0] == data.netbird_group.all[0].id : true
+    ])
+    error_message = "windmill, supabase and litellm must use the built-in All group: any connected mesh peer, no ops/ci membership."
   }
 
   assert {
@@ -181,6 +191,46 @@ run "reverse_proxy_is_the_only_gate" {
       for c in module.dex[0].dex_clients : c.redirectURIs[0] if c.id == "supabase"
     ], "https://supabase.kube.test/auth/v1/callback")
     error_message = "the supabase Dex client must redirect to GoTrue's open /auth/v1/callback Kong route."
+  }
+}
+
+# Node-hosted upstream: the T3 Code worker runs code as the node's admin
+# user, so its mesh front is ops-only and dials the node address directly.
+run "t3_worker_is_ops_only_behind_the_proxy" {
+  command = plan
+
+  variables {
+    enable_mesh       = true
+    netbird_api_token = "test-token"
+    enable_t3_worker  = true
+  }
+
+  assert {
+    condition     = length(restful_resource.admin_service) == 6
+    error_message = "the t3 worker adds one NetBird-Only service to the five admin UIs."
+  }
+
+  # The ops group id is unknown at plan time under the mock provider, so
+  # prove the gate by count: one group = ops (the ops+ci pair has two).
+  assert {
+    condition = alltrue([
+      for k, s in restful_resource.admin_service :
+      k != "t3" || (length(s.body.access_groups) == 1 && s.body.targets[0].host == "10.42.1.0" && s.body.targets[0].port == 3773)
+    ])
+    error_message = "t3 must gate on one group only (ops) and target the node's flannel.1 address."
+  }
+
+  assert {
+    condition     = contains(local.mesh_services, "t3.mesh") && contains(local.ingress_hosts_internals, "t3.mesh.kube.test")
+    error_message = "the t3 mesh host needs the proxy cert SAN and the CoreDNS rewrite like every admin host."
+  }
+
+  assert {
+    condition = alltrue([
+      for k, s in restful_resource.admin_service :
+      k == "t3" || (contains(["windmill", "supabase", "litellm"], k) ? length(s.body.access_groups) == 1 : length(s.body.access_groups) == 2)
+    ])
+    error_message = "the five admin UIs keep their gates when the t3 worker is on."
   }
 }
 

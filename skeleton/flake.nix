@@ -33,6 +33,18 @@
               # darwin.yaml. Delete this line to re-enable, and add the
               # two keys (see secrets-skeleton/darwin.yaml).
               paas.aiStack.enable = false;
+
+              # litellm provider priority + enablement (weekly quota
+              # rotation): first provider serves every `auto` tier, the
+              # rest back it via fallbacks in list order. Demote an
+              # exhausted provider to the end; remove one to disable it
+              # entirely (cancelled subscription — its sops key may then
+              # be dropped; re-add to restore). `make bootstrap` applies.
+              paas.aiStack.providerOrder = [
+                "zai"
+                "opencode"
+                "alibaba"
+              ];
             }
           ];
         }

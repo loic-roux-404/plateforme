@@ -14,6 +14,8 @@ locals {
       enable_supabase   = true
       enable_mail_relay = false
       enable_windmill   = true
+      # ClusterIP-only browser automation for in-cluster MCP clients.
+      enable_playwright_mcp = true
       # windmill-extra (LSP + debugger) and the public websocket ingress:
       # the mesh proxy only dials windmill-app, so /ws/* needs this route
       windmill_enable_extra = true

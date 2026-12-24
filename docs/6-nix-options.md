@@ -11,7 +11,7 @@ SOPS secrets.
 
 | Option | Type | Default | Purpose |
 |---|---|---|---|
-| `paas.mesh.enable` | bool | `false` | Join the NetBird mesh as a plain WireGuard peer. Enrols `services.netbird.clients.wt0` with the transient secret `netbirdSetupKey`, disables NetBird DNS management, accepts the apiserver on `wt0:6443`, adds the mesh hostname to `tls-san`. |
+| `paas.mesh.enable` | bool | `false` | Join the NetBird mesh as a plain WireGuard peer. Enrols `services.netbird.clients.wt0` with the transient secret `netbirdSetupKey`, enables NetBird private DNS for mesh-hosted services, accepts the apiserver on `wt0:6443`, adds the mesh hostname to `tls-san`. |
 | `paas.mesh.host` | str | `"kube"` | Apiserver hostname inside the mesh zone: `<host>.mesh.<paasDomain>` (the SOPS secret `paasDomain`, never `dns.name`). |
 | `paas.dns.name` | str | `"kube.test"` | Cluster domain (`cluster-domain` in the rendered rke2 config). Must stay explicit: omitting it desyncs apiserver and controller-manager token audiences. |
 | `paas.dns.dest-ips` | list str | `["127.0.0.1"]` | Target IPs for `dns.name` (local dev only). |
@@ -77,6 +77,7 @@ no `sops-install-secrets.service`). Re-applied at every boot and switch.
 | `paas.autoRebootOnKernelChange` | bool | `true` | Reboot after activation when the generation boots a different kernel (stale kernels break kubelet subPath mounts cluster-wide). Detached systemd unit, never interrupts activation. NixOS only. |
 | `paas.certs` | list path | pebble cert | Extra CA certs to trust (impure fetch). |
 | `paas.aiStack.enable` | bool | `true` | Darwin only: deploy the local AI dev stack home-manager modules (litellm, claude-code, VS Code models). Needs `opencode_api_key`/`zai_api_key` in the darwin SOPS file; the example wrapper disables it. |
+| `paas.aiStack.providerOrder` | list of `opencode`/`zai`/`alibaba` | `[ "alibaba" "opencode" "zai" ]` | Darwin only: litellm provider priority **and** enablement. First provider serves every `auto` complexity tier; the others back it via generated fallback chains in list order (rotate on weekly quota resets — demote an exhausted provider, don't remove it). An absent provider is disabled: its models, aliases and fallback edges disappear and its SOPS key is no longer required (cancelled subscription; re-add to restore). Non-empty, each provider at most once. Set in the wrapper, then `make bootstrap`. The cluster image keeps the default. |
 
 ## Firewall notes (Contabo)
 

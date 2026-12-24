@@ -154,6 +154,12 @@ variable "enable_litellm" {
   default     = false
 }
 
+variable "enable_playwright_mcp" {
+  description = "Cluster-internal Playwright MCP server; unauthenticated, so never exposed through ingress or the mesh"
+  type        = bool
+  default     = false
+}
+
 # Provider keys for the litellm gateway. Top-level keys in the SOPS env YAML
 # (same names as darwin.yaml) land here by variable-name match. Defaults keep
 # environments without them plan-safe; the module rejects empty keys when

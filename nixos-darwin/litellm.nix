@@ -16,16 +16,34 @@ let
   # Model catalog, routing and the litellm package live in the shared
   # nixpkgs/litellm-gateway.nix — the cluster container (flake package
   # litellm-image) is built from the exact same gateway.
-  gateway = pkgs.callPackage ../nixpkgs/litellm-gateway.nix { inherit unstablePkgs; };
+  # Provider priority + enablement. Absent providers are filtered from the
+  # gateway and need no sops key — a cancelled subscription can drop its key
+  # from darwin.yaml entirely. `or` keeps standalone HM evals working (same
+  # as the enable gate below).
+  providerOrder =
+    osConfig.paas.aiStack.providerOrder or [
+      "alibaba"
+      "opencode"
+      "zai"
+    ];
+  enabled = p: lib.elem p providerOrder;
+
+  gateway = pkgs.callPackage ../nixpkgs/litellm-gateway.nix { inherit unstablePkgs providerOrder; };
 
   # Secrets only ever exist in env vars of this wrapper (HM launchd has no
   # `script` option and EnvironmentVariables is not shell-evaluated).
   litellmStart = pkgs.writeShellScript "litellm-start" ''
     set -euo pipefail
     export DISABLE_ADMIN_UI="True"
-    export ZAI_API_KEY="$(cat ${config.sops.secrets.zai_api_key.path})"
-    export OPENCODE_API_KEY="$(cat ${config.sops.secrets.opencode_api_key.path})"
-    export ALIBABA_TOKEN_API_KEY="$(cat ${config.sops.secrets.alibaba_token_api_key.path})"
+    ${lib.optionalString (enabled "zai") ''
+      export ZAI_API_KEY="$(cat ${config.sops.secrets.zai_api_key.path})"
+    ''}
+    ${lib.optionalString (enabled "opencode") ''
+      export OPENCODE_API_KEY="$(cat ${config.sops.secrets.opencode_api_key.path})"
+    ''}
+    ${lib.optionalString (enabled "alibaba") ''
+      export ALIBABA_TOKEN_API_KEY="$(cat ${config.sops.secrets.alibaba_token_api_key.path})"
+    ''}
     export LITELLM_DANGEROUSLY_PERMIT_WEAK_OR_UNSET_MASTER_KEY=true
     # litellm's default aiohttp transport swallows mid-stream connection
     # drops, truncating responses under concurrency ("Part of the response
@@ -41,10 +59,12 @@ in
 # wrapper bootstrap without opencode/zai provider keys — no gateway, no
 # sops keys required. `or true` keeps standalone HM evals working.
 lib.mkIf (osConfig.paas.aiStack.enable or true) {
-  # Consumed by litellm-start (moved here from vscode-agent.nix)
-  sops.secrets.zai_api_key = { };
-  sops.secrets.opencode_api_key = { };
-  sops.secrets.alibaba_token_api_key = { };
+  # Consumed by litellm-start (moved here from vscode-agent.nix). Only
+  # enabled providers declare their key: a cancelled subscription's key may
+  # be absent from darwin.yaml without breaking sops-nix rendering.
+  sops.secrets.zai_api_key = lib.mkIf (enabled "zai") { };
+  sops.secrets.opencode_api_key = lib.mkIf (enabled "opencode") { };
+  sops.secrets.alibaba_token_api_key = lib.mkIf (enabled "alibaba") { };
 
   # User LaunchAgent (~/Library/LaunchAgents, gui/$(id -u) domain), like the
   # sops-nix agent. KeepAlive self-heals the boot race against sops-nix

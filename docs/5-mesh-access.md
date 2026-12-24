@@ -2,9 +2,10 @@
 
 Admin UIs (n8n editor, Supabase Studio, Windmill, Longhorn) and the LiteLLM gateway are reachable
 **only through the NetBird mesh**, with TLS and friendly hostnames.
-Longhorn, n8n and LiteLLM additionally require peers in the `ops`/`ci`
-groups; **Windmill and Supabase accept any connected mesh peer** (built-in
-`All` group — the app's own login is the account gate). Public apps keep their own auth on the public ingress; kubectl
+Longhorn and n8n additionally require peers in the `ops`/`ci` groups;
+**Windmill, Supabase and LiteLLM accept any connected mesh peer** (built-in
+`All` group). The app's own login or LiteLLM's master key remains the
+account gate. Public apps keep their own auth on the public ingress; kubectl
 keeps the `wt0` + Dex path; SSH is gated separately (see
 [6. Nix options](6-nix-options.md)); CI access has its own page
 ([7. CI access](7-ci-access.md)).
@@ -25,7 +26,7 @@ public ingress returns 404 for them: there is no admin Ingress at all.
 | Longhorn UI | `https://longhorn.mesh.kube.test/` | NetBird `ops`/`ci` |
 | n8n editor | `https://n8n.mesh.kube.test/` | NetBird `ops`/`ci` |
 | Supabase Studio | `https://supabase.mesh.kube.test/` | any NetBird peer (`All`) + Kong basic auth |
-| LiteLLM gateway | `https://litellm.mesh.kube.test/` | NetBird `ops`/`ci` + master key |
+| LiteLLM gateway | `https://litellm.mesh.kube.test/` | any NetBird peer (`All`) + master key |
 | n8n webhooks/forms | `https://n8n.kube.test/webhook…`, `/form…` | public, n8n's own auth |
 | Supabase API | `https://supabase.kube.test/auth/v1…`, `/rest/v1…` | public, API keys/JWT |
 | Dex (kube login) | `https://dex.kube.test` | public OIDC |
@@ -47,7 +48,8 @@ Same scheme with your Gandi domain (`paas_base_domain`, e.g.
 | Longhorn UI | `https://longhorn.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` |
 | n8n editor | `https://n8n.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` |
 | Supabase Studio | `https://supabase.mesh.<paas_base_domain>/` | any NetBird peer (`All`) + Kong basic auth |
-| LiteLLM gateway | `https://litellm.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` + master key |
+| LiteLLM gateway | `https://litellm.mesh.<paas_base_domain>/` | any NetBird peer (`All`) + master key |
+| T3 Code worker (node) | `https://t3.mesh.<paas_base_domain>/` | NetBird `ops` only + t3 pairing (`enable_t3_worker`) |
 | n8n webhooks/forms | `https://n8n.<paas_base_domain>/webhook…` | public, n8n's own auth |
 | Supabase API | `https://supabase.<paas_base_domain>/auth/v1…` | public, API keys/JWT |
 | Dex (kube login) | `https://dex.<paas_base_domain>` | public OIDC |
@@ -166,6 +168,18 @@ sequenceDiagram
   provider has no `private`/`access_groups` fields. Zone, ops group, CI
   setup key and the proxy token operation live in `tf-root-paas`; the
   network layer keeps only the node deploy, `wt0` peer and SSH gate.
+- **Node-hosted upstreams**: a service without a cluster Service (the T3
+  Code worker, `nixos/t3code.nix`, `enable_t3_worker`) is the same
+  `restful_resource` with a direct-upstream target on the node's `flannel.1`
+  address (`node_pod_ip`). The worker binds that address only: pods reach it
+  (Calico accepts workload-to-host), mesh peers have no route to it, so the
+  proxy's group gate is the only door. It is `ops`-only — it runs code as
+  the node's admin user. `node.mesh.<domain>` is the node's generic mesh
+  name (`netbird_dns_record.node`), next to `kube.mesh`.
+
+T3 project registration, phone pairing, desktop environment links and the
+shared Claude/LiteLLM stack are documented in
+[9. AI environment](9-ai-environment.md).
 
 ## What each service is
 
@@ -222,7 +236,7 @@ Troubleshooting, in order of likelihood:
 |---|---|---|
 | `dig` returns the public IP or nothing | plain `dig` bypasses NetBird's scoped DNS on macOS; or daemon down | query the NetBird resolver: `dig @100.94.255.254 +short …`; `sudo netbird up` |
 | curl/browser hangs, `netbird status` not Connected | daemon stopped (reboot) | `sudo netbird up` |
-| 403 from the proxy | peer connected but outside the service's access groups (`ops`/`ci` for longhorn/n8n/litellm; windmill/supabase accept any peer) | add the peer to the group (Terraform for operator machines) |
+| 403 from the proxy | peer connected but outside the service's access groups (`ops`/`ci` for longhorn/n8n; windmill/supabase/litellm accept any peer) | add the peer to the group (Terraform for operator machines) |
 | TLS "unable to get local issuer" locally | keychain trusts a stale pebble CA | re-import the root: `curl -sk https://192.168.2.1:15000/roots/0 > /tmp/pebble-ca.pem && sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain /tmp/pebble-ca.pem` (`trustRoot`, not `trustAsRoot` — the latter is rejected for self-signed certs and leaves the root untrusted; macOS shows a GUI authorization dialog, approve it) |
 | 404 on a mesh host | you are off-mesh (public ingress has no admin Ingress) | join the mesh; 404 off-mesh is the design |
 | 502 from the proxy | the app behind the service is not deployed | apply the apps layer for that app |

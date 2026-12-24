@@ -68,6 +68,11 @@ Original StarUML export: [archi.jpg](images/archi.jpg).
 Admin UIs and kubectl ride the NetBird mesh (the `netbird-proxy` pod and the
 node's `wt0` peer) — see [5. NetBird admin access](5-mesh-access.md).
 
+The headless T3 Code + Claude Code environment, remote pairing, agent tools
+and LiteLLM routing are documented in
+[9. AI environment](9-ai-environment.md). The composition diagram and complete
+input reference are in [10. Terraform modules](10-terraform-modules.md).
+
 ### Requirements
 
 - Production: a [Contabo](https://contabo.com) subscription and a

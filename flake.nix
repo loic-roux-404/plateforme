@@ -47,6 +47,12 @@
       flake = false;
     };
 
+    # Divide-and-conquer system-design skills, /design command and orchestrator.
+    system-design-skills = {
+      url = "github:proyecto26/system-design-skills";
+      flake = false;
+    };
+
     # Composable TypeScript/React skills (CC-BY-4.0). Only the three skills
     # named in claude-code.nix are exposed; the pack also ships Angular/Vue.
     frontend-skills = {
@@ -149,6 +155,7 @@
           ./nixos/deploy.nix
           ./nixos/contabo.nix
           ./nixos/contabo-master-0.nix
+          ./nixos/t3code.nix
         ];
         deployBootstrapContabo = deployContabo ++ [ bootstrap ];
       };
@@ -182,6 +189,7 @@
             ./nixos-darwin/claude-code.nix
             ./nixos-darwin/vscode-agent.nix
             ./nixos-darwin/trail-code.nix
+            ./nixos-darwin/t3code.nix
           ];
         });
 
@@ -232,9 +240,10 @@
             legacyPackages = import inputs.nixpkgs-legacy (nixpkgsDefaults // { inherit system; });
             legacyPackagesX64 = import inputs.nixpkgs-legacy (nixpkgsDefaults // { system = "x86_64-linux"; });
             specialArgs = {
-              inherit srvosPackages legacyPackages;
+              inherit inputs srvosPackages legacyPackages;
             };
             specialArgsX64 = {
+              inherit inputs;
               srvosPackages = srvosPackagesX64;
               legacyPackages = legacyPackagesX64;
             };

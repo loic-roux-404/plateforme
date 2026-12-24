@@ -1,0 +1,103 @@
+{
+  config,
+  lib,
+  pkgs,
+  unstablePkgs,
+  osConfig,
+  ...
+}:
+
+let
+  # CLI-only T3 Code (pingdotgg/t3code, pinned nixpkgs-unstable). The t3
+  # thread CLI does NOT auto-spawn a server: it discovers the running one
+  # via ~/.t3/userdata/server-runtime.json, so this agent runs `t3 serve`
+  # headless on localhost. Local CLI needs no pairing — it self-issues a
+  # short-lived full-access MCP session. Never run `t3 service install`
+  # (label com.t3tools.t3code.service would fight this HM-owned agent) or
+  # `t3 update` — nix owns the lifecycle, same rule as rtk-proxy.nix.
+  # enableClaude prefixes the claude CLI onto every t3 binary's PATH;
+  # enableCodex off — claude is the only provider used here.
+  t3code = unstablePkgs.t3code.override {
+    enableClaude = true;
+    claude-code = unstablePkgs.claude-code;
+    enableCodex = false;
+    enableResourceMonitor = false; # desktop sidecar, useless headless
+  };
+
+  # CLI-only install: upstream always ships the Electron desktop binary, a
+  # .app bundle and a .desktop launcher. Drop them from the installed output
+  # — only the headless server `t3` and its web UI (phone client) are used.
+  # Electron's store paths stay an unused dependency of upstream's unwrapped
+  # package (cached, never built here); nothing executes them.
+  t3code-cli = pkgs.symlinkJoin {
+    name = "t3code-cli-${t3code.version}";
+    paths = [ t3code ];
+    postBuild = ''
+      rm -f "$out/bin/t3code-desktop"
+      rm -rf "$out/Applications" "$out/share/applications"
+      find "$out" -name '*.desktop' -delete
+    '';
+  };
+
+  # launchd agents get no shell env. t3 passes its own environment to the
+  # claude children it spawns, so source the sops MCP key files here (same
+  # files the shell init sources, home-manager.nix) — otherwise context7 /
+  # parallel-search / github MCP auth is missing in t3 threads. Values are
+  # never printed, only exported (litellm.nix wrapper pattern).
+  t3Start = pkgs.writeShellScript "t3-start" ''
+    set -euo pipefail
+    for f in \
+      "${config.home.homeDirectory}/.config/sops-nix/gh-token.env" \
+      "${config.home.homeDirectory}/.config/sops-nix/parallel-api-key.env" \
+      "${config.home.homeDirectory}/.config/sops-nix/context7-api-key.env"; do
+      if [ -f "$f" ]; then . "$f"; fi
+    done
+    exec ${t3code-cli}/bin/t3 serve --host 127.0.0.1 --port 3773
+  '';
+in
+# paas.aiStack.enable gate — see litellm.nix. t3 drives the claude CLI
+# against the local gateway, so it belongs behind the same switch.
+lib.mkIf (osConfig.paas.aiStack.enable or true) {
+  # Declarative settings, no runtime merge: with mutableUserSettings = false
+  # the HM t3code module writes the whole ~/.t3/userdata/settings.json from
+  # the store (jsonFormat.generate) and cleans up impure leftovers. The
+  # server cannot edit settings — change them here. Linking Mac <-> Contabo
+  # worker needs this Labs flag on BOTH servers. server.enable stays off:
+  # our own LaunchAgent wraps the binary with the sops env it needs.
+  programs.t3code = {
+    enable = true;
+    package = t3code-cli;
+    mutableUserSettings = false;
+    userSettings.linkedEnvironmentsEnabled = true;
+  };
+
+  launchd.agents.t3code = {
+    enable = true;
+    config = {
+      ProgramArguments = [ "${t3Start}" ];
+      # launchd cwd defaults to /; provider sessions without an explicit
+      # project would run claude there.
+      WorkingDirectory = config.home.homeDirectory;
+      # enableClaude only fixes claude discovery; the claude wrapper's rtk
+      # hook and the npx MCP servers need the HM profile bin too (launchd
+      # default PATH has neither it nor /run/current-system/sw/bin).
+      EnvironmentVariables.PATH = "/etc/profiles/per-user/${config.home.username}/bin:/run/current-system/sw/bin:/usr/bin:/bin:/usr/sbin:/sbin";
+      RunAtLoad = true;
+      KeepAlive = true;
+      StandardOutPath = "${config.home.homeDirectory}/Library/Logs/T3Code/stdout";
+      StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/T3Code/stderr";
+    };
+  };
+
+  # launchd opens the log paths before running the job: the directory must
+  # already exist when the agent is bootstrapped (litellm.nix pattern).
+  home.activation.t3codeLogDir = lib.hm.dag.entryBefore [
+    "setupLaunchAgents"
+  ] "mkdir -p \"${config.home.homeDirectory}/Library/Logs/T3Code\"";
+
+  home.activation.t3codeRestart = lib.hm.dag.entryAfter [ "sops-nix" "setupLaunchAgents" ] ''
+    /bin/launchctl kickstart -k gui/$(/usr/bin/id -u)/org.nix-community.home.t3code \
+      && echo "t3code: server restarted" \
+      || echo "t3code: kickstart failed; rerun: launchctl kickstart -k gui/\$(/usr/bin/id -u)/org.nix-community.home.t3code" >&2
+  '';
+}

@@ -30,6 +30,7 @@ locals {
       enable_mail_relay = false
       enable_supabase   = false
       enable_windmill   = true
+      enable_playwright_mcp = false
     },
   )
 }
