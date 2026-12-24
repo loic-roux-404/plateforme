@@ -22,6 +22,7 @@ let
   gopath = "${config.home.homeDirectory}/Developer/go";
 
   agent-lsp = pkgs.callPackage ../nixpkgs/agent-lsp.nix { };
+  claudeCode = import ../nixpkgs/claude-code-settings.nix { inherit inputs pkgs; };
 
   # Windmill CLI (`wmill`) — not in nixpkgs, packaged from the npm bundle.
   windmill-cli = pkgs.callPackage ../nixpkgs/windmill-cli.nix { };
@@ -79,75 +80,60 @@ in
   # Packages I always want installed. Most packages I install using
   # per-project flakes sourced with direnv and nix-shell, so this is
   # not a huge list.
-  home.packages = with pkgs; [
-    bashInteractive
-    zsh
+  home.packages =
+    with pkgs;
+    [
+      bashInteractive
+      zsh
 
-    asciinema
-    bat
-    cachix
-    eza
-    fd
-    gettext
-    gh
-    htop
-    jq
-    yq
-    tree
-    watch
-    nil
-    nixfmt
-    nix-tree
-    grpcurl
-    coreutils
-    e2fsprogs
-    libvirt
-    qemu
+      asciinema
+      bat
+      cachix
+      eza
+      fd
+      gettext
+      gh
+      htop
+      jq
+      yq
+      tree
+      watch
+      nixfmt
+      nix-tree
+      grpcurl
+      coreutils
+      e2fsprogs
+      libvirt
+      qemu
 
-    # tools
-    windmill-cli
+      # tools
+      windmill-cli
 
-    # Common lsp
-    gopls
-    bash-language-server
-    pyright
+      terraform
 
-    terraform
-    terraform-ls
+      kubectl
+      kubelogin-oidc
+      kubernetes-helm
+      # NetBird peer for the operator machine: `make login` runs `netbird up`.
+      unstablePkgs.netbird
 
-    kubectl
-    kubelogin-oidc
-    kubernetes-helm
-    # NetBird peer for the operator machine: `make login` runs `netbird up`.
-    unstablePkgs.netbird
+      pnpm
 
-    # Node is required for Copilot.vim
-    nodejs
-    yaml-language-server
-    typescript-language-server
-    typescript
-    pnpm
+      docker-client
+      docker-credential-helpers
 
-    docker-client
-    docker-credential-helpers
+      gh
 
-    gh
+      # misc lsp
+      dockerfile-language-server
+      helm-ls
 
-    fish-lsp
-    jdt-language-server
-
-    # misc lsp
-    taplo
-
-    vscode-langservers-extracted
-    dockerfile-language-server
-    helm-ls
-
-    # Agent tooling
-    agent-lsp
-    terraform-mcp-server
-    unstablePkgs.rtk
-  ];
+      # Agent tooling
+      agent-lsp
+      terraform-mcp-server
+      unstablePkgs.rtk
+    ]
+    ++ claudeCode.packages;
 
   home.file."Library/Application Support/rtk/config.toml".text = ''
     [tracking]

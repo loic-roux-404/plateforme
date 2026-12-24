@@ -56,10 +56,11 @@ with config.paas;
     clients.wt0 = {
       interface = "wt0";
       port = 51820;
-      # the node keeps its own resolvers (systemd-networkd + resolved)
-      config.DisableDNS = true;
-      # no NetBird DNS forwarder ports on wt0 (5353/22054); DNS is off
-      openInternalFirewall = false;
+      # NetBird private DNS resolves the mesh-hosted LiteLLM gateway for the
+      # node T3 worker; the public resolvers remain upstream.
+      config.DisableDNS = false;
+      # NetBird's local DNS forwarder needs its internal wt0 ports.
+      openInternalFirewall = true;
       # openFirewall (default true) opens UDP 51820 for direct WireGuard peers
       login = {
         enable = true;

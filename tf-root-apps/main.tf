@@ -126,6 +126,11 @@ module "windmill" {
   litellm_api_key  = local.litellm_api_key
 }
 
+module "playwright_mcp" {
+  source = "../tf-modules-services/playwright-mcp"
+  count  = var.enable_playwright_mcp ? 1 : 0
+}
+
 module "litellm" {
   source                = "../tf-modules-services/litellm"
   count                 = var.enable_litellm ? 1 : 0
@@ -135,6 +140,11 @@ module "litellm" {
   alibaba_token_api_key = var.alibaba_token_api_key
   registry_username     = var.github_username
   registry_password     = var.github_token
+}
+
+output "playwright_mcp_url" {
+  description = "Cluster-internal Streamable HTTP MCP endpoint"
+  value       = var.enable_playwright_mcp ? module.playwright_mcp[0].mcp_url : null
 }
 
 output "litellm_master_key" {

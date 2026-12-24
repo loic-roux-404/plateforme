@@ -278,6 +278,7 @@
         "ponytail": "ponytail",
         "sops-nix": "sops-nix",
         "srvos": "srvos",
+        "system-design-skills": "system-design-skills",
         "theme-bobthefish": "theme-bobthefish"
       }
     },
@@ -314,6 +315,22 @@
       "original": {
         "owner": "numtide",
         "repo": "srvos",
+        "type": "github"
+      }
+    },
+    "system-design-skills": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1793096327,
+        "narHash": "sha256-LvnZcC19GAVdj5g+aoyeA1DYjz3vHYRehWWXOlhqqk8=",
+        "owner": "proyecto26",
+        "repo": "system-design-skills",
+        "rev": "228d57dc6fa7627a6426553fdd6ad0040e36f361",
+        "type": "github"
+      },
+      "original": {
+        "owner": "proyecto26",
+        "repo": "system-design-skills",
         "type": "github"
       }
     },

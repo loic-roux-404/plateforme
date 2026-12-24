@@ -51,6 +51,34 @@ in
       '';
     };
 
+    aiStack.providerOrder = lib.mkOption {
+      type = lib.types.listOf (
+        lib.types.enum [
+          "opencode"
+          "zai"
+          "alibaba"
+        ]
+      );
+      default = [
+        "alibaba"
+        "opencode"
+        "zai"
+      ];
+      description = ''
+        Provider priority AND enablement for the litellm gateway. The first
+        provider serves every `auto` complexity tier, the others back it in
+        order (fallbacks). Rotate when a subscription's weekly quota resets —
+        demote an exhausted provider to the end instead of removing it, so
+        it still serves when the others fail. An absent provider is disabled:
+        its models, aliases and fallback edges disappear from the gateway and
+        its sops key is no longer required (cancelled subscription — re-add
+        it to the list to restore). Non-empty, each provider at most once.
+        Set in the wrapper repo (or any darwin module), then `make bootstrap`
+        — the gateway restarts on activation. The cluster image
+        (litellm-image) keeps the default order.
+      '';
+    };
+
     autoRebootOnKernelChange = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -139,8 +167,8 @@ in
       description = ''
         Join the NetBird mesh as a plain WireGuard peer (no operator, no routing).
         On: `services.netbird.clients.wt0` enrols with the transient sops secret
-        `netbirdSetupKey` (uploaded by the network layer), NetBird DNS management is
-        off (`config.DisableDNS`), the apiserver is accepted on wt0:6443, and `tls-san`
+        `netbirdSetupKey` (uploaded by the network layer), NetBird private DNS resolves
+        mesh-hosted services, the apiserver is accepted on wt0:6443, and `tls-san`
         gains `<paas.mesh.host>.mesh.<paasDomain>`.
       '';
     };

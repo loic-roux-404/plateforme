@@ -9,10 +9,36 @@
   pkgs,
   lib,
   unstablePkgs,
+  # Auto-mode provider priority AND enablement: the first provider serves
+  # every complexity tier, the others back it in order via fallbacks. Rotate
+  # when a weekly quota resets — demote an exhausted provider to the end.
+  # An ABSENT provider is disabled: its models, aliases and fallback edges
+  # are filtered out entirely (cancelled subscription; re-add to restore).
+  # Mac: paas.aiStack.providerOrder (nixos-options); cluster image: default.
+  providerOrder ? [
+    "alibaba"
+    "opencode"
+    "zai"
+  ],
 }:
+
+# Non-empty, no duplicates, only known providers.
+assert
+  providerOrder != [ ]
+  && lib.length (lib.unique providerOrder) == lib.length providerOrder
+  && lib.all (
+    p:
+    lib.elem p [
+      "alibaba"
+      "opencode"
+      "zai"
+    ]
+  ) providerOrder;
 
 let
   litellmPort = 4000;
+
+  enabled = p: lib.elem p providerOrder;
 
   opencodeZenBase = "https://opencode.ai/zen/go/v1";
   zaiCodingBase = "https://api.z.ai/api/coding/paas/v4";
@@ -59,6 +85,7 @@ let
   zenModels = [
     "kimi-k3.1-pro" # frontier tier: planning / complex reasoning only
     "deepseek-v4.1-flash" # workhorse tier
+    "glm-5.4" # medium tier (auto MEDIUM on opencode-first; Zen serves it)
   ];
 
   alibabaTokenModels = [
@@ -101,73 +128,128 @@ let
         "kimi-k3.1-pro"
       ];
 
+  # Model groups per provider. providerOrder membership enables a provider:
+  # only these entries reach model_list, so a disabled subscription serves
+  # no models at all.
+  providerEntries = {
+    opencode = map (mkEntry opencodeZenBase "OPENCODE_API_KEY") zenModels ++ zenAliases;
+    zai = map (mkEntry zaiCodingBase "ZAI_API_KEY") glmModels ++ glmAliases;
+    alibaba = map (
+      m: (mkEntry alibabaTokenBase "ALIBABA_TOKEN_API_KEY" m) // { model_name = "alibaba/${m}"; }
+    ) alibabaTokenModels;
+  };
+
+  enabledEntries = lib.concatMap (p: providerEntries.${p}) providerOrder;
+
   # Supabase Studio hardcodes gpt-6-luna for every AI feature (apps/studio
   # lib/ai/model.utils.ts) and speaks the Responses API (@ai-sdk/openai
   # default). The real gpt-*-luna ids are Responses-only upstream and cannot
   # be served here, so the alias maps onto the frontier Zen model; litellm
   # bridges /v1/responses to chat-completions. deepseek flash is the failover.
+  # With Zen filtered out the alias copies the first enabled provider's
+  # COMPLEX entry instead, so Studio keeps working on any subscription.
   supabaseAliases = [
     (
-      (mkEntry opencodeZenBase "OPENCODE_API_KEY" "kimi-k3.1-pro")
+      (
+        if enabled "opencode" then
+          mkEntry opencodeZenBase "OPENCODE_API_KEY" "kimi-k3.1-pro"
+        else
+          lib.findFirst (
+            e: e.model_name == lib.head (autoTierChain "COMPLEX")
+          ) (throw "auto COMPLEX target missing from model_list") enabledEntries
+      )
       // {
         model_name = "gpt-6-luna";
       }
     )
   ];
 
-  # Z.ai <-> Zen failover. Litellm fallbacks do not cascade (depth 1).
-  fallbackPairs = [
-    [
-      "gpt-6-luna"
-      "deepseek-v4.1-flash"
-    ]
-    [
-      "alibaba/glm-5.4"
-      "GLM-5.4"
-    ]
-    [
-      "alibaba/qwen4-max"
-      "GLM-5.4"
-    ]
-    [
-      "alibaba/deepseek-v4.1-flash-1017"
-      "deepseek-v4.1-flash"
-    ]
-    # GLM 5.4 on both providers: lowercase = Zen, exact-case = Z.ai.
-    [
-      "deepseek-v4.1-flash[1m]"
-      "alibaba/deepseek-v4.1-flash-1017"
-    ]
-    [
-      "GLM-5.4"
-      "alibaba/glm-5.4"
-    ]
-    # Other Zen groups -> Z.ai
-    [
-      "kimi-k3.1-pro"
-      "alibaba/qwen4-max"
-    ]
-    [
-      "kimi-k3.1-pro[1m]"
-      "alibaba/qwen4-max"
-    ]
-    [
-      "deepseek-v4.1-flash"
-      "alibaba/deepseek-v4.1-flash-1017"
-    ]
-    [
-      "deepseek-v4.1-flash[1m]"
-      "alibaba/deepseek-v4.1-flash-1017"
-    ]
-  ];
+  # One candidate per provider per tier. Z.ai has no dedicated reasoning
+  # model: GLM-5.4 is its best from MEDIUM up. Lowercase glm-5.4 is Zen,
+  # exact-case GLM-5.4 is Z.ai (see glmAliases above).
+  autoTierModels = {
+    SIMPLE = {
+      opencode = "deepseek-v4.1-flash";
+      zai = "GLM-5.3-FLASH";
+      alibaba = "alibaba/deepseek-v4.1-flash-1017";
+    };
+    MEDIUM = {
+      opencode = "glm-5.4";
+      zai = "GLM-5.4";
+      alibaba = "alibaba/glm-5.4";
+    };
+    COMPLEX = {
+      opencode = "kimi-k3.1-pro";
+      zai = "GLM-5.4";
+      alibaba = "alibaba/qwen4-max";
+    };
+    REASONING = {
+      opencode = "kimi-k3.1-pro";
+      zai = "GLM-5.4";
+      alibaba = "alibaba/qwen4-max";
+    };
+  };
+
+  autoTierChain = tier: map (p: autoTierModels.${tier}.${p}) providerOrder;
+
+  # Fallback families = the tier classes: same capability, one model per
+  # provider. EVERY served group falls back to its class on the other
+  # providers, in providerOrder (itself excluded) — litellm walks the list
+  # in order and skips already-tried targets. When a model covers two
+  # classes (GLM-5.4: MEDIUM and COMPLEX on zai), the higher tier wins so a
+  # failed COMPLEX call falls back within its class.
+  familyChains =
+    lib.foldl'
+      (
+        acc: tier:
+        let
+          chain = autoTierChain tier;
+        in
+        acc
+        // lib.listToAttrs (
+          map (m: {
+            name = m;
+            value = lib.filter (x: x != m) chain;
+          }) chain
+        )
+      )
+      { }
+      [
+        "SIMPLE"
+        "MEDIUM"
+        "COMPLEX"
+        "REASONING"
+      ];
+
+  # Local aliases ([1m], lowercase Claude Code ids) fall back like their
+  # upstream: the upstream's family chain, which already excludes it.
+  aliasFallbacks =
+    let
+      mkAliasChains =
+        aliases:
+        lib.listToAttrs (
+          map (a: {
+            name = a.model_name;
+            value = familyChains.${lib.removePrefix "custom_openai/" a.litellm_params.model};
+          }) aliases
+        );
+    in
+    lib.optionalAttrs (enabled "opencode") (mkAliasChains zenAliases)
+    // lib.optionalAttrs (enabled "zai") (mkAliasChains glmAliases);
 
   autoRouter = {
     model_name = "auto";
     litellm_params = {
       model = "auto_router/complexity_router";
-      complexity_router_default_model = "alibaba/qwen4-max";
+      complexity_router_default_model = lib.head (autoTierChain "COMPLEX");
       complexity_router_config = {
-        classifier_type = "oss_classifier";
+        # The jev classifier rides OpenCode; without that provider the
+        # heuristic classifier scores locally (no API call, no key).
+        classifier_type = if enabled "opencode" then "oss_classifier" else "heuristic";
+        tiers = lib.mapAttrs (tier: _: lib.head (autoTierChain tier)) autoTierModels;
+        classifier_fallback = "default_model";
+      }
+      // lib.optionalAttrs (enabled "opencode") {
         opensource_classifier_config = {
           provider = "jev";
           model = "jev-1.14";
@@ -175,32 +257,29 @@ let
           api_key = "os.environ/OPENCODE_API_KEY";
           timeout_ms = 3000;
         };
-        tiers = {
-          SIMPLE = "alibaba/deepseek-v4.1-flash-1017";
-          MEDIUM = "alibaba/glm-5.4";
-          COMPLEX = "alibaba/qwen4-max";
-          REASONING = "kimi-k3.1-pro";
-        };
-        classifier_fallback = "default_model";
       };
     };
   };
 
   litellmConfig = (pkgs.formats.yaml { }).generate "litellm-config.yaml" {
-    model_list =
-      map (mkEntry opencodeZenBase "OPENCODE_API_KEY") zenModels
-      ++ map (mkEntry zaiCodingBase "ZAI_API_KEY") glmModels
-      ++ glmAliases
-      ++ zenAliases
-      ++ supabaseAliases
-      ++ map (
-        m: (mkEntry alibabaTokenBase "ALIBABA_TOKEN_API_KEY" m) // { model_name = "alibaba/${m}"; }
-      ) alibabaTokenModels
-      ++ [ autoRouter ];
+    model_list = enabledEntries ++ supabaseAliases ++ [ autoRouter ];
     router_settings = {
       # Proxy-only key: top-level fallbacks are ignored. Zero same-model
       # retries makes the gateway fail over immediately on 429/5xx.
-      fallbacks = map (p: { ${lib.head p} = [ (lib.elemAt p 1) ]; }) fallbackPairs;
+      # All chains are generated from providerOrder (familyChains +
+      # aliasFallbacks). gpt-6-luna keeps its cheap Zen failover while
+      # OpenCode is enabled, else follows its retargeted COMPLEX chain.
+      # Empty chains (single provider left) are dropped.
+      fallbacks = lib.mapAttrsToList (name: value: { ${name} = value; }) (
+        lib.filterAttrs (_: v: v != [ ]) (
+          familyChains
+          // aliasFallbacks
+          // {
+            gpt-6-luna =
+              if enabled "opencode" then [ "deepseek-v4.1-flash" ] else lib.tail (autoTierChain "COMPLEX");
+          }
+        )
+      );
       num_retries = 0;
     };
     litellm_settings = {

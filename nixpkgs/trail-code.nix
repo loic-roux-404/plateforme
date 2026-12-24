@@ -11,19 +11,19 @@ buildNpmPackage {
   # trailhq/Trail-Code (formerly nanonets/graft). No git tags/releases: the
   # CLI is published to npm as @trailhq/trail-code from the main branch, so
   # pin the branch commit. package.json at this rev self-reports version
-  # 0.30.5 under the internal name @nanonets/graft.
-  version = "0.30.5";
+  # 0.31.0 under the internal name @nanonets/graft.
+  version = "0.31.0";
 
   src = fetchFromGitHub {
     owner = "trailhq";
     repo = "Trail-Code";
-    rev = "79c3b288cffd4719dcdce683f0d2a1a96c583578";
-    hash = "sha256-UCtFzVMXvE3bXUpethIzBJB1zokBkgcMTJswpznIzLE=";
+    rev = "66c3e55a72e2894670ec3c1063264cfdc9c26b0b";
+    hash = "sha256-9p/ezKS94+8w9UjOdiZ+D+BecDLjJjRzWCeNc/jDJo8=";
   };
 
   # Fixed-output dep prefetch driven by the repo's package-lock.json
   # (prefetch-npm-deps at the pinned rev).
-  npmDepsHash = "sha256-Xv7Au26klhkBjicoPKcOICcjJOPKjJGmCl4f/qPKXJg=";
+  npmDepsHash = "sha256-wH+0Yl+QhTE15cHfynZJKdIT1w8KmOHiDIqUM9PCwaw=";
 
   nodejs = nodejs_22; # engines: ^20.16.0 || >=22.3.0
 
@@ -34,11 +34,13 @@ buildNpmPackage {
   npmRebuildFlags = [ "--ignore-scripts" ];
 
   # Upstream `prepare` runs `node scripts/stamp-telemetry-key.mjs` (writes an
-  # anonymous-usage key; env/network-dependent). `build` alone produces dist/.
+  # anonymous-usage key; env/network-dependent) and, in a clone,
+  # `node scripts/contributor-nudge.mjs` (prints a community-chat nudge).
+  # `build` alone produces dist/.
   postPatch = ''
     substituteInPlace package.json \
       --replace-fail \
-        '"prepare": "npm run build && node scripts/stamp-telemetry-key.mjs"' \
+        '"prepare": "npm run build && node scripts/stamp-telemetry-key.mjs && node scripts/contributor-nudge.mjs"' \
         '"prepare": "npm run build"'
   '';
 

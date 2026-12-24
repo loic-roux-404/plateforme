@@ -77,6 +77,23 @@ variable "node_hostname" {
   default     = "nixos"
 }
 
+variable "enable_t3_worker" {
+  description = "Front the node's T3 Code worker (nixos/t3code.nix) as the NetBird-Only service t3.<mesh domain>, ops-only. Leave off where no worker is deployed."
+  type        = bool
+  default     = false
+}
+
+variable "node_pod_ip" {
+  description = "Node's flannel.1 address: the reverse proxy's direct upstream for node-hosted services"
+  type        = string
+  default     = "10.42.1.0"
+
+  validation {
+    condition     = can(cidrhost("${var.node_pod_ip}/32", 0))
+    error_message = "node_pod_ip must be an IPv4 address."
+  }
+}
+
 variable "k3s_config" {
   sensitive = true
   type = object({
