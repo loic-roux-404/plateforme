@@ -8,7 +8,7 @@ TARGET?=initial
 # Bootstrap (darwin switch) lives in the ../secrets wrapper Makefile — the
 # only place with the real darwin.yaml. PLATFORM_DIR pins the wrapper build
 # to THIS working tree instead of its flake.lock pin.
-bootstrap bootstrap-contabo:
+bootstrap:
 	@test -e secrets/Makefile || { echo "no secrets/ wrapper next to this repo — see docs/3-example.md" >&2; exit 1; }
 	@$(MAKE) -C secrets PLATFORM_DIR=$(CURDIR) $@
 

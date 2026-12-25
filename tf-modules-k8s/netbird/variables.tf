@@ -1,0 +1,70 @@
+variable "enabled" {
+  description = "Create the NetBird account resources and the BYOP proxy pod. The caller keeps the enable_mesh gate and the API-token validation; the netbird/restful providers are configured at the root."
+  type        = bool
+}
+
+variable "base_domain" {
+  description = "PaaS base domain: the mesh zone is mesh.<base_domain>, the proxy token is named byop-<base_domain>."
+  type        = string
+}
+
+variable "admin_services" {
+  description = <<-EOT
+    Admin surfaces to front as NetBird-Only reverse-proxy services, keyed by
+    subdomain. host/port is the direct upstream (ClusterIP DNS name or the
+    node's flannel.1 address); ui_port adds a /pairing/ target with prefix
+    stripping. access picks the gate: "all" = built-in All group (any mesh
+    peer), "ops_ci" = ops + ci groups, "ops" = ops only (node-hosted upstreams).
+  EOT
+  type = map(object({
+    host    = string
+    port    = number
+    ui_port = optional(number)
+    access  = optional(string, "ops_ci")
+  }))
+  default = {}
+
+  validation {
+    condition     = alltrue([for s in values(var.admin_services) : contains(["all", "ops_ci", "ops"], s.access)])
+    error_message = "admin_services access must be one of: all, ops_ci, ops."
+  }
+}
+
+variable "ops_group" {
+  description = "NetBird group of operator peers: mesh-zone distribution and reverse-proxy access group."
+  type        = string
+  default     = "ops"
+}
+
+variable "ci_group" {
+  description = "Existing NetBird group assigned to peers created by the CI setup key."
+  type        = string
+  default     = "ci"
+}
+
+variable "ops_peers" {
+  description = "Peer ids managed into the ops group (the operator machine). NetBird Cloud has no GitHub IdP group sync, so membership is code-managed here; CI peers join ci via the setup key."
+  type        = list(string)
+  default     = []
+}
+
+variable "ci_rotation_hours" {
+  description = "Rotate the CI setup key on the next apply after this many hours. Must stay below the 24-hour key lifetime."
+  type        = number
+  default     = 12
+
+  validation {
+    condition     = var.ci_rotation_hours >= 1 && var.ci_rotation_hours < 24
+    error_message = "ci_rotation_hours must be between 1 and 23."
+  }
+}
+
+variable "node_hostname" {
+  description = "OS hostname of the node = its NetBird peer name (kube.mesh A record lookup)."
+  type        = string
+}
+
+variable "issuer_name" {
+  description = "cert-manager ClusterIssuer that issues the proxy certificate. Passing the cert-manager module output also orders the certificate behind the issuer install."
+  type        = string
+}

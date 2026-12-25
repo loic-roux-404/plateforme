@@ -42,8 +42,11 @@ in
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
         CLAUDE_CODE_MAX_RETRIES = "2";
         CLAUDE_CODE_AUTO_MODE_MODEL = flash;
-        # The LiteLLM upstreams cannot run Anthropic server-side auto-mode checks.
-        CLAUDE_CODE_AUTO_MODE_SERVER = "0";
+        # Auto mode server review stays ON: the litellm gateway generates the
+        # safeguard_results verdicts itself (general_settings.safeguards_classifier_model
+        # in litellm-gateway.nix), so no Anthropic server is needed. Do NOT set
+        # CLAUDE_CODE_AUTO_MODE_SERVER=0 — it forces the client-side classifier
+        # fallback, which ends 2027-02-16.
         API_TIMEOUT_MS = "3000000";
       };
 

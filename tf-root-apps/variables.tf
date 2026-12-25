@@ -104,6 +104,12 @@ variable "supabase_public_paths" {
   }
 }
 
+variable "supabase_minio_persistence_size" {
+  description = "Size of the Supabase MinIO PVC (S3 backend for storage-api). Grow with the bronze lake; Longhorn volumes expand online."
+  type        = string
+  default     = "512Mi"
+}
+
 variable "supabase_buckets" {
   description = "Storage buckets managed by the supabase-config module (REST). Keyed by bucket name."
   type = map(object({

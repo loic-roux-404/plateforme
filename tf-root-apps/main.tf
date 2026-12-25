@@ -53,6 +53,7 @@ module "supabase" {
   smtp_pass                   = var.smtp_main_password
   cert_manager_cluster_issuer = var.cert_manager_cluster_issuer
   storage_class               = var.storage_class
+  persistence_minio_size      = var.supabase_minio_persistence_size
 
   public_paths = var.supabase_public_paths
 
@@ -185,5 +186,11 @@ output "supabase_publishable_key" {
 output "supabase_secret_key" {
   description = "Supabase server-side API key (sb_secret_...) — bypasses RLS, keep server-side only"
   value       = var.enable_supabase ? module.supabase[0].supabase_secret_key : null
+  sensitive   = true
+}
+
+output "supabase_s3" {
+  description = "Supabase S3 credentials + endpoints (public storage-api S3 protocol, in-cluster MinIO) for lakehouse clients"
+  value       = var.enable_supabase ? module.supabase[0].supabase_s3 : null
   sensitive   = true
 }

@@ -19,6 +19,8 @@ override_data {
       secretKey                = "sb_secret_test"
       anonKeyAsymmetric        = "anon.jwt.test"
       serviceRoleKeyAsymmetric = "service.jwt.test"
+      anonKeyHs256             = "anon.hs256.test"
+      serviceKeyHs256          = "service.hs256.test"
       jwtKeys                  = "[{\"kty\":\"EC\"}]"
       jwtJwks                  = "{\"keys\":[]}"
     }
@@ -128,6 +130,11 @@ run "apikey_wires_asymmetric_and_keeps_legacy" {
   }
 
   assert {
+    condition     = local.generated_values.secret.jwt.serviceKey == data.external.supabase_auth_keys.result.serviceKeyHs256
+    error_message = "SERVICE_KEY must be the real-HMAC HS256 JWT: storage's S3 protocol verifies it with verifyJWT"
+  }
+
+  assert {
     condition     = local.generated_values.deployment.kong.podAnnotations["checksum/supabase-apikeys"] == local.apikey_hash
     error_message = "Kong reads secret.apikey only at pod start: the key hash must roll it on key changes"
   }
@@ -188,6 +195,69 @@ run "ai_wiring" {
   assert {
     condition     = local.generated_values.secret.dashboard.openAiApiKey == "sk-test-master-key"
     error_message = "the gateway master key must land in secret.dashboard.openAiApiKey (chart renders OPENAI_API_KEY from it)"
+  }
+}
+
+run "storage_rides_minio_s3_backend" {
+  command = plan
+
+  variables {
+    domain                      = "supabase.example.com"
+    cert_manager_cluster_issuer = "letsencrypt-prod"
+    smtp_host                   = "smtp-relay"
+    smtp_port                   = 587
+    smtp_user                   = "supabase"
+    smtp_pass                   = "test"
+    persistence_minio_size      = "20Gi"
+  }
+
+  assert {
+    condition     = local.generated_values.deployment.minio.enabled == true
+    error_message = "storage-api needs deployment.minio.enabled or it stays on the file backend"
+  }
+
+  assert {
+    condition     = local.generated_values.deployment.minio.podSecurityContext.fsGroup == 65532
+    error_message = "Chainguard minio (UID 65532) crashloops on a root-owned Longhorn volume without fsGroup"
+  }
+
+  assert {
+    condition = toset([for e in local.generated_values.environment.storage : e.name]) == toset([
+      "REQUEST_ALLOW_X_FORWARDED_PATH", "FILE_SIZE_LIMIT", "FILE_STORAGE_BACKEND_PATH",
+      "TENANT_ID", "REGION", "GLOBAL_S3_BUCKET", "ENABLE_IMAGE_TRANSFORMATION",
+      "STORAGE_PUBLIC_URL",
+    ])
+    error_message = "environment.storage must mirror the chart's seven defaults plus STORAGE_PUBLIC_URL: our list replaces them wholesale, and the template hardcodes STORAGE_BACKEND/GLOBAL_S3_ENDPOINT/AWS_* (duplicates reject the deployment)"
+  }
+
+  assert {
+    condition     = [for e in local.generated_values.environment.storage : e.value if e.name == "REGION"][0] == "us-east-1"
+    error_message = "sigv4 clients must sign with the chart REGION — the stub default breaks them"
+  }
+
+  assert {
+    condition     = [for e in local.generated_values.environment.storage : e.value if e.name == "GLOBAL_S3_BUCKET"][0] == "supabase-storage"
+    error_message = "init-bucket runs mc mb $GLOBAL_S3_BUCKET — the stub default must be replaced"
+  }
+
+  assert {
+    condition     = [for e in local.generated_values.environment.storage : e.value if e.name == "STORAGE_PUBLIC_URL"][0] == "https://supabase.example.com"
+    error_message = "sigv4 verifies against STORAGE_PUBLIC_URL's host — without it Kong's X-Forwarded-Port breaks every S3 signature"
+  }
+
+  assert {
+    condition     = local.generated_values.image.minio.tag != "latest" && local.generated_values.image.minioClient.tag != "latest-dev"
+    error_message = "Chainguard images must stay digest-pinned: latest drifts under a running release"
+  }
+
+  assert {
+    condition     = local.generated_values.persistence.minio.size == "20Gi"
+    error_message = "the minio PVC size input must reach persistence.minio"
+  }
+
+  assert {
+    condition     = local.minio_service_name == "supabase-supabase-minio"
+    error_message = "the in-cluster S3 endpoint output dials this Service name — release + chart name"
   }
 }
 

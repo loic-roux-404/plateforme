@@ -19,15 +19,12 @@ endif
 # propagate to ./paas (terragrunt sources + nix refs)
 export PLATFORM_DIR
 
-.PHONY: bootstrap bootstrap-contabo update sync doctor build reset down tg
+.PHONY: bootstrap update sync doctor build reset down tg
 
 bootstrap:
 	@nix --extra-experimental-features "nix-command flakes" \
 	build $(PAAS_OVERRIDE) .#darwinConfigurations.$(VARIANT).system \
 	&& sudo ./result/sw/bin/darwin-rebuild switch $(PAAS_OVERRIDE) --flake .#$(VARIANT)
-
-bootstrap-contabo:
-	@VARIANT=builder-x86 $(MAKE) bootstrap
 
 # Bump the pinned plateforme rev, then sync the golden-source templates
 # (skeleton/) into this wrapper. Run only after a green `make bootstrap`

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>T3 device pairing</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="card">
+    <h1>Pair a device with T3 Code</h1>
+    <p class="warning"><strong>Full access.</strong> The one-time link grants the
+    paired device the same control as the worker's admin user. Use it only on a
+    device you trust, before it expires.</p>
+    <p class="hint">This page is protected by the ops-only NetBird service. The
+    token is valid for five minutes and is never written to server logs.</p>
+    <form id="mint-form">
+      <label for="label">Device label</label>
+      <div class="row">
+        <input id="label" name="label" value="phone" maxlength="32" required
+               pattern="[A-Za-z0-9][A-Za-z0-9_.-]{0,31}" autocomplete="off">
+        <button id="mint" type="submit">Create pairing link</button>
+      </div>
+    </form>
+    <p id="status" role="status"></p>
+    <section id="result" hidden>
+      <p><a id="pair-link" href="#">Open the pairing link on your phone</a></p>
+      <p>Expires: <span id="expiry"></span></p>
+      <p>One-time token: <code id="token"></code></p>
+      <button id="copy" type="button">Copy link</button>
+    </section>
+  </main>
+</body>
+</html>

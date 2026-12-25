@@ -58,16 +58,21 @@ in
 # paas.aiStack.enable gate — see litellm.nix. t3 drives the claude CLI
 # against the local gateway, so it belongs behind the same switch.
 lib.mkIf (osConfig.paas.aiStack.enable or true) {
-  # Declarative settings, no runtime merge: with mutableUserSettings = false
-  # the HM t3code module writes the whole ~/.t3/userdata/settings.json from
-  # the store (jsonFormat.generate) and cleans up impure leftovers. The
-  # server cannot edit settings — change them here. Linking Mac <-> Contabo
-  # worker needs this Labs flag on BOTH servers. server.enable stays off:
-  # our own LaunchAgent wraps the binary with the sops env it needs.
+  # mutableUserSettings MUST stay true: t3 writes settings.json atomically
+  # via mkdtemp beside the RESOLVED target. With false, HM symlinks the file
+  # into /nix/store, that mkdtemp fails (EACCES) and `t3 serve` dies at
+  # startup (ServerSettingsError, launchd restart loop); the CLI's settings
+  # read then falls back to defaults, so linkedEnvironmentsEnabled reads
+  # false and `t3 environment link` says "Linked environments is off".
+  # With true, HM merges static over dynamic on every activation (jq
+  # "$dynamic * $static"): the keys below still win, t3 keeps its runtime
+  # keys. Linking Mac <-> Contabo worker needs this Labs flag on BOTH
+  # servers. server.enable stays off: our own LaunchAgent wraps the binary
+  # with the sops env it needs.
   programs.t3code = {
     enable = true;
     package = t3code-cli;
-    mutableUserSettings = false;
+    mutableUserSettings = true;
     userSettings.linkedEnvironmentsEnabled = true;
   };
 
@@ -100,4 +105,5 @@ lib.mkIf (osConfig.paas.aiStack.enable or true) {
       && echo "t3code: server restarted" \
       || echo "t3code: kickstart failed; rerun: launchctl kickstart -k gui/\$(/usr/bin/id -u)/org.nix-community.home.t3code" >&2
   '';
+
 }
