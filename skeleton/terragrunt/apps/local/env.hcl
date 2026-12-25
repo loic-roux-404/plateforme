@@ -4,8 +4,8 @@ locals {
   wrapper      = dirname(dirname(find_in_parent_folders("root.hcl")))
   secret_vars  = yamldecode(sops_decrypt_file("${local.wrapper}/local.yaml"))
   input_vars = merge(
-    local.dependencies.dependency.network.outputs,
-    local.dependencies.dependency.paas.outputs,
+    try(local.dependencies.dependency.network.outputs, {}),
+    try(local.dependencies.dependency.paas.outputs, {}),
     local.secret_vars,
     {
       storage_class            = "longhorn"
@@ -26,10 +26,10 @@ locals {
       #   mail     -> relay only; supabase needs it, so supabase implies it
       #   supabase -> supabase + mail relay
       #   windmill -> self-contained (postgres only)
-      enable_n8n        = false
-      enable_mail_relay = false
-      enable_supabase   = false
-      enable_windmill   = true
+      enable_n8n            = false
+      enable_mail_relay     = false
+      enable_supabase       = false
+      enable_windmill       = true
       enable_playwright_mcp = false
     },
   )

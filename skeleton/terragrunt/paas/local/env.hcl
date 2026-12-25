@@ -5,7 +5,7 @@ locals {
   secret_vars  = yamldecode(sops_decrypt_file("${local.wrapper}/local.yaml"))
   input_vars = merge(
     # k3s_endpoint / k3s_port / k3s_node_name / k3s_config from the network unit
-    local.dependencies.dependency.network.outputs,
+    try(local.dependencies.dependency.network.outputs, {}),
     local.secret_vars,
     {
       cert_manager_letsencrypt_env = "local" # pebble issuer + internal-ca CoreDNS wildcard

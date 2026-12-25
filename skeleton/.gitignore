@@ -10,6 +10,10 @@ result/
 *.tfstate
 *.tfstate.*
 
+# terragrunt-generated backend/provider config — embeds SOPS-decrypted S3 keys
+backend.tf
+provider.tf
+
 # Crash log files
 crash.log
 crash.*.log

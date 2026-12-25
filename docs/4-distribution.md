@@ -100,9 +100,12 @@ protocol, `CLICK NEEDED:` browser fallback). Logs land in `.agent/logs/`.
 ## Contabo / production
 
 Same contract, different inputs: the `{cloud,network,paas,apps}/contabo` units
-(env name `prod`, state under `terragrunt/.terragrunt/prod/<layer>/contabo/`),
-`prod.yaml` secrets, x86 targets (`initial-contabo` / `deploy-contabo`, need
-the linux-builder VM — see AGENTS.md "Linux builder VM networking").
+(env name `prod`), `prod.yaml` secrets, x86 targets (`initial-contabo` /
+`deploy-contabo`, need the linux-builder VM — see AGENTS.md "Linux builder VM
+networking"). Prod state lives in the Contabo S3 bucket `plateforme-tfstate`
+(bootstrapped by the local-backend `cloud/state` unit); the on-disk
+`terragrunt/.terragrunt/prod/` copies are pre-migration backups. Migration
+runbook and CI secret contract: [State & CD](12-state-cd.md).
 
 ```bash
 ./paas tg apps/contabo apply -auto-approve

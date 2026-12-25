@@ -279,7 +279,7 @@ Full recipes (diagnosis commands, reload table, plugin-shadowing incident): trai
 ### Terraform / Terragrunt
 
 - **4-layer architecture**: cloud → network → paas → apps
-- **Local state**: Terragrunt uses local backend (wrapper `terragrunt/.terragrunt/<env>/<path>/terraform.tfstate`)
+- **State backends**: prod (contabo) units use the Contabo S3 bucket `plateforme-tfstate` (key `<env>/<path>/terraform.tfstate`), bootstrapped by the local-backend `cloud/state` unit; local-env units stay on the local backend (wrapper `terragrunt/.terragrunt/<env>/<path>/terraform.tfstate`). CI applies all prod layers via `.github/workflows/terraform-apply.yml` (`terragrunt run --all --filter '*/contabo'`) against the wrapper locked pin — runbook + required repo secrets in `docs/12-state-cd.md`
 - **SOPS integration**: `sops_decrypt_file()` in `env.hcl` injects secrets as Terraform variables
 - **Module composition**: `tf-root-*` modules compose `tf-modules-*` into deployable stacks
 - **Helm releases**: Kubernetes apps deployed via `helm_release` with `atomic = true` and `take_ownership = true`

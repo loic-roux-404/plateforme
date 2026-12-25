@@ -12,6 +12,7 @@ nav:
   - NetBird admin access: 5-mesh-access.md
   - Nix options: 6-nix-options.md
   - CI access: 7-ci-access.md
+  - State & CD: 12-state-cd.md
   - Help: 2-help.md
 theme:
   name: material

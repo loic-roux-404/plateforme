@@ -123,10 +123,12 @@ cmd_login() {
 state_env() { [[ $1 == contabo ]] && echo prod || echo "$1"; }
 
 node_ip() {
-  local env="$1" state
-  state="$ROOT/terragrunt/.terragrunt/$(state_env "$env")/cloud/$env/terraform.tfstate"
-  [[ -f $state ]] || die "no cloud/$env state — run: paas tg cloud/$env apply"
-  jq -r '.outputs.node_ip.value // empty' "$state"
+  local env="$1" ip
+  # terragrunt output, not the local state file: prod state lives in S3
+  # (root.hcl); the on-disk copy is a pre-migration backup and goes stale.
+  ip="$(cmd_tg "cloud/$env" output -raw node_ip 2>/dev/null)" || ip=""
+  [[ -n $ip ]] || die "no node_ip output in cloud/$env state — run: paas tg cloud/$env apply"
+  printf '%s\n' "$ip"
 }
 
 base_domain() {
@@ -314,12 +316,17 @@ cmd_down() {
   # reverse dependency order; a layer with no state was never applied
   for layer in apps paas network cloud; do
     state="$ROOT/terragrunt/.terragrunt/$(state_env "$env")/$layer/$env/terraform.tfstate"
-    if [[ ! -f $state ]]; then log "$layer/$env: no state — skip"; continue; fi
-    if grep -q '"resources": \[\]' "$state"; then log "$layer/$env: nothing applied — skip"; continue; fi
-    # local only: contabo's network layer owns real DNS records — never skip it
-    if [[ $env == local && $vm_gone -eq 1 && $layer != cloud ]]; then
-      # stale state would make the next apply think its resources still exist
-      rm -f "$state" "$state.backup"; log "$layer/$env: VM gone — removed stale state"; continue
+    # local files gate only the local env: prod state lives in S3, so the
+    # on-disk copies are stale backups — terragrunt reads the remote state
+    # and an empty one destroys nothing.
+    if [[ $env == local ]]; then
+      if [[ ! -f $state ]]; then log "$layer/$env: no state — skip"; continue; fi
+      if grep -q '"resources": \[\]' "$state"; then log "$layer/$env: nothing applied — skip"; continue; fi
+      # contabo's network layer owns real DNS records — never skip it
+      if [[ $vm_gone -eq 1 && $layer != cloud ]]; then
+        # stale state would make the next apply think its resources still exist
+        rm -f "$state" "$state.backup"; log "$layer/$env: VM gone — removed stale state"; continue
+      fi
     fi
     lg="$LOGS/$ts-destroy-$layer.log"; log "destroy $layer/$env (log $lg)"
     # keep going: an upper layer whose dependency outputs are gone cannot even

@@ -19,7 +19,7 @@ locals {
     enable_mesh        = true
     netbird_api_token  = try(local.secret_vars.netbird_api_token, "")
     additional_domains = local.secret_vars.additional_domains
-    object_storage     = local.dependencies.dependency.cloud.outputs.object_storage
+    object_storage     = try(local.dependencies.dependency.cloud.outputs.object_storage, {})
     # Plan C: the node enrols with this NetBird setup key (empty = the mesh login
     # cannot happen yet) and public SSH is narrowed to these IPv4 addresses once
     # paas.user.sshGate is switched on. Both values live in the wrapper's sops file.

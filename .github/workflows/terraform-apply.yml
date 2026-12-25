@@ -1,0 +1,74 @@
+# Applies ALL contabo layers (dependency order via terragrunt --all) against
+# the wrapper's LOCKED plateforme pin — the same ref the operator applies —
+# so CI/CD converges on the state in the Contabo S3 bucket plateforme-tfstate.
+# State backend: skeleton/terragrunt/root.hcl; runbook: docs/12-state-cd.md.
+#
+# Required repo secrets (see docs/12-state-cd.md):
+#   WRAPPER_REPO_TOKEN  read access to org-404/secrets (fine-grained PAT,
+#                       contents:read, preferred over a full-scope token)
+#   SOPS_AGE_KEY        age key that opens the wrapper prod.yaml (dedicated CI
+#                       recipient recommended over the operator key)
+#   S3_ACCESS_KEY       Contabo S3 credentials — same values as cms-hugo's
+#   S3_SECRET_KEY       (object_storage in the wrapper prod.yaml)
+#
+# cloud/state is operator-only: its state stays local by design (it creates
+# the bucket); the */contabo filter never touches it or the local env.
+name: Terraform apply (contabo)
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: terraform-contabo
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout wrapper (units + SOPS secrets)
+        uses: actions/checkout@v6
+        with:
+          repository: org-404/secrets
+          token: ${{ secrets.WRAPPER_REPO_TOKEN }}
+          path: wrapper
+
+      - uses: DeterminateSystems/nix-installer-action@main
+        with:
+          determinate: false
+
+      - uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
+
+      - name: Install terraform, terragrunt, sops via nix
+        run: |
+          nix profile install nixpkgs#terraform nixpkgs#terragrunt nixpkgs#sops
+          echo "$HOME/.nix-profile/bin" >> "$GITHUB_PATH"
+
+      - name: Cache terraform providers
+        uses: actions/cache@v5
+        with:
+          path: ~/.terraform.d/plugin-cache
+          key: tf-plugins-${{ runner.os }}-${{ hashFiles('wrapper/flake.lock') }}
+          restore-keys: tf-plugins-${{ runner.os }}-
+
+      - name: Apply all contabo layers
+        env:
+          SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_KEY }}
+          TF_PLUGIN_CACHE_DIR: ~/.terraform.d/plugin-cache
+        run: |
+          mkdir -p ~/.terraform.d/plugin-cache
+          cd wrapper
+          # Same pin contract as ./paas export_pin (no PLATFORM_DIR in CI):
+          # modules + nix_flake input resolve to the wrapper's locked rev.
+          REV="$(jq -r .nodes.plateforme.locked.rev flake.lock)"
+          export PLATEFORME_REV="$REV"
+          export PLATEFORME_REF="github:loic-roux-404/plateforme/$REV"
+          terragrunt run --all --filter '*/contabo' --working-dir terragrunt \
+            apply -- -auto-approve -input=false -lock-timeout=120s
