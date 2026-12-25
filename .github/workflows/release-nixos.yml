@@ -4,12 +4,6 @@ on:
     tags:
       - nixos-stable
       - nixos-testing
-    paths:
-      - 'nixos/**.nix'
-      - 'nixos-options/**.nix'
-      - flake.nix
-      - flake.lock
-      - .github/workflows/release-nixos.yml
 
 permissions:
   contents: write
