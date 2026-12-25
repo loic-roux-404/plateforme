@@ -45,8 +45,10 @@ jobs:
           use-flakehub: false
 
       - name: Install terraform, terragrunt, sops via nix
+        env:
+          NIXPKGS_ALLOW_UNFREE: "1" # terraform is bsl11
         run: |
-          nix profile install nixpkgs#terraform nixpkgs#terragrunt nixpkgs#sops
+          nix profile install --impure nixpkgs#terraform nixpkgs#terragrunt nixpkgs#sops
           echo "$HOME/.nix-profile/bin" >> "$GITHUB_PATH"
 
       - name: Cache terraform providers
