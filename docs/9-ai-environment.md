@@ -129,25 +129,24 @@ membership alone does not authenticate a browser to T3.
    On Contabo, peer membership is managed by `netbird_ops_peers` in the private
    wrapper's paas `env.hcl`; a hand-added peer is removed by the next apply.
 3. Connect NetBird on the phone.
-4. Mint a short-lived pairing token on the worker:
+4. Open `https://t3.mesh.<paas_base_domain>/pairing/` on the phone (or on a
+   desktop and copy the result to the phone). The small page calls the local
+   T3 CLI on the worker and returns a one-time link valid for five minutes.
+   The existing ops-only NetBird service protects the page; no new hostname,
+   certificate SAN or public admin ingress is added.
+5. Select **Create pairing link**, then open the generated link on the phone.
+   Afterwards, open `https://t3.mesh.<paas_base_domain>` normally.
 
-   ```bash
-   ssh admin@node.mesh.<paas_base_domain> \
-     't3 pair --label phone --ttl 5m'
-   ```
+The page does not log tokens. Use the CLI fallback if it is unavailable:
 
-5. The CLI prints a pairing code and a URL containing the node's internal
-   origin. Replace that origin with the public mesh front, keeping the token:
+```bash
+ssh admin@node.mesh.<paas_base_domain> \
+  't3 pair --label phone --ttl 5m'
+```
 
-   ```text
-   https://t3.mesh.<paas_base_domain>/pair#token=<code>
-   ```
-
-6. Open that URL on the phone before the pairing token expires. Afterwards,
-   open `https://t3.mesh.<paas_base_domain>` normally.
-
-`--scope <scope>` can be repeated to reduce the permissions granted by a
-pairing token. Run `t3 pair --help` for the current scope list. The default
+The CLI prints a pairing URL with the node's internal origin; replace that
+origin with `https://t3.mesh.<paas_base_domain>/pair#token=<code>`.
+`--scope <scope>` can be repeated to reduce CLI token permissions. The default
 scope set is broad; use read-only scopes when the phone only needs monitoring.
 Do not paste a pairing token into chat, tickets or logs.
 
@@ -179,6 +178,28 @@ phone. There is no separate Electron application to install.
 
 Linking lets agents started in the Mac environment work in the remote
 environment. `linkedEnvironmentsEnabled` is already enabled on both servers.
+
+### Pair the desktop with the `paas` CLI
+
+Bootstrap configures only the local host. Pairing is deliberately a separate,
+post-deploy operation: `make bootstrap` never reads cloud state, needs a
+node-provisioned secret, or calls the worker. After cloud, network and paas are
+applied and the local T3 server is running, run this from the private wrapper:
+
+```bash
+./paas t3 pair contabo --label desktop --ttl 5m --access approval-required
+t3 environment list --json
+```
+
+The command checks NetBird first and runs
+`sudo netbird up --disable-auto-connect=false` when needed (SSO may open a
+browser). It then reads the existing cloud/paas state, mints a one-time code
+through SSH, and links the local T3 server without printing the credential.
+Re-running it is safe: an existing mesh URL is skipped. It never applies
+Terraform. Bootstrap does not log into NetBird; the pairing command handles
+that explicitly when needed.
+
+The manual link below remains the fallback.
 
 1. On the worker, mint a pairing code:
 

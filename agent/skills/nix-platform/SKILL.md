@@ -64,7 +64,6 @@ echo '. /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.fish' >> ~/.confi
 
 # 3. Bootstrap nix-darwin (runs darwin-rebuild switch)
 make bootstrap                  # aarch64-darwin (Apple Silicon default)
-make bootstrap-contabo          # x86_64 cross-compile variant
 ```
 
 ### darwinConfigurations

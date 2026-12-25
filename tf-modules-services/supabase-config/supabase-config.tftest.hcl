@@ -70,6 +70,11 @@ run "buckets_wiring" {
   }
 
   assert {
+    condition     = restful_resource.bucket["docs"].body.allowed_mime_types == tolist(["application/pdf"])
+    error_message = "bucket mime allowlist must pass through"
+  }
+
+  assert {
     condition     = length(restful_operation.pgvector) == 1
     error_message = "pgvector bootstrap is on by default"
   }

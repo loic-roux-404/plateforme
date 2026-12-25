@@ -25,6 +25,9 @@
 #                           env ∈ local|contabo, default local)
 #   paas ssh [env] [args…]  ssh admin@<node_ip> from the cloud/<env> state
 #                           (env ∈ local|contabo, default local; args pass to ssh)
+#   paas t3 pair [env]      link the local T3 server to the node worker
+#                           (env ∈ local|contabo, default local; needs cloud + paas)
+#                           --label NAME --ttl 5m --access approval-required
 # Every command works through nix too (run from the wrapper dir):
 #   nix run github:loic-roux-404/plateforme#paas -- tg cloud/local apply -auto-approve
 #   nix run ../#paas -- doctor        # local working-tree plateforme
@@ -119,17 +122,94 @@ cmd_login() {
 # unit name → state env dir: contabo units run with env=prod (ENV_NAME default)
 state_env() { [[ $1 == contabo ]] && echo prod || echo "$1"; }
 
+node_ip() {
+  local env="$1" state
+  state="$ROOT/terragrunt/.terragrunt/$(state_env "$env")/cloud/$env/terraform.tfstate"
+  [[ -f $state ]] || die "no cloud/$env state — run: paas tg cloud/$env apply"
+  jq -r '.outputs.node_ip.value // empty' "$state"
+}
+
+base_domain() {
+  local env="$1" domain
+  domain="$(cmd_tg "paas/$env" output -raw dex_hostname | sed 's/^dex\.//')"
+  [[ -n $domain ]] || die "no dex_hostname output in paas/$env state — apply the paas layer first"
+  printf '%s\n' "$domain"
+}
+
+ensure_mesh() {
+  command -v netbird >/dev/null 2>&1 || die "netbird CLI not found — run make bootstrap first"
+  if grep -q 'Management: Connected' < <(netbird status 2>/dev/null); then
+    return 0
+  fi
+  log "joining NetBird (SSO may open a browser)"
+  sudo netbird up --disable-auto-connect=false \
+    || die "NetBird login failed — run: sudo netbird up --disable-auto-connect=false"
+}
+
 cmd_ssh() {
   local env=local
   if [[ ${1:-} == local || ${1:-} == contabo ]]; then env="$1"; shift; fi
-  local state
-  state="$ROOT/terragrunt/.terragrunt/$(state_env "$env")/cloud/$env/terraform.tfstate"
-  [[ -f $state ]] || die "no cloud/$env state — run: paas tg cloud/$env apply"
   local ip
-  ip="$(jq -r '.outputs.node_ip.value // empty' "$state")"
+  ip="$(node_ip "$env")"
   [[ -n $ip ]] || die "no node_ip output in cloud/$env state — rerun: paas tg cloud/$env apply"
   log "ssh admin@$ip ($env)"
   exec ssh "admin@${ip}" "$@"
+}
+
+# Pairing is deliberately post-deploy: bootstrap configures the local host,
+# while this command reads applied state and links to an already running worker.
+cmd_t3_pair() {
+  local env=local
+  if [[ ${1:-} == local || ${1:-} == contabo ]]; then env="$1"; shift; fi
+  local label=desktop ttl=5m access=approval-required
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --label)
+        [[ $# -ge 2 ]] || die "--label needs a value"
+        label="$2"; shift 2 ;;
+      --ttl)
+        [[ $# -ge 2 ]] || die "--ttl needs a value"
+        ttl="$2"; shift 2 ;;
+      --access)
+        [[ $# -ge 2 ]] || die "--access needs a value"
+        access="$2"; shift 2 ;;
+      *) die "usage: paas t3 pair [local|contabo] [--label NAME] [--ttl 5m] [--access approval-required]" ;;
+    esac
+  done
+  [[ $label =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$ ]] || die "--label must be 1-32 safe characters"
+  [[ $ttl =~ ^[0-9]+[smhd]$ ]] || die "--ttl must be a duration such as 5m, 1h or 30d"
+  case "$access" in
+    read-only|approval-required|auto-accept-edits|auto|full-access) ;;
+    *) die "--access must be read-only, approval-required, auto-accept-edits, auto or full-access" ;;
+  esac
+  command -v t3 >/dev/null 2>&1 || die "t3 CLI not found — run make bootstrap first"
+  command -v jq >/dev/null 2>&1 || die "jq not found"
+  ensure_mesh
+
+  local domain base_url links ip pair_json credential expires_at
+  domain="$(base_domain "$env")"
+  base_url="https://t3.mesh.$domain"
+  if ! links="$(t3 environment list --json 2>/dev/null)"; then
+    die "local T3 server is not running — run make bootstrap first"
+  fi
+  if jq -e --arg url "$base_url" 'tostring | contains($url)' >/dev/null <<< "$links"; then
+    log "already linked: $base_url"
+    return 0
+  fi
+
+  ip="$(node_ip "$env")"
+  [[ -n $ip ]] || die "no node_ip output in cloud/$env state — rerun: paas tg cloud/$env apply"
+  log "minting a one-time pairing code on $env"
+  if ! pair_json="$(ssh -o BatchMode=yes -o ConnectTimeout=10 "admin@$ip" \
+    "t3 auth pairing create --ttl '$ttl' --label '$label' --base-url '$base_url' --json")"; then
+    die "could not mint a pairing code — ensure network/paas are applied and t3code is running"
+  fi
+  credential="$(jq -r '.credential // empty' <<< "$pair_json")"
+  expires_at="$(jq -r '.expiresAt // empty' <<< "$pair_json")"
+  [[ -n $credential ]] || die "node returned no pairing credential"
+  t3 environment link "$base_url" --pairing-code "$credential" --access "$access"
+  unset credential pair_json
+  log "linked $base_url with $access access (credential expires $expires_at)"
 }
 
 gate() {  # gate <name> <ok|warn|FAIL> [detail] — only FAIL blocks
@@ -313,13 +393,14 @@ cmd_init() {
   log "initialized $dest — fresh template: edit flake.nix identity + encrypt skeletons (README); existing wrapper: paas doctor && paas reset"
 }
 
-usage() { sed -n 's/^# \{0,1\}//p' "${BASH_SOURCE[0]}" | sed -n '2,26p'; }
+usage() { sed -n 's/^# \{0,1\}//p' "${BASH_SOURCE[0]}" | sed -n '2,29p'; }
 
 case "${1:-help}" in
   build)  shift; cmd_build "$@" ;;
   tg)     shift; cmd_tg "$@" ;;
   login)  shift; cmd_login "$@" ;;
   ssh)    shift; cmd_ssh "$@" ;;
+  t3)     shift; [[ ${1:-} == pair ]] || die "usage: paas t3 pair [local|contabo] [--label NAME] [--ttl 5m] [--access approval-required]"; shift; cmd_t3_pair "$@" ;;
   doctor) shift; cmd_doctor "$@" ;;
   reset)  shift; cmd_reset "$@" ;;
   down)   shift; cmd_down "$@" ;;

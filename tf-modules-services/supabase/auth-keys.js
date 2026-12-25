@@ -85,6 +85,16 @@ process.stdin.on("end", () => {
     return data + "." + signES256(d, data);
   };
 
+  // Legacy HS256 keys must carry a REAL HMAC signature: storage's S3 protocol
+  // verifies SERVICE_KEY as a JWT (verifyJWT), so a random suffix only works
+  // as an opaque Kong keyauth string and fails every S3 request.
+  const hs256jwt = (payload) => {
+    const data =
+      Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url") +
+      "." + Buffer.from(JSON.stringify(payload)).toString("base64url");
+    return data + "." + crypto.createHmac("sha256", jwt_secret).update(data).digest("base64url");
+  };
+
   // same checksum recipe as upstream (gateway matches keys as opaque strings)
   const PROJECT_REF = "supabase-self-hosted";
   const opaqueKey = (prefix, random) => {
@@ -98,6 +108,8 @@ process.stdin.on("end", () => {
     secretKey: opaqueKey("sb_secret_", secret_random),
     anonKeyAsymmetric: jwt({ role: "anon", iss: "supabase", iat, exp }),
     serviceRoleKeyAsymmetric: jwt({ role: "service_role", iss: "supabase", iat, exp }),
+    anonKeyHs256: hs256jwt({ role: "anon", iss: "supabase", iat, exp }),
+    serviceKeyHs256: hs256jwt({ role: "service_role", iss: "supabase", iat, exp }),
     jwtKeys: JSON.stringify([ecPrivate, octKey]),
     jwtJwks: JSON.stringify({ keys: [ecPublic, octKey] }),
   }));

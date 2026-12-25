@@ -217,6 +217,10 @@
 
         packages.paasCli = paasCli;
 
+        # T3 pairing page (nixos/t3code.nix user service). `nix build
+        # .#t3-pairing-ui` also runs its unit tests in checkPhase.
+        packages.t3-pairing-ui = pkgs.callPackage ./nixpkgs/t3-pairing-ui.nix { };
+
         # Cluster LiteLLM gateway image — same gateway as the macOS LaunchAgent
         # (nixos-darwin/litellm.nix). CI (.github/workflows/litellm-image.yml,
         # x86_64 runner) pushes it to ghcr.io/<repo>/litellm:latest for the

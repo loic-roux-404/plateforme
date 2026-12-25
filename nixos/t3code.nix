@@ -85,6 +85,19 @@ let
     [ -n "$addr" ] || exit 1
     exec ${t3code-cli}/bin/t3 serve --host "$addr" --port 3773
   '';
+
+  t3PairingUi = pkgs.callPackage ../nixpkgs/t3-pairing-ui.nix { };
+  pairingStart = pkgs.writeShellScript "t3-pairing-ui-start" ''
+    set -euo pipefail
+    addr="$(${pkgs.iproute2}/bin/ip -4 -o addr show dev flannel.1 | ${pkgs.gawk}/bin/awk '{print $4}' | ${pkgs.coreutils}/bin/cut -d/ -f1)"
+    [ -n "$addr" ] || exit 1
+    domain="$(sudo ${pkgs.coreutils}/bin/cat ${config.sops.secrets.paasDomain.path})"
+    exec ${t3PairingUi}/bin/t3-pairing-ui \
+      --host "$addr" \
+      --port 3774 \
+      --t3 ${t3code-cli}/bin/t3 \
+      --base-url "https://t3.mesh.$domain"
+  '';
 in
 {
   # User manager must survive the deploy SSH session, or the unit dies on
@@ -120,6 +133,34 @@ in
       ExecStart = "/run/wrappers/bin/sudo /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml --namespace default port-forward --address 127.0.0.1 service/playwright-mcp 8931:8931";
       Restart = "always";
       RestartSec = 5;
+    };
+  };
+
+  # The NetBird reverse proxy routes /pairing/ on the existing t3 service to
+  # this small page. It runs as admin so the local T3 CLI can mint credentials.
+  # Bind flannel.1 only: the proxy's ops group is the authentication boundary.
+  systemd.user.services.t3-pairing-ui = {
+    description = "T3 Code one-time pairing-token page";
+    wantedBy = [ "default.target" ];
+    after = [
+      "network.target"
+      "t3code.service"
+    ];
+    startLimitIntervalSec = 0;
+    startLimitBurst = 0;
+    serviceConfig = {
+      Type = "simple";
+      WorkingDirectory = "%h";
+      ExecStart = "${pairingStart}";
+      Environment = [
+        "PATH=/run/wrappers/bin:/etc/profiles/per-user/${user.name}/bin:/run/current-system/sw/bin:/usr/bin:/bin"
+      ];
+      Restart = "always";
+      RestartSec = 5;
+      # No PrivateTmp or other namespace sandboxing: for a user service it
+      # implies a user namespace where root is unmapped, so the setuid sudo
+      # wrapper cannot read paasDomain ("must be owned by uid 0 and have the
+      # setuid bit set") and the unit restart-loops.
     };
   };
 
@@ -167,16 +208,19 @@ in
   # NOT here: the mesh domain and key come from t3code-gateway-env (the t3
   # unit env, or eval in a shell). All other settings are shared with macOS.
   home-manager.users.${user.name} = {
-    # Declarative settings, no runtime merge: with mutableUserSettings =
-    # false the HM t3code module writes the whole ~/.t3/userdata/settings.json
-    # from the store and cleans up impure leftovers. The server cannot edit
-    # settings — change them here. Linking Mac <-> this worker needs the Labs
-    # flag on BOTH servers. server.enable stays off: our unit wraps the
-    # binary with gateway env and the flannel.1 bind.
+    # mutableUserSettings MUST stay true: t3 writes settings.json atomically
+    # via mkdtemp beside the RESOLVED target. With false, HM symlinks the file
+    # into /nix/store, that mkdtemp fails (EROFS) and the settings service
+    # falls back to defaults — linkedEnvironmentsEnabled then reads false and
+    # peer links are refused. With true, HM merges static over dynamic on
+    # every activation (jq "$dynamic * $static"), so the keys below still win
+    # while t3 keeps its own runtime keys. Linking Mac <-> this worker needs
+    # the Labs flag on BOTH servers. server.enable stays off: our unit wraps
+    # the binary with gateway env and the flannel.1 bind.
     programs.t3code = {
       enable = true;
       package = t3code-cli;
-      mutableUserSettings = false;
+      mutableUserSettings = true;
       userSettings.linkedEnvironmentsEnabled = true;
       userSettings.mcpServers.playwright.url = "http://127.0.0.1:8931/mcp";
     };

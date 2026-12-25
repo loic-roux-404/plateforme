@@ -80,16 +80,6 @@ Consumer guide: [docs/4-distribution.md](docs/4-distribution.md), template
 walkthrough: [skeleton/README.md](skeleton/README.md). The `terragrunt/` tree
 in THIS repo stays as the integration test bed.
 
-## Dev: from a plateforme checkout
-
-Build an image between available nixos configuration `contabo` and `qcow2` :
-
-> Supported systems are `aarch64-linux`, `x86_64-linux`, `aarch64-darwin` and `x86_64-darwin`.
-
-```bash
-make bootstrap-contabo && nix build .#nixosConfigurations.default --system x86_64-linux
-```
-
 ### Uninstall on Darwin:
 
 > When builder environment not starting (no libvirtd.sock)

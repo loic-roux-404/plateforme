@@ -287,8 +287,14 @@ let
       # Don't reserve budget for in-flight requests: single-user gateway,
       # reservation only causes false 403s on concurrent calls.
       disable_budget_reservation = true;
-      # We don't need this in local context
-      safeguards = false;
+    };
+    # Auto mode server-side review. litellm reads safeguards_classifier_model
+    # from general_settings ONLY (litellm_settings is ignored), and it must name
+    # a routable model_list entry. litellm then generates the safeguard_results
+    # verdicts for our non-Claude models itself, so Claude Code auto mode stays
+    # on server review past the 2027-02-16 client-classifier cutoff. Requires
+    # litellm >= 1.107.0 (pinned 1.108.0).
+    general_settings = {
       safeguards_classifier_model = "deepseek-v4.1-flash";
     };
     # Deliberately no general_settings.master_key: the Mac gateway is
@@ -296,11 +302,39 @@ let
     # the Kubernetes secret env (tf-modules-services/litellm).
   };
 
-  # Plain unstable litellm: the old a2a-sdk doCheck=false override (a2a-sdk
-  # 0.3.26 pytest failure, 2026-11) is obsolete — a2a-sdk 1.3.0 builds clean
-  # upstream, and the override forced a local rebuild of litellm 1.108.0's
-  # Rust bridge whose fat-LTO rustc OOMs the linux-builder (SIGKILL).
-  litellmPkg = unstablePkgs.litellm;
+  # litellm version stays on plain unstable; two uncached deps fail their
+  # tests on the python 3.14 / fastapi bump, both test-only:
+  #   - podman 5.8.0: py3.14 urllib percent-encodes lowercase (%2f), tests
+  #     expect %2F (5 failures).
+  #   - opentelemetry-instrumentation-fastapi 0.64b0: newer starlette changed
+  #     the middleware stack; at runtime it logs "Skipping FastAPI
+  #     instrumentation" and degrades gracefully (7 test failures).
+  #   - anthropic 2.10.0: test_aiohttp_refused_connection_is_not_a_timeout
+  #     fails in the build sandbox (connection-refused seen as timeout).
+  #   - geos 3.14.1 (shapely's C library): 1/508 ctest fails
+  #     (unit-geom-Envelope, float precision on aarch64-darwin).
+  litellmPkg = unstablePkgs.litellm.override {
+    python3Packages = unstablePkgs.python3Packages.override {
+      overrides = _: prev: {
+        podman = prev.podman.overridePythonAttrs (_: {
+          doCheck = false;
+        });
+        opentelemetry-instrumentation-fastapi =
+          prev.opentelemetry-instrumentation-fastapi.overridePythonAttrs
+            (_: {
+              doCheck = false;
+            });
+        anthropic = prev.anthropic.overridePythonAttrs (_: {
+          doCheck = false;
+        });
+        shapely = prev.shapely.override {
+          geos = unstablePkgs.geos.overrideAttrs (_: {
+            doCheck = false;
+          });
+        };
+      };
+    };
+  };
 in
 pkgs.dockerTools.buildLayeredImage {
   name = "litellm";

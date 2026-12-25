@@ -9,18 +9,6 @@ resource "random_password" "supabase_jwt_secret" {
   special = false
 }
 
-resource "random_password" "supabase_anon_key_suffix" {
-  length           = 43
-  special          = true
-  override_special = "_-"
-}
-
-resource "random_password" "supabase_service_key_suffix" {
-  length           = 43
-  special          = true
-  override_special = "_-"
-}
-
 resource "random_password" "supabase_db_user" {
   length  = 16
   special = false
@@ -121,8 +109,10 @@ data "external" "supabase_auth_keys" {
 
 locals {
   supabase_jwt_secret  = random_password.supabase_jwt_secret.result
-  supabase_anon_key    = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzc0MTM0MDAwLCJleHAiOjE5MzE5MDA0MDB9.${random_password.supabase_anon_key_suffix.result}"
-  supabase_service_key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiaXNzIjoic3VwYWJhc2UiLCJpYXQiOjE3NzQxMzQwMDAsImV4cCI6MTkzMTkwMDQwMH0.${random_password.supabase_service_key_suffix.result}"
+  # real HS256 signatures (auth-keys.js): storage's S3 protocol verifies
+  # SERVICE_KEY as a JWT — a random suffix fails verifyJWT
+  supabase_anon_key    = data.external.supabase_auth_keys.result.anonKeyHs256
+  supabase_service_key = data.external.supabase_auth_keys.result.serviceKeyHs256
 
   # Kong and functions read secret.apikey only at pod start, and the chart's
   # pod checksum covers just the config template — this hash rolls them on any
@@ -133,6 +123,14 @@ locals {
   ]))
 
   db_service_name = "supabase-supabase-db" # release.name + "-supabase-db"
+
+  # chart helper: release `supabase` + chart name `supabase-minio` →
+  # `supabase-supabase-minio` (same pattern as kong below)
+  minio_service_name = "supabase-supabase-minio"
+
+  # sigv4 clients (DuckDB httpfs, aws-cli) must sign with this exact region:
+  # storage-api rejects a REGION mismatch on the S3 protocol endpoint.
+  s3_region = "us-east-1"
 
   # chart helper: release `supabase` + kong nameOverride `supabase-kong` →
   # `supabase-supabase-kong` (the release name does not contain the override)
@@ -288,6 +286,28 @@ locals {
       # STUDIO_PG_META_URL, POSTGRES_{HOST,PORT,DB,PASSWORD}, PG_META_CRYPTO_KEY
       # and OPENAI_API_KEY itself — listing them here duplicates the env keys
       # and the apiserver rejects the deployment
+      # mirrors environment.storage from chart 0.8.0 values.yaml (our list
+      # REPLACES the chart defaults wholesale). STORAGE_BACKEND,
+      # GLOBAL_S3_ENDPOINT, GLOBAL_S3_FORCE_PATH_STYLE and AWS_* are hardcoded
+      # in the storage template when deployment.minio.enabled — listing them
+      # here duplicates env keys and the apiserver rejects the deployment.
+      storage = [
+        for k, v in {
+          REQUEST_ALLOW_X_FORWARDED_PATH = "true"
+          FILE_SIZE_LIMIT                = "52428800"
+          FILE_STORAGE_BACKEND_PATH      = "/var/lib/storage"
+          TENANT_ID                      = "stub"
+          REGION                         = local.s3_region
+          # backing bucket for ALL storage-api objects (init-bucket mc mb);
+          # the operator-facing buckets live in supabase-config, not here
+          GLOBAL_S3_BUCKET            = "supabase-storage"
+          ENABLE_IMAGE_TRANSFORMATION = "true"
+          # sigv4 host canonicalization: Kong overwrites X-Forwarded-Port with
+          # its proxy port (8000), so storage verifies host:8000 while clients
+          # sign the bare host -> SignatureDoesNotMatch. publicUrl.host wins.
+          STORAGE_PUBLIC_URL = "https://${var.domain}"
+        } : { name = k, value = tostring(v) }
+      ]
       studio = [
         for k, v in merge(
           {
@@ -308,6 +328,18 @@ locals {
     # that name: the init container then seeds it from the image and the main
     # container uses the image's baked /etc/postgresql-custom.
     deployment = {
+      # storage-api rides the S3 backend on the in-chart MinIO: the template
+      # then sets STORAGE_BACKEND=s3 + GLOBAL_S3_ENDPOINT and seeds the backing
+      # bucket. file→s3 copies nothing — only safe while storage holds 0 objects.
+      minio = {
+        enabled = true
+        # Chainguard minio runs as UID/GID 65532; a fresh Longhorn ext4 volume
+        # is root:root 755 — without fsGroup the kubelet never chowns it and
+        # minio crashloops on /data writes (helm atomic then rolls back).
+        podSecurityContext = {
+          fsGroup = 65532
+        }
+      }
       db = {
         volumes = [
           {
@@ -356,6 +388,18 @@ locals {
           ]
         }
       ]
+    }
+
+    # Chainguard's free tier publishes only latest/latest-dev (no dated tags):
+    # pin by digest instead. Both are multi-arch indexes (amd64+arm64).
+    # Bump = re-resolve: curl cgr.dev/v2/chainguard/minio/manifests/latest
+    image = {
+      minio = {
+        tag = "latest@sha256:c993248207127cc1e7d551822093bfc1c23b11b23fa27dea9b97544de95571b7"
+      }
+      minioClient = {
+        tag = "latest-dev@sha256:683c16c80ccf9d4dfc137a6746edf533eafcc38e82145d69410cc153c47dfd0a"
+      }
     }
 
     imgproxy = {
@@ -434,4 +478,18 @@ output "supabase_secret_key" {
   description = "Server-side API key (sb_secret_...) — bypasses RLS, never ship to a browser"
   value       = data.external.supabase_auth_keys.result.secretKey
   sensitive   = true
+}
+
+output "supabase_s3" {
+  description = "S3 access for lakehouse clients (DuckDB httpfs, aws-cli). key_id/access_key sign against the public storage-api endpoint (region must match); minio_user/minio_password against the in-cluster MinIO endpoint. S3 keys bypass storage RLS — server-side only."
+  value = {
+    key_id         = random_password.supabase_s3_key_id.result
+    access_key     = random_password.supabase_s3_access_key.result
+    region         = local.s3_region
+    endpoint       = "https://${var.domain}/storage/v1/s3"
+    minio_endpoint = "http://${local.minio_service_name}:9000"
+    minio_user     = local.generated_values.secret.minio.user
+    minio_password = random_password.supabase_minio_password.result
+  }
+  sensitive = true
 }
