@@ -27,6 +27,7 @@ public ingress returns 404 for them: there is no admin Ingress at all.
 | n8n editor | `https://n8n.mesh.kube.test/` | NetBird `ops`/`ci` |
 | Supabase Studio | `https://supabase.mesh.kube.test/` | any NetBird peer (`All`) + Kong basic auth |
 | LiteLLM gateway | `https://litellm.mesh.kube.test/` | any NetBird peer (`All`) + master key |
+| Headlamp (cluster UI) | `https://headlamp.mesh.kube.test/` | NetBird `ops`/`ci` + read-only viewer token |
 | n8n webhooks/forms | `https://n8n.kube.test/webhook…`, `/form…` | public, n8n's own auth |
 | Supabase API | `https://supabase.kube.test/auth/v1…`, `/rest/v1…` | public, API keys/JWT |
 | Dex (kube login) | `https://dex.kube.test` | public OIDC |
@@ -49,6 +50,7 @@ Same scheme with your Gandi domain (`paas_base_domain`, e.g.
 | n8n editor | `https://n8n.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` |
 | Supabase Studio | `https://supabase.mesh.<paas_base_domain>/` | any NetBird peer (`All`) + Kong basic auth |
 | LiteLLM gateway | `https://litellm.mesh.<paas_base_domain>/` | any NetBird peer (`All`) + master key |
+| Headlamp (cluster UI) | `https://headlamp.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` + read-only viewer token |
 | T3 Code worker (node) | `https://t3.mesh.<paas_base_domain>/` | NetBird `ops` only + t3 pairing (`enable_t3_worker`) |
 | n8n webhooks/forms | `https://n8n.<paas_base_domain>/webhook…` | public, n8n's own auth |
 | Supabase API | `https://supabase.<paas_base_domain>/auth/v1…` | public, API keys/JWT |
@@ -124,12 +126,14 @@ sequenceDiagram
 
 ### Components
 
-- **BYOP proxy pod** (`tf-modules-k8s/netbird-proxy`, paas layer):
+- **BYOP proxy pod** (`tf-modules-k8s/netbird-proxy`, nested in the
+  `tf-modules-k8s/netbird` module, paas layer):
   `netbirdio/reverse-proxy` in embedded mode (`NB_PROXY_PRIVATE=true`).
   NetBird Cloud's shared proxy clusters do not advertise the `Private`
   capability; an account cluster with an embedded peer does. The proxy
-  token is created by Terraform (`restful_operation.proxy_token`) from
-  the management PAT.
+  token is created by Terraform
+  (`module.netbird.restful_operation.proxy_token`) from the management
+  PAT.
 - **NetBird-Only Access**: the proxy resolves the caller back to a NetBird
   peer through its WireGuard tunnel and checks the service's access
   groups (`ops`, `ci`; windmill and supabase use the built-in `All` group,
@@ -151,9 +155,10 @@ sequenceDiagram
   mode; cert-manager's http-01 solver creates transient public challenge
   Ingresses per SAN, so issuance works without any admin public ingress.
   Rotation hot-reloads. The mesh DNS zone and the `ops` group are
-  Terraform-managed in `tf-root-paas`; the `kube.mesh.<domain>` A record
-  (kubectl path) is too — `netbird_dns_record.kube`, content looked up
-  from the node peer by name (`node_hostname`, default `nixos`).
+  Terraform-managed in `tf-modules-k8s/netbird` (called by `tf-root-paas`);
+  the `kube.mesh.<domain>` A record (kubectl path) is too —
+  `netbird_dns_record.kube`, content looked up from the node peer by name
+  (`node_hostname`, default `nixos`).
 - **Windmill websockets**: the proxy dials `windmill-app:8000` only, so the
   editor's LSP (`/ws/`) and debugger (`/ws_debug/`) sockets take a separate
   public ingress `windmill-ws.<paas_base_domain>` (apps layer,
@@ -166,8 +171,10 @@ sequenceDiagram
 - **Terraform layout**: the four services are `restful_resource` objects
   (magodo/restful) against the management API — the `netbirdio/netbird`
   provider has no `private`/`access_groups` fields. Zone, ops group, CI
-  setup key and the proxy token operation live in `tf-root-paas`; the
-  network layer keeps only the node deploy, `wt0` peer and SSH gate.
+  setup key, proxy token operation and the proxy pod live in
+  `tf-modules-k8s/netbird` (the admin-service catalog stays in
+  `tf-root-paas`); the network layer keeps only the node deploy, `wt0`
+  peer and SSH gate.
 - **Node-hosted upstreams**: a service without a cluster Service (the T3
   Code worker, `nixos/t3code.nix`, `enable_t3_worker`) is the same
   `restful_resource` with a direct-upstream target on the node's `flannel.1`
@@ -175,7 +182,9 @@ sequenceDiagram
   (Calico accepts workload-to-host), mesh peers have no route to it, so the
   proxy's group gate is the only door. It is `ops`-only — it runs code as
   the node's admin user. `node.mesh.<domain>` is the node's generic mesh
-  name (`netbird_dns_record.node`), next to `kube.mesh`.
+  name (`netbird_dns_record.node`), next to `kube.mesh`. The `/pairing/` path
+  on that host is a second target on the same ops-only service for the
+  one-time-token mint page.
 
 T3 project registration, phone pairing, desktop environment links and the
 shared Claude/LiteLLM stack are documented in
@@ -189,6 +198,7 @@ shared Claude/LiteLLM stack are documented in
 | **Longhorn UI** | Storage dashboard for the cluster's persistent volumes: replicas, snapshots, S3 backups. | No application login — the NetBird group check is the only gate. |
 | **n8n editor** | Workflow automation builder. The editor is mesh-only; webhooks and forms stay public with n8n's own auth. | Owner account created on first visit; credentials live in the n8n database. |
 | **Supabase Studio** | Postgres dashboard + API management for the Supabase stack. The REST/Auth/Storage APIs stay public with keys/JWT. | Kong basic auth in front of Studio; username/password are generated Terraform outputs (below). |
+| **Headlamp** | Read-only cluster UI: workload/node CPU+memory (metrics-server), pod logs, events. No metric history or log aggregation. | Paste the read-only viewer token (paas-layer output `headlamp_viewer_token`, bound to the built-in `view` ClusterRole). |
 
 Generated credentials are never hardcoded. After an apps apply, retrieve
 them from the layer's outputs (wrapper `paas` script shown; the in-repo
@@ -198,6 +208,7 @@ Makefile equivalent is `make terragrunt/apps/<env> 1='output -json <key>'`):
 paas tg apps/local output -json supabase_dashboard_username
 paas tg apps/local output -json supabase_dashboard_password
 paas tg apps/local output -json n8n_encryption_key   # needed to restore imported credentials
+paas tg paas/contabo output -json headlamp_viewer_token   # Headlamp login (paas layer)
 ```
 
 ## Accessing the mesh with NetBird

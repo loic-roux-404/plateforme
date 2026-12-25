@@ -65,7 +65,8 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 │   ├── dex/                  # OIDC authentication
 │   ├── internal-ca/          # Internal CA for local dev
 │   ├── longhorn/             # Persistent storage
-│   ├── netbird-proxy/        # BYOP NetBird reverse proxy pod (NetBird-Only admin access)
+│   ├── netbird/              # NetBird account config (zone, ops group, CI key, proxy services) + proxy pod
+│   ├── netbird-proxy/        # BYOP NetBird reverse proxy pod (nested in netbird/)
 │   ├── metrics-server/       # Metrics server
 │   └── pinniped/             # (empty, placeholder)
 ├── tf-modules-nix/           # Terraform modules for Nix deployment
@@ -154,7 +155,6 @@ nix build .#nixosConfigurations.default --system x86_64-linux
 # Build and switch darwin configuration (delegates to ../secrets wrapper —
 # real darwin.yaml + sibling working-tree override; see Secrets conventions)
 make bootstrap          # aarch64-darwin mac os platform
-make bootstrap-contabo  # x86_64-darwin (for Contabo builds)
 
 # Build specific image formats
 nix build .#nixosConfigurations.initial        # initial libvirt image
@@ -184,6 +184,12 @@ terraform -chdir=/tmp/paas-tf-modules-services/supabase init -backend=false && t
 # modules the root sources.
 mkdir -p /tmp/paas-tf-root/tf-modules-cloud && cp -R tf-root-paas tf-modules-k8s tf-modules-github /tmp/paas-tf-root/ && cp -R tf-modules-cloud/contabo-s3 /tmp/paas-tf-root/tf-modules-cloud/
 terraform -chdir=/tmp/paas-tf-root/tf-root-paas init -backend=false && terraform -chdir=/tmp/paas-tf-root/tf-root-paas test
+
+# NetBird module gates (mock providers): NetBird-Only services, access-group
+# classes (all/ops_ci/ops), mesh DNS records, CI key, disabled creates nothing.
+# Same scratch-copy rule; the module nests netbird-proxy.
+mkdir -p /tmp/paas-netbird-mod && cp -R tf-modules-k8s/netbird tf-modules-k8s/netbird-proxy /tmp/paas-netbird-mod/
+terraform -chdir=/tmp/paas-netbird-mod/netbird init -backend=false && terraform -chdir=/tmp/paas-netbird-mod/netbird test
 ```
 
 ### Terragrunt (4-layer apply sequence)
@@ -249,7 +255,7 @@ The macOS host runs several `launchd` daemons (configured in `nixos-darwin/confi
 - **pebble**: Local ACME server used as the cert-manager issuer in the `local` Let's Encrypt environment. Its root CA is imported into the macOS system keychain on activation.
 - **litellm**: Local LLM gateway on `127.0.0.1:4000` exposing OpenCode Zen and the Z.ai GLM coding plan behind both OpenAI (`/v1/chat/completions`) and Anthropic-compatible (`/v1/messages`) endpoints. It is the **only** proxy for provider endpoints — no other adapter or translator sits in front of a provider. Unlike the daemons above it is a **user LaunchAgent managed by home-manager** (`launchd.agents.litellm` in `nixos-darwin/litellm.nix`, label `org.nix-community.home.litellm`), because it needs to read the user-scoped SOPS secrets; logs go to `~/Library/Logs/Litellm/`. No auth on the proxy (localhost trust); restart with `launchctl kickstart -k gui/$(id -u)/org.nix-community.home.litellm`. Claude Code and VS Code chat both use it instead of direct provider APIs. Only chat-completions-capable model ids can be served: litellm forwards that protocol upstream, so Responses-only ids (`muse-*`, `grok-4.x`, `gpt-*-luna`, `claude-haiku-5-5`, …) are not available at all.
 - **rtk-proxy**: rtk LLM proxy (BUSL-1.1, separate release archive from the Apache-2.0 `rtk` CLI; packaged in `nixpkgs/rtk-proxy.nix`, wired by `nixos-darwin/rtk-proxy.nix`) as a **user LaunchAgent** (`org.nix-community.home.rtk-proxy`) on `127.0.0.1:8080`. Claude Code points at it (`claude-code.nix` `ANTHROPIC_BASE_URL`); it normalises tool output / cache-aligns and forwards to litellm (`RTK_PROXY_ANTHROPIC_UPSTREAM = http://127.0.0.1:4000`), so litellm stays the only provider-facing proxy. Logs `~/Library/Logs/RtkProxy/`; restart `launchctl kickstart -k gui/$(id -u)/org.nix-community.home.rtk-proxy`; usage stats `rtk llm-proxy stats`. Do not run `rtk llm-proxy service`/`start` self-management — the agent owns the daemon (KeepAlive wins anyway).
-- **netbird**: the NetBird peer CLI, a home-manager package (`nixos-darwin/home-manager.nix`) and not a daemon, so `make bootstrap` installs it. The login command starts it with `sudo netbird up` when the machine is not a connected peer; it is not registered as a service, so the next login starts it again after a reboot.
+- **netbird**: the NetBird client is a nix-darwin launchd daemon (`services.netbird.enable`, `org.nixos.netbird`), with the peer CLI also installed by home-manager. `make login` starts it with `sudo netbird up` when the machine is not a connected peer. `make bootstrap` does not log into NetBird. Pair after deployment with `paas t3 pair` (which checks NetBird and runs the login when needed), or use the worker's ops-only `/pairing/` page for phones. An expired SSO session still requires the browser login.
 
 #### Linux builder VM networking
 
@@ -329,7 +335,7 @@ The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps ch
 - **RKE2**: Single-node cluster with Canal CNI
 - **Ingress**: NGINX ingress controller
 - **TLS**: cert-manager with Let's Encrypt (staging/prod) or internal CA (local)
-- **Auth**: Dex OIDC for kube login (GitHub org/team based) and Windmill SSO (Dex static client id `windmill`, apps layer `oauths` entry keyed `dex`; Dex admits org members of the ops/apps teams, windmill creates each SSO user at first login; on Community Edition the `admins` workspace is superadmin-only, so SSO users land in the team workspace `apps` (auto-add, developer role) — group-to-role mapping is Enterprise Edition). Admin UIs have one gate: NetBird identity — NetBird Reverse Proxy (BYOP pod `tf-modules-k8s/netbird-proxy`, paas layer) with NetBird-Only Access (groups `ops`/`ci`; windmill, supabase and litellm use the built-in `All` group — any connected mesh peer, app login or the LiteLLM master key is the account gate), direct-upstream targets on the admin ClusterIP Services. No admin ingress, no operator routing peer; the five services are `restful_resource` objects (the netbird provider lacks `private`/`access_groups`). The node's T3 Code worker (`nixos/t3code.nix`, bound to the node's `flannel.1` address) is fronted the same way as `t3.mesh.<paas_base_domain>`, `ops`-only, when `enable_t3_worker` is set; `node.mesh.<paas_base_domain>` is the node's generic mesh name. See `docs/5-mesh-access.md`. Public routes rely on the app's own auth (n8n webhook auth, Supabase API keys and JWT).
+- **Auth**: Dex OIDC for kube login (GitHub org/team based) and Windmill SSO (Dex static client id `windmill`, apps layer `oauths` entry keyed `dex`; Dex admits org members of the ops/apps teams, windmill creates each SSO user at first login; on Community Edition the `admins` workspace is superadmin-only, so SSO users land in the team workspace `apps` (auto-add, developer role) — group-to-role mapping is Enterprise Edition). Admin UIs have one gate: NetBird identity — NetBird Reverse Proxy (BYOP pod `tf-modules-k8s/netbird-proxy`, paas layer) with NetBird-Only Access (groups `ops`/`ci`; windmill, supabase and litellm use the built-in `All` group — any connected mesh peer, app login or the LiteLLM master key is the account gate), direct-upstream targets on the admin ClusterIP Services. No admin ingress, no operator routing peer; the six services (incl. the Headlamp read-only cluster UI, `tf-modules-k8s/headlamp`) are `restful_resource` objects (the netbird provider lacks `private`/`access_groups`). The node's T3 Code worker (`nixos/t3code.nix`, bound to the node's `flannel.1` address) is fronted the same way as `t3.mesh.<paas_base_domain>`, `ops`-only, when `enable_t3_worker` is set; `/pairing/` on that host is a small one-time-token mint page, and `paas t3 pair` links a desktop after deployment. `node.mesh.<paas_base_domain>` is the node's generic mesh name. See `docs/5-mesh-access.md`. Public routes rely on the app's own auth (n8n webhook auth, Supabase API keys and JWT).
 - **Storage**: Longhorn with S3 backup target
 - **DNS**: CoreDNS wildcard for internal hosts (local), Gandi for production
 
@@ -339,37 +345,35 @@ Debug recipes live in **trail learnings** (`.trail/learnings/`): run `trail ask 
 
 4. **Libvirt on macOS**: Requires `libvirtd` and `virtlogd` launchd daemons (configured in `nixos-darwin/configuration.nix`).
 
-5. **x86_64 builds on Apple Silicon**: Use `make bootstrap-contabo` to start the linux-builder before building x86_64 images.
+5. **SOPS decryption failures**: Ensure `SOPS_AGE_KEY` and `SOPS_AGE_RECIPIENTS` are set (exported automatically in `nix develop` shellHook from `~/.ssh/id_ed25519` via `ssh-to-age`; `paas tg` also derives them itself).
 
-6. **SOPS decryption failures**: Ensure `SOPS_AGE_KEY` and `SOPS_AGE_RECIPIENTS` are set (exported automatically in `nix develop` shellHook from `~/.ssh/id_ed25519` via `ssh-to-age`; `paas tg` also derives them itself).
+6. **Never `darwin-rebuild switch` from k3s-paas standalone**: without the wrapper, `mkDarwinSystem` falls back to `sops-defaults/darwin.yaml` — *placeholder* values that would activate fake API keys onto the real machine. Always bootstrap via `make bootstrap` (delegates to `../secrets`, which injects the real `darwin.yaml` via `secretsSopsFile` and builds the sibling working tree via `--override-input`). Likewise never author secrets under `./secrets` — it is a symlink to `../secrets`, the single authoring copy.
 
-6b. **Never `darwin-rebuild switch` from k3s-paas standalone**: without the wrapper, `mkDarwinSystem` falls back to `sops-defaults/darwin.yaml` — *placeholder* values that would activate fake API keys onto the real machine. Always bootstrap via `make bootstrap` (delegates to `../secrets`, which injects the real `darwin.yaml` via `secretsSopsFile` and builds the sibling working tree via `--override-input`). Likewise never author secrets under `./secrets` — it is a symlink to `../secrets`, the single authoring copy.
+7. **`darwin-rebuild switch` fails with "path … does not exist" for a new `.nix` file**: the flake only sees git-tracked files. `git add` the new module before switching.
 
-8. **`darwin-rebuild switch` fails with "path … does not exist" for a new `.nix` file**: the flake only sees git-tracked files. `git add` the new module before switching.
+8. **Local paas apply must never manage the GitHub org**: `tf-root-paas` has `enable_github_integration` (default `true` for contabo). `paas/local/env.hcl` sets it `false` — the wrapper points at the same real org as prod, and `repo_secrets`/`repo_variables` have no env prefix, so a local apply would overwrite prod repo secrets with local values (kube.test CA, local dex client, minioadmin S3). If a local wrapper's state still tracks `github_actions_*` resources from a pre-gate run, the next gate-off apply DESTROYS them on GitHub. Forget them first: strip the resources from `secrets/terragrunt/.terragrunt/local/paas/local/terraform.tfstate` (or `terragrunt state rm` each) before switching the gate off. Restore prod values with the contabo state: `(cd secrets && ./paas tg paas/contabo apply -auto-approve -replace=<each github_actions_secret address>)` (secrets are write-only; a plain apply sees no drift).
 
-10. **Local paas apply must never manage the GitHub org**: `tf-root-paas` has `enable_github_integration` (default `true` for contabo). `paas/local/env.hcl` sets it `false` — the wrapper points at the same real org as prod, and `repo_secrets`/`repo_variables` have no env prefix, so a local apply would overwrite prod repo secrets with local values (kube.test CA, local dex client, minioadmin S3). If a local wrapper's state still tracks `github_actions_*` resources from a pre-gate run, the next gate-off apply DESTROYS them on GitHub. Forget them first: strip the resources from `secrets/terragrunt/.terragrunt/local/paas/local/terraform.tfstate` (or `terragrunt state rm` each) before switching the gate off. Restore prod values with the contabo state: `(cd secrets && ./paas tg paas/contabo apply -auto-approve -replace=<each github_actions_secret address>)` (secrets are write-only; a plain apply sees no drift).
+9. **Fresh local cluster: phase the apiserver OIDC authn** — enabling `paas.kube.apiserverOidcAuthn` before dex exists rejects ALL pod service-account tokens (node NotReady). `paas reset` phases it: `deploy-bootstrap` attr → paas apply → `deploy`. Phasing + pebble CA refresh recipe in the "Local cluster debugging" learning.
 
-11. **Fresh local cluster: phase the apiserver OIDC authn** — enabling `paas.kube.apiserverOidcAuthn` before dex exists rejects ALL pod service-account tokens (node NotReady). `paas reset` phases it: `deploy-bootstrap` attr → paas apply → `deploy`. Phasing + pebble CA refresh recipe in the "Local cluster debugging" learning.
+10. **Keep `cluster-domain` explicit in the rendered rke2 config** — omitting it makes the apiserver fall back to `cluster.local` and every pod token fails (`invalid bearer token`, CNI sandboxes stuck). Details in the "NixOS deploy traps" learning.
 
-12. **Keep `cluster-domain` explicit in the rendered rke2 config** — omitting it makes the apiserver fall back to `cluster.local` and every pod token fails (`invalid bearer token`, CNI sandboxes stuck). Details in the "NixOS deploy traps" learning.
+11. **NixOS deploy may auto-reboot (switchInhibitors)** — e.g. dbus→broker refuses a live switch; `tf-modules-nix/deploy` retries via boot + reboot. Expect ~5 min single-node downtime. Details in the "NixOS deploy traps" learning.
 
-13. **NixOS deploy may auto-reboot (switchInhibitors)** — e.g. dbus→broker refuses a live switch; `tf-modules-nix/deploy` retries via boot + reboot. Expect ~5 min single-node downtime. Details in the "NixOS deploy traps" learning.
+12. **Firewall backend is iptables-nft**: `networking.firewall.extraInputRules` is a silent no-op — use `extraCommands` in iptables syntax ending `-j nixos-fw-accept`. Details in the "NixOS deploy traps" learning.
 
-15. **Firewall backend is iptables-nft**: `networking.firewall.extraInputRules` is a silent no-op — use `extraCommands` in iptables syntax ending `-j nixos-fw-accept`. Details in the "NixOS deploy traps" learning.
+13. **`sops-install-secrets.service` does not exist here** — never `After=`/`Requires=` that unit (fails the transaction); order activation scripts with `lib.stringAfter [ "setupSecrets" ]`. Details in the "NixOS deploy traps" learning.
 
-16. **`sops-install-secrets.service` does not exist here** — never `After=`/`Requires=` that unit (fails the transaction); order activation scripts with `lib.stringAfter [ "setupSecrets" ]`. Details in the "NixOS deploy traps" learning.
+14. **A secret-value-only deploy never reaches the node without the `changed_secrets` trigger**: SOPS secrets live at a runtime path (`sops.defaultSopsFile`, `validateSopsFiles = false`), so a value-only rotation does not change the toplevel derivation and `tf-modules-nix/deploy` would skip `nixos-rebuild switch`. `terraform_data.deploy.triggers_replace` includes `data.local_sensitive_file.encrypted_secrets.content` for this reason — removing it silently drops rotated secrets (e.g. `sshAllowlist`).
 
-17. **A secret-value-only deploy never reaches the node without the `changed_secrets` trigger**: SOPS secrets live at a runtime path (`sops.defaultSopsFile`, `validateSopsFiles = false`), so a value-only rotation does not change the toplevel derivation and `tf-modules-nix/deploy` would skip `nixos-rebuild switch`. `terraform_data.deploy.triggers_replace` includes `data.local_sensitive_file.encrypted_secrets.content` for this reason — removing it silently drops rotated secrets (e.g. `sshAllowlist`).
+15. **Dex is the only kube login method**: `enable_dex` must stay true. Do not disable Dex or `paas.kube.apiserverOidcAuthn` while enabling the mesh: the admin UIs move to NetBird, but people and CI keep authenticating through Dex. GitHub-hosted runners join NetBird with the ephemeral `NETBIRD_SETUP_KEY`, then use `setup-kube-dex` (Dex token exchange).
 
-18. **Dex is the only kube login method**: `enable_dex` must stay true. Do not disable Dex or `paas.kube.apiserverOidcAuthn` while enabling the mesh: the admin UIs move to NetBird, but people and CI keep authenticating through Dex. GitHub-hosted runners join NetBird with the ephemeral `NETBIRD_SETUP_KEY`, then use `setup-kube-dex` (Dex token exchange).
+18. *(Removed 2026-12-13: the admin-host source-IP allowlist was deleted — NetBird identity is the gate.)*
 
-19. *(Removed 2026-12-13: the admin-host source-IP allowlist was deleted — NetBird identity is the gate.)*
+19. **The prod firewall lists live in two files**: `nixos/contabo.nix` (global lists + the CIDR `extraCommands`) and `nixos/contabo-master-0.nix` (`interfaces.ens18.allowedTCPPorts`). `lib.mkForce` replaces a list, and `interfaces.<name>.*` only adds, so both files must be edited together whenever 6443 enters or leaves the public surface. Leave `nixos/configuration.nix` alone: the local VM reaches its own apiserver through that list.
 
-21. **The prod firewall lists live in two files**: `nixos/contabo.nix` (global lists + the CIDR `extraCommands`) and `nixos/contabo-master-0.nix` (`interfaces.ens18.allowedTCPPorts`). `lib.mkForce` replaces a list, and `interfaces.<name>.*` only adds, so both files must be edited together whenever 6443 enters or leaves the public surface. Leave `nixos/configuration.nix` alone: the local VM reaches its own apiserver through that list.
+20. **Apply the paas layer before the apps layer after a pin bump**: `tf-root-apps` takes `enable_mesh` from the paas layer output and validates it true. An apps apply against a paas state that predates the reverse-proxy path must fail instead of deploying admin UIs with no gate. (History: this gate was `admin_ingress_class`, before that `admin_ingress_annotations`, before that `oauth2_proxy_ingress_annotations` — all removed.)
 
-22. **Apply the paas layer before the apps layer after a pin bump**: `tf-root-apps` takes `enable_mesh` from the paas layer output and validates it true. An apps apply against a paas state that predates the reverse-proxy path must fail instead of deploying admin UIs with no gate. (History: this gate was `admin_ingress_class`, before that `admin_ingress_annotations`, before that `oauth2_proxy_ingress_annotations` — all removed.)
-
-23. **The admin UIs have a single gate**: NetBird identity via the reverse proxy. `enable_mesh` must stay `true` and requires both `netbird_api_token` and `netbird_proxy_token` (validations reject otherwise). The operator, internal ingress, `admin_ingress_class` plumbing, `paas-admin` group/policy and supabase `mesh_host` were removed 2026-12-13; n8n `mesh_host` stays required (it pins `editorBaseUrl`). The CI setup key (`netbird_setup_key.ci`) needs an existing NetBird group `ci`: Terraform reads it, it does not create it. While the group is missing, the paas plan stops with `Error: No match` on `data.netbird_group.ci`; create the group by hand.
+21. **The admin UIs have a single gate**: NetBird identity via the reverse proxy. `enable_mesh` must stay `true` and requires both `netbird_api_token` and `netbird_proxy_token` (validations reject otherwise). The operator, internal ingress, `admin_ingress_class` plumbing, `paas-admin` group/policy and supabase `mesh_host` were removed 2026-12-13; n8n `mesh_host` stays required (it pins `editorBaseUrl`). The CI setup key (`netbird_setup_key.ci`) needs an existing NetBird group `ci`: Terraform reads it, it does not create it. While the group is missing, the paas plan stops with `Error: No match` on `data.netbird_group.ci`; create the group by hand.
 
 ### Moved to trail learnings (original numbers preserved)
 

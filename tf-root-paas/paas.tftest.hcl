@@ -30,10 +30,20 @@ override_resource {
   }
 }
 
+# The CI key is generated at apply time; pin it so the output wiring is
+# assertable during the plan (creation itself: netbird module test).
+override_resource {
+  target          = module.netbird.netbird_setup_key.ci[0]
+  override_during = plan
+  values = {
+    key = "test-ci-key"
+  }
+}
+
 # The account cluster only exists after the BYOP proxy connects; pin the
 # lookup so the service precondition is evaluable at plan time.
 override_data {
-  target          = data.netbird_reverse_proxy_clusters.mesh[0]
+  target          = module.netbird.data.netbird_reverse_proxy_clusters.mesh[0]
   override_during = plan
   values = {
     clusters = [{
@@ -46,7 +56,7 @@ override_data {
 # The node peer lookup feeds the kube.mesh A record; pin both steps (the
 # plural source returns ids only, the singular one the mesh IP).
 override_data {
-  target          = data.netbird_peers.node[0]
+  target          = module.netbird.data.netbird_peers.node[0]
   override_during = plan
   values = {
     ids = ["test-node-peer"]
@@ -54,7 +64,7 @@ override_data {
 }
 
 override_data {
-  target          = data.netbird_peer.node[0]
+  target          = module.netbird.data.netbird_peer.node[0]
   override_during = plan
   values = {
     ip = "100.94.0.10"
@@ -105,68 +115,27 @@ run "reverse_proxy_is_the_only_gate" {
     netbird_ops_peers = ["test-mac-peer"]
   }
 
+  # Resource-level gate proofs (token, ops peers, access groups, targets,
+  # DNS records) live in tf-modules-k8s/netbird/netbird.tftest.hcl; here the
+  # catalog wiring and the module boundary are the subject.
   assert {
-    condition     = length(restful_operation.proxy_token) == 1
-    error_message = "the BYOP proxy token must be created by Terraform (no manual dashboard step)."
+    condition     = length(module.netbird.service_names) == 6
+    error_message = "one NetBird-Only service per admin surface (longhorn, windmill, n8n, supabase, litellm, headlamp)."
   }
 
   assert {
-    condition     = length(netbird_group.ops[0].peers) == 1 && contains(netbird_group.ops[0].peers, "test-mac-peer")
-    error_message = "the operator peer must be managed into the ops group."
+    condition     = module.netbird.proxy_namespace == "netbird"
+    error_message = "the BYOP proxy pod must be deployed with the mesh on."
   }
 
   assert {
-    condition     = length(restful_resource.admin_service) == 5
-    error_message = "one NetBird-Only service per admin surface (longhorn, windmill, n8n, supabase, litellm)."
-  }
-
-  assert {
-    condition     = length(netbird_dns_record.kube) == 1 && netbird_dns_record.kube[0].name == "kube.mesh.kube.test" && netbird_dns_record.kube[0].content == "100.94.0.10"
-    error_message = "the kube.mesh A record (kubectl path) must be code-managed and point at the node peer IP."
-  }
-
-  assert {
-    condition     = length(netbird_dns_record.node) == 1 && netbird_dns_record.node[0].name == "node.mesh.kube.test" && netbird_dns_record.node[0].content == "100.94.0.10"
-    error_message = "node.mesh must be a code-managed A record to the node peer IP (the node's generic mesh name)."
+    condition     = module.netbird.mesh_domain == "mesh.kube.test"
+    error_message = "the mesh zone must be mesh.<paas_base_domain>."
   }
 
   assert {
     condition     = !contains(local.mesh_services, "t3.mesh")
     error_message = "no worker, no t3 front: the t3 service needs enable_t3_worker."
-  }
-
-  assert {
-    condition = alltrue([
-      for k, s in restful_resource.admin_service :
-      s.body.private == true && (contains(["windmill", "supabase", "litellm"], k) ? length(s.body.access_groups) == 1 : length(s.body.access_groups) == 2)
-    ])
-    error_message = "every admin service must be private; windmill/supabase/litellm gate on one group (All), the rest on ops+ci."
-  }
-
-  assert {
-    condition = alltrue([
-      for k, s in restful_resource.admin_service :
-      contains(["windmill", "supabase", "litellm"], k) ? s.body.access_groups[0] == data.netbird_group.all[0].id : true
-    ])
-    error_message = "windmill, supabase and litellm must use the built-in All group: any connected mesh peer, no ops/ci membership."
-  }
-
-  assert {
-    condition = alltrue([
-      for s in restful_resource.admin_service :
-      s.body.targets[0].target_type == "cluster" && s.body.targets[0].options.direct_upstream == true
-    ])
-    error_message = "admin targets must be the proxy cluster with direct_upstream (no mesh routing, no ingress)."
-  }
-
-  assert {
-    condition     = length(netbird_dns_zone.mesh) == 1 && length(netbird_group.ops) == 1
-    error_message = "the mesh zone and the ops group must be managed here (the operator module is gone)."
-  }
-
-  assert {
-    condition     = length(module.netbird_proxy) == 1
-    error_message = "the BYOP proxy pod must be deployed with the mesh on."
   }
 
   assert {
@@ -206,31 +175,14 @@ run "t3_worker_is_ops_only_behind_the_proxy" {
   }
 
   assert {
-    condition     = length(restful_resource.admin_service) == 6
-    error_message = "the t3 worker adds one NetBird-Only service to the five admin UIs."
+    condition     = length(module.netbird.service_names) == 7 && contains(module.netbird.service_names, "t3")
+    error_message = "the t3 worker adds one NetBird-Only service to the six admin UIs."
   }
 
-  # The ops group id is unknown at plan time under the mock provider, so
-  # prove the gate by count: one group = ops (the ops+ci pair has two).
-  assert {
-    condition = alltrue([
-      for k, s in restful_resource.admin_service :
-      k != "t3" || (length(s.body.access_groups) == 1 && s.body.targets[0].host == "10.42.1.0" && s.body.targets[0].port == 3773)
-    ])
-    error_message = "t3 must gate on one group only (ops) and target the node's flannel.1 address."
-  }
-
+  # Gate/target details: netbird module test, run t3_node_upstream_is_ops_only.
   assert {
     condition     = contains(local.mesh_services, "t3.mesh") && contains(local.ingress_hosts_internals, "t3.mesh.kube.test")
     error_message = "the t3 mesh host needs the proxy cert SAN and the CoreDNS rewrite like every admin host."
-  }
-
-  assert {
-    condition = alltrue([
-      for k, s in restful_resource.admin_service :
-      k == "t3" || (contains(["windmill", "supabase", "litellm"], k) ? length(s.body.access_groups) == 1 : length(s.body.access_groups) == 2)
-    ])
-    error_message = "the five admin UIs keep their gates when the t3 worker is on."
   }
 }
 
@@ -291,7 +243,7 @@ run "ci_key_needs_only_the_mesh_and_the_token" {
   }
 
   assert {
-    condition     = length(netbird_setup_key.ci) == 1
+    condition     = module.netbird.ci_setup_key == "test-ci-key"
     error_message = "the CI key must be created without the GitHub integration."
   }
 
