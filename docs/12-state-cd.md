@@ -88,7 +88,7 @@ private wrapper repo, installs terraform/terragrunt/sops with
 with one command:
 
 ```sh
-terragrunt run --all --filter '*/contabo' --working-dir terragrunt \
+terragrunt --non-interactive run --all --filter '*/contabo' --working-dir terragrunt \
   apply -- -auto-approve -input=false -lock-timeout=120s
 ```
 
