@@ -72,5 +72,5 @@ jobs:
           REV="$(jq -r .nodes.plateforme.locked.rev flake.lock)"
           export PLATEFORME_REV="$REV"
           export PLATEFORME_REF="github:loic-roux-404/plateforme/$REV"
-          terragrunt run --all --filter '*/contabo' --working-dir terragrunt \
+          terragrunt --non-interactive run --all --filter '*/contabo' --working-dir terragrunt \
             apply -- -auto-approve -input=false -lock-timeout=120s
