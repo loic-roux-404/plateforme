@@ -3,8 +3,8 @@ locals {
   dependencies = read_terragrunt_config(find_in_parent_folders("dependencies.hcl"))
   wrapper      = dirname(dirname(find_in_parent_folders("root.hcl")))
   secret_vars  = yamldecode(sops_decrypt_file("${local.wrapper}/${local.env}.yaml"))
-  input_vars = merge(local.dependencies.dependency.network.outputs,
-    local.dependencies.dependency.paas.outputs, local.secret_vars, {
+  input_vars = merge(try(local.dependencies.dependency.network.outputs, {}),
+    try(local.dependencies.dependency.paas.outputs, {}), local.secret_vars, {
       storage_class            = "longhorn"
       smtp_relay_storage_class = "longhorn"
       # 2026-12 prod window: n8n deleted (windmill covers its use cases),
@@ -27,5 +27,5 @@ locals {
       # (same names as darwin.yaml). Image: ghcr.io/<repo>/litellm:latest,
       # rebuilt by .github/workflows/litellm-image.yml on config edits.
       enable_litellm = try(local.secret_vars.opencode_api_key, "") != ""
-    })
+  })
 }

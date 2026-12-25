@@ -6,14 +6,16 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP="$(mktemp -d /tmp/paas-t3-pair-test.XXXXXX)"
 trap 'rm -rf "$TMP"' EXIT
 BIN="$TMP/bin"
-mkdir -p "$BIN" "$TMP/wrapper/terragrunt/paas/contabo" "$TMP/wrapper/terragrunt/.terragrunt/prod/cloud/contabo"
+mkdir -p "$BIN" "$TMP/wrapper/terragrunt/paas/contabo" "$TMP/wrapper/terragrunt/cloud/contabo"
 ln -s "$(command -v jq)" "$BIN/jq"
 printf '%s\n' '{"nodes":{"plateforme":{"locked":{"rev":"test-rev"}}}}' > "$TMP/wrapper/flake.lock"
 : > "$TMP/wrapper/terragrunt/paas/contabo/terragrunt.hcl"
-printf '%s\n' '{"outputs":{"node_ip":{"value":"192.0.2.10"}}}' > "$TMP/wrapper/terragrunt/.terragrunt/prod/cloud/contabo/terraform.tfstate"
+: > "$TMP/wrapper/terragrunt/cloud/contabo/terragrunt.hcl"
 
+# node_ip and base_domain both go through cmd_tg (terragrunt output) — the
+# fake nix answers per output name, no state file involved.
 # shellcheck disable=SC2016
-printf '%s\n' '#!/usr/bin/env bash' 'if [[ " $* " == *" develop "* ]]; then printf "dex.example.com\\n"; exit 0; fi' 'exit 0' > "$BIN/nix"
+printf '%s\n' '#!/usr/bin/env bash' 'if [[ " $* " == *" develop "* ]]; then' '  case " $* " in' '    *" node_ip"*) printf "192.0.2.10\\n" ;;' '    *" dex_hostname"*) printf "dex.example.com\\n" ;;' '  esac' '  exit 0' 'fi' 'exit 0' > "$BIN/nix"
 # shellcheck disable=SC2016
 printf '%s\n' '#!/usr/bin/env bash' 'printf "%s\\n" "$*" >> "$FAKE_SSH_LOG"' 'printf "%s\\n" "{\"credential\":\"TEST-CODE\",\"expiresAt\":\"2026-12-25T00:00:00Z\",\"pairUrl\":\"https://t3.mesh.example.com/pair#token=TEST-CODE\"}"' > "$BIN/ssh"
 # shellcheck disable=SC2016
