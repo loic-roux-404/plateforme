@@ -6,6 +6,7 @@ nav:
   - Skeleton wrapper: 3-skeleton.md
   - Distribution: 4-distribution.md
   - Apps: 8-apps.md
+  - Monitoring: 11-monitoring.md
   - AI environment: 9-ai-environment.md
   - Terraform modules: 10-terraform-modules.md
   - NetBird admin access: 5-mesh-access.md

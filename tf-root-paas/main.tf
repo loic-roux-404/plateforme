@@ -34,6 +34,7 @@ locals {
     n8n      = { service = "n8n", namespace = "n8n", port = 5678, mesh_wide = false }
     supabase = { service = "supabase-supabase-kong", namespace = "supabase", port = 8000, mesh_wide = true }
     litellm  = { service = "litellm", namespace = "litellm", port = 4000, mesh_wide = true }
+    headlamp = { service = "headlamp", namespace = "headlamp", port = 80, mesh_wide = false }
   } : {}
 
   # Node-hosted upstreams (no cluster Service): the proxy dials the node's
@@ -42,28 +43,30 @@ locals {
   # on the mesh. node_pod_ip is assigned at runtime by Canal; the node unit
   # resolves the same address at start (nixos/t3code.nix).
   node_admin_services = var.enable_mesh && var.enable_t3_worker ? {
-    t3 = { host = var.node_pod_ip, port = 3773 }
+    t3 = { host = var.node_pod_ip, port = 3773, ui_port = 3774 }
   } : {}
 
-  # One NetBird-Only service per upstream: where the proxy dials and which
-  # groups may reach it. Node-hosted upstreams run code as the node's admin
-  # user — ops only, never ci or All.
+  # Catalog only: which app gets which gate (access = all | ops_ci | ops).
+  # Group-id resolution and target shaping live in the netbird module.
   admin_services = merge(
     {
       for name, s in local.cluster_admin_services : name => {
-        host   = "${s.service}.${s.namespace}.svc.cluster.local"
-        port   = s.port
-        groups = tolist(s.mesh_wide ? [data.netbird_group.all[0].id] : [netbird_group.ops[0].id, data.netbird_group.ci[0].id])
+        host    = "${s.service}.${s.namespace}.svc.cluster.local"
+        port    = s.port
+        ui_port = null
+        access  = s.mesh_wide ? "all" : "ops_ci"
       }
     },
     {
       for name, s in local.node_admin_services : name => {
-        host   = s.host
-        port   = s.port
-        groups = tolist([netbird_group.ops[0].id])
+        host    = s.host
+        port    = s.port
+        ui_port = s.ui_port
+        access  = "ops"
       }
     },
   )
+
   mesh_domain = "mesh.${var.paas_base_domain}"
   # ACME's HTTP-01 self-check runs inside cert-manager: the proxy cert's mesh
   # SANs need the same CoreDNS rewrite as the public hosts.
@@ -100,12 +103,6 @@ locals {
 
   cert_manager_acme_url         = local.letsencrypt_envs_dynamic[var.cert_manager_letsencrypt_env]
   cert_manager_acme_ca_cert_url = local.letsencrypt_envs_ca_certs_dynamic[var.cert_manager_letsencrypt_env]
-
-  # Admin UI gate: NetBird-Only reverse-proxy services (access groups ops/ci,
-  # or the built-in All group for mesh_wide services).
-  # The token guard keeps the NetBird resources out of the plan when the
-  # enable_mesh validation is about to reject a missing token.
-  mesh_on = local.netbird_ci
 }
 
 data "http" "paas_internal_acme_ca" {
@@ -264,192 +261,77 @@ module "contabo_s3" {
   bucket_name = each.value
 }
 
-data "netbird_group" "ci" {
-  count = local.netbird_ci ? 1 : 0
-  name  = var.netbird_ci_group
+# Headlamp: read-only cluster UI (metrics + logs), mesh-fronted like the
+# other admin surfaces. Login token: output headlamp_viewer_token.
+module "headlamp" {
+  source = "../tf-modules-k8s/headlamp"
 }
 
-# Built-in group: every peer in the account, cannot be modified or removed.
-# Access group for mesh_wide services (windmill, supabase): mesh connection
-# is the only gate, no ops/ci membership.
-data "netbird_group" "all" {
-  count = local.mesh_on ? 1 : 0
-  name  = "All"
+# NetBird account config + BYOP proxy pod, one module. The token guard
+# (local.netbird_ci) keeps the resources out of the plan when the
+# enable_mesh validation is about to reject a missing token. The issuer
+# expression orders the proxy certificate behind cert-manager.
+module "netbird" {
+  source = "../tf-modules-k8s/netbird"
+  # the token-is-set bool gates the module's for_each; the bool itself is
+  # not secret (enable_mesh is a public output), only the token is.
+  enabled           = nonsensitive(local.netbird_ci)
+  base_domain       = var.paas_base_domain
+  admin_services    = local.admin_services
+  ops_group         = var.netbird_ops_group
+  ci_group          = var.netbird_ci_group
+  ops_peers         = var.netbird_ops_peers
+  ci_rotation_hours = var.netbird_ci_rotation_hours
+  node_hostname     = var.node_hostname
+  issuer_name       = module.cert_manager.issuer
 }
 
-resource "time_rotating" "netbird_ci_key" {
-  count = local.netbird_ci ? 1 : 0
-
-  rotation_hours = var.netbird_ci_rotation_hours
+# Extraction of the NetBird resources into tf-modules-k8s/netbird: keep the
+# live state (recreating restful_operation.proxy_token would mint a new BYOP
+# token and break the running proxy). Data sources re-read, no move needed.
+moved {
+  from = time_rotating.netbird_ci_key
+  to   = module.netbird.time_rotating.netbird_ci_key
 }
 
-resource "netbird_setup_key" "ci" {
-  count = local.netbird_ci ? 1 : 0
-
-  # The timestamp changes on rotation, forcing a new key and a fresh GitHub secret.
-  name        = "github-actions-${time_rotating.netbird_ci_key[0].unix}"
-  type        = "reusable"
-  ephemeral   = true
-  revoked     = false
-  auto_groups = [data.netbird_group.ci[0].id]
-  # 24 hours is the shortest lifetime NetBird accepts; rotation runs twice in that window.
-  expiry_seconds = 86400
-  usage_limit    = 100
+moved {
+  from = netbird_setup_key.ci
+  to   = module.netbird.netbird_setup_key.ci
 }
 
-# NetBird-Only reverse-proxy path. The zone distributes mesh DNS to ops/ci
-# peers; the proxy supplies the private records for its built-in domains
-# ({sub}.{NB_PROXY_DOMAIN}). kube.mesh keeps its A record (kubectl path).
-# If a hand-made zone or ops group exists (prod), import it instead of
-# creating. Peer membership stays manual (dashboard): the operator machine
-# must be in ops, CI peers join ci via the setup key.
-resource "netbird_group" "ops" {
-  count = local.mesh_on ? 1 : 0
-  name  = var.netbird_ops_group
-  # Code-managed peer membership (NetBird Cloud has no GitHub IdP group
-  # sync): the operator machine's peer id goes here. CI peers join ci via
-  # the setup key instead.
-  peers = var.netbird_ops_peers
+moved {
+  from = netbird_group.ops
+  to   = module.netbird.netbird_group.ops
 }
 
-# BYOP proxy token, created with the PAT. restful_operation (not
-# restful_resource): plain_token exists only in the POST response, and
-# restful_resource always reads back after create/update — the list model
-# has no plain_token, so the value would be lost. The operation never
-# reads back, so the token stays in state. Rotation: taint this resource.
-# First apply on a fresh state: -target=restful_operation.proxy_token
-# first (sensitive_output is a dynamic type; attribute access fails while
-# unknown), then the full apply.
-resource "restful_operation" "proxy_token" {
-  count = local.mesh_on ? 1 : 0
-
-  path   = "/api/reverse-proxies/proxy-tokens"
-  method = "POST"
-  body = {
-    name       = "byop-${var.paas_base_domain}"
-    expires_in = 0
-  }
-  id_builder           = "$(body.id)"
-  delete_method        = "DELETE"
-  delete_path          = "/api/reverse-proxies/proxy-tokens/$(body.id)"
-  use_sensitive_output = true
+moved {
+  from = restful_operation.proxy_token
+  to   = module.netbird.restful_operation.proxy_token
 }
 
-resource "netbird_dns_zone" "mesh" {
-  count   = local.mesh_on ? 1 : 0
-  name    = local.mesh_domain
-  domain  = local.mesh_domain
-  enabled = true
-  # All: mesh_wide services must resolve for every mesh peer, not only
-  # ops/ci. Resolution is not access — each service still checks its groups.
-  distribution_groups = [netbird_group.ops[0].id, data.netbird_group.ci[0].id, data.netbird_group.all[0].id]
+moved {
+  from = netbird_dns_zone.mesh
+  to   = module.netbird.netbird_dns_zone.mesh
 }
 
-# kube.mesh A record (kubectl path): the proxy serves only its built-in
-# {sub}.{zone} service domains, so the node's record must live in the zone.
-# The node peer is matched by name (NetBird defaults it to the OS hostname).
-data "netbird_peers" "node" {
-  count = local.mesh_on ? 1 : 0
-  name  = var.node_hostname
+moved {
+  from = netbird_dns_record.kube
+  to   = module.netbird.netbird_dns_record.kube
 }
 
-# the plural data source returns ids only (ip stays null); the singular
-# one resolves the peer's mesh IP. Before node enrolment (and on a destroy
-# with no peer) ids is null — gate the chain instead of indexing null.
-# Phase order: enrol the node (network layer + wt0 login) BEFORE paas apply.
-locals {
-  node_peer_id = local.mesh_on ? try(data.netbird_peers.node[0].ids[0], null) : null
+moved {
+  from = netbird_dns_record.node
+  to   = module.netbird.netbird_dns_record.node
 }
 
-data "netbird_peer" "node" {
-  count = local.node_peer_id != null ? 1 : 0
-  id    = local.node_peer_id
+moved {
+  from = restful_resource.admin_service
+  to   = module.netbird.restful_resource.admin_service
 }
 
-resource "netbird_dns_record" "kube" {
-  count   = length(data.netbird_peer.node) > 0 ? 1 : 0
-  zone_id = netbird_dns_zone.mesh[0].id
-  # the API wants the FQDN, not the relative label ("record name does not
-  # belong to zone" otherwise)
-  name    = "kube.${local.mesh_domain}"
-  type    = "A"
-  content = data.netbird_peer.node[0].ip
-  ttl     = 300
-}
-
-# node.mesh A record: the node's generic mesh name (SSH, direct peer access),
-# next to the service-specific kube record above.
-resource "netbird_dns_record" "node" {
-  count   = length(data.netbird_peer.node) > 0 ? 1 : 0
-  zone_id = netbird_dns_zone.mesh[0].id
-  name    = "node.${local.mesh_domain}"
-  type    = "A"
-  content = data.netbird_peer.node[0].ip
-  ttl     = 300
-}
-
-module "netbird_proxy" {
-  count                 = local.mesh_on ? 1 : 0
-  depends_on            = [module.cert_manager]
-  source                = "../tf-modules-k8s/netbird-proxy"
-  proxy_token           = restful_operation.proxy_token[0].sensitive_output.plain_token
-  domain                = local.mesh_domain
-  certificate_dns_names = [for item in keys(local.admin_services) : "${item}.${local.mesh_domain}"]
-  issuer_name           = module.cert_manager.issuer
-}
-
-# The account cluster only exists once the BYOP proxy has connected; the
-# depends_on defers this read to apply time on a fresh state.
-data "netbird_reverse_proxy_clusters" "mesh" {
-  count      = local.mesh_on ? 1 : 0
-  depends_on = [module.netbird_proxy]
-}
-
-# One NetBird-Only service per admin UI or node-hosted upstream. private=true
-# + access_groups is the gate (the API auto-generates the ACL policy to the
-# proxy peer); the target is the account cluster itself with direct_upstream,
-# so the in-cluster proxy dials the ClusterIP Service over cluster DNS, or
-# the node's flannel.1 address. The netbird provider cannot express
-# private/access_groups (0.0.11 and main) — hence restful.
-# access_groups is required when private=true: mesh_wide services use the
-# built-in All group (any connected peer) instead of ops/ci; node-hosted
-# upstreams are ops-only.
-resource "restful_resource" "admin_service" {
-  for_each = local.admin_services
-
-  path      = "/api/reverse-proxies/services"
-  read_path = "/api/reverse-proxies/services/$(body.id)"
-
-  body = {
-    name              = each.key
-    domain            = "${each.key}.${local.mesh_domain}"
-    mode              = "http"
-    enabled           = true
-    private           = true
-    access_groups     = each.value.groups
-    pass_host_header  = true
-    rewrite_redirects = true
-    targets = [{
-      target_type = "cluster"
-      target_id   = local.mesh_domain
-      protocol    = "http"
-      host        = each.value.host
-      port        = each.value.port
-      enabled     = true
-      path        = "/"
-      options = {
-        direct_upstream = true
-        path_rewrite    = "preserve"
-      }
-    }]
-  }
-
-  lifecycle {
-    precondition {
-      condition     = contains([for c in data.netbird_reverse_proxy_clusters.mesh[0].clusters : c.address], local.mesh_domain)
-      error_message = "The BYOP account cluster ${local.mesh_domain} is not registered: check the netbird-proxy pod (token, NB_PROXY_DOMAIN, management connection)."
-    }
-  }
+moved {
+  from = module.netbird_proxy
+  to   = module.netbird.module.netbird_proxy
 }
 
 module "github_org_repos_config" {
@@ -466,7 +348,7 @@ module "github_org_repos_config" {
       DEX_CLIENT_ID     = var.github_action_client_id
     },
     local.github && local.netbird_ci ? {
-      NETBIRD_SETUP_KEY = netbird_setup_key.ci[0].key
+      NETBIRD_SETUP_KEY = module.netbird.ci_setup_key
     } : {},
   )
 
@@ -503,7 +385,7 @@ module "ci_rbac" {
 output "netbird_ci_setup_key" {
   sensitive   = true
   description = "Ephemeral NetBird setup key for CI runners. Already published as the NETBIRD_SETUP_KEY repo secret when the GitHub integration is on; publish it by hand otherwise."
-  value       = local.netbird_ci ? netbird_setup_key.ci[0].key : null
+  value       = module.netbird.ci_setup_key
 }
 
 output "cert_manager_cluster_issuer" {
@@ -529,6 +411,12 @@ output "github_ops_team" {
 
 output "enable_mesh" {
   value = var.enable_mesh
+}
+
+output "headlamp_viewer_token" {
+  sensitive   = true
+  description = "Read-only Headlamp login token. Open https://headlamp.mesh.<paas_base_domain>/ over NetBird and paste it. Retrieve: make -C secrets tg LAYER=paas/contabo ARGS='output -json headlamp_viewer_token'"
+  value       = module.headlamp.viewer_token
 }
 
 locals {

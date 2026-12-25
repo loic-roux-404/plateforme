@@ -39,11 +39,13 @@ flowchart TD
     n24["tf-modules-k8s/ci-rbac"]
     n25["tf-modules-k8s/cluster-infos"]
     n26["tf-modules-k8s/dex"]
-    n27["tf-modules-k8s/internal-ca"]
-    n28["tf-modules-k8s/longhorn"]
-    n29["tf-modules-k8s/metrics-server"]
-    n30["tf-modules-k8s/netbird-proxy"]
-    n31["tf-root-paas"]
+    n27["tf-modules-k8s/headlamp"]
+    n28["tf-modules-k8s/internal-ca"]
+    n29["tf-modules-k8s/longhorn"]
+    n30["tf-modules-k8s/metrics-server"]
+    n31["tf-modules-k8s/netbird"]
+    n32["tf-modules-k8s/netbird-proxy"]
+    n33["tf-root-paas"]
   end
   subgraph layer_apps["Layer 4 - apps"]
     n0["tf-modules-services/listmonk"]
@@ -59,6 +61,7 @@ flowchart TD
     n10["tf-modules-services/windmill"]
     n11["tf-root-apps"]
   end
+  n31 -->|netbird_proxy| n32
   n0 -->|gotrue_postgres| n5
   n3 -->|n8n_postgres| n5
   n3 -->|valkey| n9
@@ -66,18 +69,19 @@ flowchart TD
   n20 -->|deploy| n19
   n20 -->|gandi_domain| n14
   n20 -->|k3s_get_config| n15
-  n31 -->|cert_manager| n23
-  n31 -->|ci_rbac| n24
-  n31 -->|cluster_infos| n25
-  n31 -->|contabo_s3| n13
-  n31 -->|contabo_s3_longhorn| n13
-  n31 -->|dex| n26
-  n31 -->|github_apps| n22
-  n31 -->|github_ops| n22
-  n31 -->|github_org_repos_config| n21
-  n31 -->|internal_ca| n27
-  n31 -->|longhorn| n28
-  n31 -->|netbird_proxy| n30
+  n33 -->|cert_manager| n23
+  n33 -->|ci_rbac| n24
+  n33 -->|cluster_infos| n25
+  n33 -->|contabo_s3| n13
+  n33 -->|contabo_s3_longhorn| n13
+  n33 -->|dex| n26
+  n33 -->|github_apps| n22
+  n33 -->|github_ops| n22
+  n33 -->|github_org_repos_config| n21
+  n33 -->|headlamp| n27
+  n33 -->|internal_ca| n28
+  n33 -->|longhorn| n29
+  n33 -->|netbird| n31
   n11 -->|litellm| n1
   n11 -->|mail-relay| n6
   n11 -->|n8n| n3
@@ -282,6 +286,14 @@ Declared inputs: **11**.
 | <code>k8s_ingress_class</code> | ingress class | <code>string</code> | No | <code>"nginx"</code> | No |
 | <code>static_clients</code> | _No description provided._ | <code>list(object({<br>    id           = string<br>    redirectURIs = list(string)<br>    name         = string<br>    secret       = string<br>    public       = bool<br>  }))</code> | No | <code>[]</code> | Yes |
 
+#### `tf-modules-k8s/headlamp`
+
+Declared inputs: **1**.
+
+| Name | Description | Type | Required | Default | Sensitive |
+|---|---|---|---|---|---|
+| <code>chart_version</code> | Headlamp helm chart version (https://kubernetes-sigs.github.io/headlamp/). | <code>string</code> | No | <code>"0.47.0"</code> | No |
+
 #### `tf-modules-k8s/internal-ca`
 
 Declared inputs: **2**.
@@ -312,6 +324,22 @@ Declared inputs: **2**.
 |---|---|---|---|---|---|
 | <code>insecure_skip_tls_verify</code> | _No description provided._ | <code>bool</code> | No | <code>true</code> | No |
 | <code>metrics_server_version</code> | _No description provided._ | <code>string</code> | No | <code>"7.4.12"</code> | No |
+
+#### `tf-modules-k8s/netbird`
+
+Declared inputs: **9**.
+
+| Name | Description | Type | Required | Default | Sensitive |
+|---|---|---|---|---|---|
+| <code>admin_services</code> | Admin surfaces to front as NetBird-Only reverse-proxy services, keyed by<br>subdomain. host/port is the direct upstream (ClusterIP DNS name or the<br>node's flannel.1 address); ui_port adds a /pairing/ target with prefix<br>stripping. access picks the gate: "all" = built-in All group (any mesh<br>peer), "ops_ci" = ops + ci groups, "ops" = ops only (node-hosted upstreams). | <code>map(object({<br>    host    = string<br>    port    = number<br>    ui_port = optional(number)<br>    access  = optional(string, "ops_ci")<br>  }))</code> | No | <code>{}</code> | No |
+| <code>base_domain</code> | PaaS base domain: the mesh zone is mesh.&lt;base_domain&gt;, the proxy token is named byop-&lt;base_domain&gt;. | <code>string</code> | Yes | &mdash; | No |
+| <code>ci_group</code> | Existing NetBird group assigned to peers created by the CI setup key. | <code>string</code> | No | <code>"ci"</code> | No |
+| <code>ci_rotation_hours</code> | Rotate the CI setup key on the next apply after this many hours. Must stay below the 24-hour key lifetime. | <code>number</code> | No | <code>12</code> | No |
+| <code>enabled</code> | Create the NetBird account resources and the BYOP proxy pod. The caller keeps the enable_mesh gate and the API-token validation; the netbird/restful providers are configured at the root. | <code>bool</code> | Yes | &mdash; | No |
+| <code>issuer_name</code> | cert-manager ClusterIssuer that issues the proxy certificate. Passing the cert-manager module output also orders the certificate behind the issuer install. | <code>string</code> | Yes | &mdash; | No |
+| <code>node_hostname</code> | OS hostname of the node = its NetBird peer name (kube.mesh A record lookup). | <code>string</code> | Yes | &mdash; | No |
+| <code>ops_group</code> | NetBird group of operator peers: mesh-zone distribution and reverse-proxy access group. | <code>string</code> | No | <code>"ops"</code> | No |
+| <code>ops_peers</code> | Peer ids managed into the ops group (the operator machine). NetBird Cloud has no GitHub IdP group sync, so membership is code-managed here; CI peers join ci via the setup key. | <code>list(string)</code> | No | <code>[]</code> | No |
 
 #### `tf-modules-k8s/netbird-proxy`
 
@@ -837,7 +865,7 @@ Declared inputs: **37**.
 
 #### `tf-root-apps`
 
-Declared inputs: **37**.
+Declared inputs: **38**.
 
 | Name | Description | Type | Required | Default | Sensitive |
 |---|---|---|---|---|---|
@@ -875,6 +903,7 @@ Declared inputs: **37**.
 | <code>storage_class</code> | Kubernetes StorageClass for stateful application PVCs (n8n, supabase, windmill) | <code>string</code> | No | <code>"local-path"</code> | No |
 | <code>supabase</code> | Supabase configuration from SOPS secrets (github OAuth client_id/client_secret) | <code>object({<br>    github = object({<br>      client_id     = string<br>      client_secret = string<br>    })<br>  })</code> | No | [Structured value](#tf-root-apps-supabase-default) | Yes |
 | <code>supabase_buckets</code> | Storage buckets managed by the supabase-config module (REST). Keyed by bucket name. | <code>map(object({<br>    public             = optional(bool, false)<br>    file_size_limit    = optional(number)<br>    allowed_mime_types = optional(list(string))<br>  }))</code> | No | <code>{}</code> | No |
+| <code>supabase_minio_persistence_size</code> | Size of the Supabase MinIO PVC (S3 backend for storage-api). Grow with the bronze lake; Longhorn volumes expand online. | <code>string</code> | No | <code>"512Mi"</code> | No |
 | <code>supabase_public_paths</code> | Supabase API paths kept on the public host (the Studio stays behind the gate). | <code>list(string)</code> | No | [Structured value](#tf-root-apps-supabase_public_paths-default) | No |
 | <code>windmill_enable_extra</code> | windmill-extra pod (LSP, debugger) and its public websocket ingress. Off by default to fit the local VM; contabo turns it on. | <code>bool</code> | No | <code>false</code> | No |
 | <code>zai_api_key</code> | _No description provided._ | <code>string</code> | No | <code>""</code> | Yes |
@@ -923,11 +952,11 @@ Declared inputs: **37**.
 
 ## Generation coverage
 
-- Non-empty leaf modules: **29**.
+- Non-empty leaf modules: **31**.
 - Composition roots: **3**.
 - Empty placeholders: **3**.
-- Documented inputs: **291**.
-- Local module source edges: **26**.
+- Documented inputs: **302**.
+- Local module source edges: **28**.
 
 The generator compares source `variable` and local `module` declarations with
 `terraform-docs` before writing. It fails on missing, duplicate, or unresolved entries.
