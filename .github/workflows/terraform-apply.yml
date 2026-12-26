@@ -21,6 +21,11 @@ name: Terraform apply (contabo)
 
 on:
   workflow_dispatch:
+    inputs:
+      join-mesh:
+        description: 'Join the NetBird mesh before applying (the apps layer calls mesh-only hosts). Disable to skip, e.g. a first run before the setup key is provisioned.'
+        type: boolean
+        default: true
 
 concurrency:
   group: terraform-contabo
@@ -80,6 +85,7 @@ jobs:
       # HTTPS; off-mesh those fail TLS. Join the mesh with the ephemeral CI setup key
       # so the runner resolves + reaches them (same pattern as setup-kube-dex).
       - name: Join NetBird mesh
+        if: ${{ inputs.join-mesh }}
         uses: ankurk91/netbird-action@a2bfe6fd69eed50daa9387dfb3d86e5092f25557
         with:
           setup-key: ${{ secrets.NETBIRD_SETUP_KEY }}
