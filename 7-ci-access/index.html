@@ -1,0 +1,685 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://loic-roux-404.github.io/plateforme/7-ci-access/">
+      
+      
+        <link rel="prev" href="../6-nix-options/">
+      
+      
+        <link rel="next" href="../12-state-cd/">
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.4.2, mkdocs-material-9.0.6">
+    
+    
+      
+        <title>CI access - Plateforme</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.558e4712.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.2505c338.min.css">
+      
+      
+
+    
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings2.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings3.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings4.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings5.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings6.css">
+    
+      <link rel="stylesheet" href="../css/print-site.css">
+    
+      <link rel="stylesheet" href="../css/print-site-material.css">
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="" data-md-color-accent="">
+  
+    
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#ci-cluster-access" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Plateforme" class="md-header__button md-logo" aria-label="Plateforme" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54Z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3V6m0 5h18v2H3v-2m0 5h18v2H3v-2Z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Plateforme
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              CI access
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/loic-roux-404/plateforme" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81z"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Plateforme" class="md-nav__button md-logo" aria-label="Plateforme" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54Z"/></svg>
+
+    </a>
+    Plateforme
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/loic-roux-404/plateforme" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81z"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        Home
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../1-install/" class="md-nav__link">
+        Install
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../3-skeleton/" class="md-nav__link">
+        Skeleton wrapper
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../4-distribution/" class="md-nav__link">
+        Distribution
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../8-apps/" class="md-nav__link">
+        Apps
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../11-monitoring/" class="md-nav__link">
+        Monitoring
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../9-ai-environment/" class="md-nav__link">
+        AI environment
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../10-terraform-modules/" class="md-nav__link">
+        Terraform modules
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../5-mesh-access/" class="md-nav__link">
+        NetBird admin access
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../6-nix-options/" class="md-nav__link">
+        Nix options
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+    
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" data-md-toggle="toc" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          CI access
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        CI access
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-ephemeral-setup-key" class="md-nav__link">
+    The ephemeral setup key
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hosted-runners-setup-kube-dex" class="md-nav__link">
+    Hosted runners: setup-kube-dex
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#in-cluster-runners" class="md-nav__link">
+    In-cluster runners
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#testing-platform-ci-changes" class="md-nav__link">
+    Testing platform CI changes
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#gotchas" class="md-nav__link">
+    Gotchas
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../12-state-cd/" class="md-nav__link">
+        State & CD
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../2-help/" class="md-nav__link">
+        Help
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../print_page/" class="md-nav__link">
+        Print Site
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-ephemeral-setup-key" class="md-nav__link">
+    The ephemeral setup key
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hosted-runners-setup-kube-dex" class="md-nav__link">
+    Hosted runners: setup-kube-dex
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#in-cluster-runners" class="md-nav__link">
+    In-cluster runners
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#testing-platform-ci-changes" class="md-nav__link">
+    Testing platform CI changes
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#gotchas" class="md-nav__link">
+    Gotchas
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+    <a href="https://github.com/loic-roux-404/plateforme/edit/main/docs/7-ci-access.md" title="Edit this page" class="md-content__button md-icon">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4v-2m10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1 2.1 2.1Z"/></svg>
+    </a>
+  
+  
+
+
+
+<h1 id="ci-cluster-access">CI cluster access<a class="headerlink" href="#ci-cluster-access" title="Permanent link">&para;</a></h1>
+<p>GitHub Actions reaches the cluster over the NetBird mesh and authenticates
+through Dex. There is <strong>no static ServiceAccount token</strong> — Dex is the only
+kube login method, for people and CI alike.</p>
+<h2 id="the-ephemeral-setup-key">The ephemeral setup key<a class="headerlink" href="#the-ephemeral-setup-key" title="Permanent link">&para;</a></h2>
+<p><code>tf-root-paas</code> creates a NetBird setup key when <code>enable_mesh</code> is on and
+<code>netbird_api_token</code> is set (the GitHub integration only decides whether it
+is written to the org's repos):</p>
+<ul>
+<li>reusable, <strong>ephemeral</strong> (peers vanish ~10 min after disconnect), group
+  <code>ci</code> (must exist — Terraform reads it, never creates it; while missing,
+  the paas plan stops with <code>Error: No match</code> on <code>data.netbird_group.ci</code>),</li>
+<li>rotates every 12 h on apply, expires after 24 h, 100 registrations —
+  <strong>apply paas at least twice a day</strong> to keep it alive,</li>
+<li>published as the repo secret <code>NETBIRD_SETUP_KEY</code> when the GitHub
+  integration is on; otherwise publish by hand after every rotation:</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>paas<span class="w"> </span>tg<span class="w"> </span>paas/local<span class="w"> </span>output<span class="w"> </span>-raw<span class="w"> </span>netbird_ci_setup_key<span class="w"> </span><span class="p">|</span><span class="w"> </span>gh<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>NETBIRD_SETUP_KEY<span class="w"> </span>--repo<span class="w"> </span>&lt;owner&gt;/&lt;repo&gt;
+</code></pre></div>
+<h2 id="hosted-runners-setup-kube-dex">Hosted runners: <code>setup-kube-dex</code><a class="headerlink" href="#hosted-runners-setup-kube-dex" title="Permanent link">&para;</a></h2>
+<p>The action joins NetBird with the setup key, exchanges the GitHub OIDC
+token at Dex, and writes a kubeconfig (Dex token exchange, group <code>ci</code> →
+RBAC via the <code>ci-edit</code> ClusterRole):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Get Tokens and Kubeconfig over the mesh</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">        </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tokens</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">        </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">loic-roux-404/plateforme/.github/actions/setup-kube-dex@main</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">        </span><span class="nt">with</span><span class="p">:</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">          </span><span class="nt">netbird-setup-key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ secrets.NETBIRD_SETUP_KEY }}</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">          </span><span class="nt">netbird-version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.82.0</span><span class="w">          </span><span class="c1"># keep in step with the node client</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">          </span><span class="nt">dex-url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ vars.DEX_URL }}</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">          </span><span class="nt">k8s-api-url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ vars.K8S_API_URL }}</span><span class="w">   </span><span class="c1"># https://kube.mesh.&lt;domain&gt;:6443</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">          </span><span class="nt">dex-client-id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ secrets.DEX_CLIENT_ID }}</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">          </span><span class="nt">dex-client-secret</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ secrets.DEX_CLIENT_SECRET }}</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">          </span><span class="nt">kube-ca</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ secrets.KUBE_CA }}</span>
+</code></pre></div>
+<ul>
+<li>Job permissions: <code>id-token: write</code>, <code>contents: read</code>.</li>
+<li>Outputs: <code>kubeconfig-path</code> (default <code>~/.kube/config</code>, mode 0600) and
+  <code>dex-token</code>.</li>
+<li>Repo variables come from the paas layer: <code>DEX_URL</code>, <code>K8S_API_URL</code>
+  (mesh host), <code>S3_*</code>; secrets: <code>KUBE_CA</code>, <code>DEX_CLIENT_ID/SECRET</code>,
+  <code>NETBIRD_SETUP_KEY</code>.</li>
+</ul>
+<h2 id="in-cluster-runners">In-cluster runners<a class="headerlink" href="#in-cluster-runners" title="Permanent link">&para;</a></h2>
+<p>No NetBird needed: same Dex exchange with
+<code>k8s-api-url: https://kubernetes.default.svc:443</code> (<code>setup-kube-oidc</code>
+directly). They cannot repair a down cluster — keep the hosted path for
+platform work.</p>
+<h2 id="testing-platform-ci-changes">Testing platform CI changes<a class="headerlink" href="#testing-platform-ci-changes" title="Permanent link">&para;</a></h2>
+<p>Never add test secrets to plateforme. Use a temporary workflow in
+<code>org-404/cms-hugo</code> (the consumer test environment): side-branch workflows
+need a <code>push</code> trigger (<code>workflow_dispatch</code> only starts workflows on the
+default branch).</p>
+<p>Proven mesh-path run: 49166248325 (2026-12-13, local cluster) — runner
+joined <code>ci</code> with the setup key, exchanged the GitHub OIDC token at Dex
+over the mesh (<code>kubectl auth whoami</code> = <code>org-404</code>, not <code>system:admin</code>),
+read pods in an authorized namespace, and reached <code>longhorn.mesh</code> through
+the reverse proxy with HTTP 200 (never the old allowlist 403). The earlier
+run 48402412365 proved the Dex exchange only: it used the repo variable
+<code>K8S_API_URL</code> (the prod public endpoint), so the apiserver was not reached
+through the mesh.</p>
+<p>Test-workflow gotchas (all hit in that run):</p>
+<ul>
+<li><strong>Wait for the peer map</strong>: right after <code>netbird up</code> the node peer can be
+  absent from the runner's map for ~10 s; connecting immediately gives
+  <code>No route to host</code>. Poll <code>netbird status -d</code> for the node IP first.</li>
+<li><strong><code>kube-ca</code> is base64</strong>: <code>setup-kube-oidc</code> interpolates the input straight
+  into <code>certificate-authority-data</code>. The <code>k3s_config</code> output's
+  <code>cluster_ca_certificate</code> is PEM — base64-encode it first, or kubectl
+  fails with <code>illegal base64 data at input byte 0</code>.</li>
+<li><strong>CI RBAC is namespace-scoped</strong>: <code>ci-edit</code> binds the Dex user per
+  namespace (<code>ci_authorized_namespaces</code> + repos + ARC). <code>kubectl get
+  namespaces</code> is forbidden by design; test inside an authorized namespace.</li>
+<li><strong>Local hosts need <code>/etc/hosts</code> for dex only</strong>: <code>dex.&lt;domain&gt;</code> is not in
+  the mesh DNS zone — point it at the node IP (public ingress).
+  <code>kube.mesh.&lt;domain&gt;</code> resolves on the mesh: its A record is
+  Terraform-managed (<code>netbird_dns_record.kube</code> in <code>tf-root-paas</code>, node peer
+  IP looked up by peer name). The apiserver cert SAN covers
+  <code>kube.mesh.&lt;domain&gt;</code>. Trust the pebble root via <code>NODE_EXTRA_CA_CERTS</code>
+  (Dex exchange) and <code>--cacert</code> (curl).</li>
+<li><strong>Never clobber the consumer's prod vars/secrets</strong>: cms-hugo's <code>DEX_URL</code>,
+  <code>K8S_API_URL</code>, <code>DEX_CLIENT_*</code>, <code>KUBE_CA</code> point at prod. Inline local
+  values in the temporary workflow and use throwaway secret names.</li>
+</ul>
+<h2 id="gotchas">Gotchas<a class="headerlink" href="#gotchas" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The <code>ci</code> group gate is identity-based: a runner peer outside <code>ci</code> gets no
+  RBAC even with a valid Dex token.</li>
+<li>Admin-UI reachability from CI is a separate concern (NetBird access
+  groups), see <a href="../5-mesh-access/">5. NetBird admin access</a>.</li>
+</ul>
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    <script id="__config" type="application/json">{"base": "..", "features": ["content.code.copy", "content.action.edit"], "search": "../assets/javascripts/workers/search.e5c33ebb.min.js", "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.51d95adb.min.js"></script>
+      
+        <script src="../js/print-site.js"></script>
+      
+    
+  </body>
+</html>

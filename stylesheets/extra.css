@@ -1,0 +1,5 @@
+/* mkdocs-material 9.0.6 keeps an empty, full-width toc sidebar on pages using
+   `hide: toc`, so hiding it never widens the content. Reclaim that space. */
+.md-sidebar--secondary[hidden] {
+  display: none;
+}

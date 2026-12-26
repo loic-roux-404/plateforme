@@ -1,0 +1,687 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://loic-roux-404.github.io/plateforme/11-monitoring/">
+      
+      
+        <link rel="prev" href="../8-apps/">
+      
+      
+        <link rel="next" href="../9-ai-environment/">
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.4.2, mkdocs-material-9.0.6">
+    
+    
+      
+        <title>Monitoring - Plateforme</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.558e4712.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.2505c338.min.css">
+      
+      
+
+    
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings2.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings3.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings4.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings5.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings6.css">
+    
+      <link rel="stylesheet" href="../css/print-site.css">
+    
+      <link rel="stylesheet" href="../css/print-site-material.css">
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="" data-md-color-accent="">
+  
+    
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#monitoring" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Plateforme" class="md-header__button md-logo" aria-label="Plateforme" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54Z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3V6m0 5h18v2H3v-2m0 5h18v2H3v-2Z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Plateforme
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Monitoring
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/loic-roux-404/plateforme" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81z"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Plateforme" class="md-nav__button md-logo" aria-label="Plateforme" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54Z"/></svg>
+
+    </a>
+    Plateforme
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/loic-roux-404/plateforme" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81z"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        Home
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../1-install/" class="md-nav__link">
+        Install
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../3-skeleton/" class="md-nav__link">
+        Skeleton wrapper
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../4-distribution/" class="md-nav__link">
+        Distribution
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../8-apps/" class="md-nav__link">
+        Apps
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+    
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" data-md-toggle="toc" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          Monitoring
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        Monitoring
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-monitored" class="md-nav__link">
+    What is monitored
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#access" class="md-nav__link">
+    Access
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#module-deployment-technical" class="md-nav__link">
+    Module deployment (technical)
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../9-ai-environment/" class="md-nav__link">
+        AI environment
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../10-terraform-modules/" class="md-nav__link">
+        Terraform modules
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../5-mesh-access/" class="md-nav__link">
+        NetBird admin access
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../6-nix-options/" class="md-nav__link">
+        Nix options
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../7-ci-access/" class="md-nav__link">
+        CI access
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../12-state-cd/" class="md-nav__link">
+        State & CD
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../2-help/" class="md-nav__link">
+        Help
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../print_page/" class="md-nav__link">
+        Print Site
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-monitored" class="md-nav__link">
+    What is monitored
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#access" class="md-nav__link">
+    Access
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#module-deployment-technical" class="md-nav__link">
+    Module deployment (technical)
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+    <a href="https://github.com/loic-roux-404/plateforme/edit/main/docs/11-monitoring.md" title="Edit this page" class="md-content__button md-icon">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4v-2m10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1 2.1 2.1Z"/></svg>
+    </a>
+  
+  
+
+
+
+<h1 id="monitoring">Monitoring<a class="headerlink" href="#monitoring" title="Permanent link">&para;</a></h1>
+<p>Lightweight, read-only observability: <strong>Headlamp</strong> (cluster UI) on top of the
+<strong>metrics-server</strong> resource metrics. No time-series database, no log
+aggregation, no alerting — the smallest footprint that answers "what is
+running, what does it consume, what did it log".</p>
+<h2 id="what-is-monitored">What is monitored<a class="headerlink" href="#what-is-monitored" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Surface</th>
+<th>Source</th>
+<th>Data</th>
+<th>Retention</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Workload metrics (every pod)</td>
+<td>metrics-server (<code>metrics.k8s.io</code>)</td>
+<td>current CPU + memory per pod/container</td>
+<td>none (live values only)</td>
+</tr>
+<tr>
+<td>Node metrics</td>
+<td>metrics-server</td>
+<td>current CPU + memory per node</td>
+<td>none</td>
+</tr>
+<tr>
+<td>Pod logs</td>
+<td>Kubernetes API (<code>pods/log</code>)</td>
+<td>live tail + previous container instance</td>
+<td>whatever the node's container logs hold</td>
+</tr>
+<tr>
+<td>Events</td>
+<td>Kubernetes API</td>
+<td>warning/error events per resource</td>
+<td>cluster event TTL (~1 h)</td>
+</tr>
+<tr>
+<td>Workload state</td>
+<td>Kubernetes API</td>
+<td>status, restarts, probes, YAML, resource map</td>
+<td>live</td>
+</tr>
+</tbody>
+</table>
+<p>Every namespace is covered automatically — metrics-server scrapes all kubelets,
+so a new service appears in Headlamp with no per-service wiring.</p>
+<p><strong>Not monitored (yet):</strong> metric history and trends, disk usage over time,
+centralized log search, alerts. The <code>tf-modules-monitoring/</code> placeholders
+(grafana, loki, victoria) are empty; a Prometheus/Loki stack is the upgrade
+path when history or alerting is needed. App-level Prometheus exporters are
+not wired in any service module — enabling them without a scraper gains
+nothing.</p>
+<h2 id="access">Access<a class="headerlink" href="#access" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Service</th>
+<th>URL</th>
+<th>Gate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Headlamp</td>
+<td><code>https://headlamp.mesh.&lt;paas_base_domain&gt;/</code></td>
+<td>NetBird <code>ops</code>/<code>ci</code> + read-only viewer token</td>
+</tr>
+</tbody>
+</table>
+<p>Join the mesh first (<code>make login ENV=contabo</code>), open the URL, paste the
+viewer token:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>paas<span class="w"> </span>tg<span class="w"> </span>paas/contabo<span class="w"> </span>output<span class="w"> </span>-json<span class="w"> </span>headlamp_viewer_token
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="c1"># in-repo equivalent:</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>make<span class="w"> </span>-C<span class="w"> </span>secrets<span class="w"> </span>tg<span class="w"> </span><span class="nv">LAYER</span><span class="o">=</span>paas/contabo<span class="w"> </span><span class="nv">ARGS</span><span class="o">=</span><span class="s1">'output -json headlamp_viewer_token'</span>
+</code></pre></div>
+<p>The token is <strong>read-only</strong>: it is bound to the built-in <code>view</code> ClusterRole
+(workloads, nodes, pods/log and metrics.k8s.io reads; no secrets, no writes).
+Write buttons never appear. See <a href="../5-mesh-access/">NetBird admin access</a> for
+the mesh path.</p>
+<h2 id="module-deployment-technical">Module deployment (technical)<a class="headerlink" href="#module-deployment-technical" title="Permanent link">&para;</a></h2>
+<p>Module: <code>tf-modules-k8s/headlamp</code>, composed by <code>tf-root-paas</code> (paas layer).</p>
+<ul>
+<li><strong>Helm release</strong> <code>headlamp</code> (chart <code>headlamp</code>, repo
+  <code>https://kubernetes-sigs.github.io/headlamp/</code>, pinned by
+  <code>var.chart_version</code>, default <code>0.47.0</code>). <code>atomic = true</code>,
+  <code>take_ownership = true</code>, namespace <code>headlamp</code> created by the release.</li>
+<li><strong>One pod</strong>, no database, no agents: requests 50m CPU / 64Mi, limits
+  300m / 128Mi. The UI is static JS served by a small Go backend that proxies
+  the Kubernetes API with the <em>user's</em> token — the pod itself holds no
+  cluster permissions (<code>clusterRoleBinding.create = false</code>; the chart's
+  optional binding would default to <code>cluster-admin</code>).</li>
+<li><strong>Login identity</strong>: the chart's ServiceAccount <code>headlamp</code> plus a
+  long-lived token Secret <code>headlamp-viewer-token</code>
+  (<code>kubernetes.io/service-account-token</code>), bound cluster-wide to <code>view</code> by
+  the <code>headlamp-view</code> ClusterRoleBinding. On RKE2 the aggregated <code>view</code> role
+  already includes <code>metrics.k8s.io</code> pods/nodes reads — no custom role.
+  Rotation: taint the secret (a new token is minted; the old one dies with
+  the secret).</li>
+<li><strong>Admin path</strong>: catalog entry <code>headlamp</code> in <code>tf-root-paas</code>
+  (<code>local.cluster_admin_services</code>, <code>mesh_wide = false</code> → <code>ops</code>/<code>ci</code> groups)
+  becomes a <code>restful_resource</code> NetBird-Only reverse-proxy service
+  (<code>module.netbird</code>). The proxy dials <code>headlamp.headlamp.svc.cluster.local:80</code>
+  directly (<code>direct_upstream</code>); the proxy certificate gains the
+  <code>headlamp.mesh.&lt;paas_base_domain&gt;</code> SAN automatically from the catalog keys.
+  No Ingress exists in the admin path; off-mesh the name does not resolve.</li>
+<li><strong>Metrics source</strong>: metrics-server (bundled with RKE2; the
+  <code>tf-modules-k8s/metrics-server</code> module exists for clusters without it).
+  Headlamp shows a notice instead of charts when the metrics API is absent.</li>
+</ul>
+<p>Apply and verify:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>paas<span class="w"> </span>tg<span class="w"> </span>paas/contabo<span class="w"> </span>apply
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>kubectl<span class="w"> </span>--context<span class="w"> </span>plateforme<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>headlamp
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>helm<span class="w"> </span>--kube-context<span class="w"> </span>plateforme<span class="w"> </span>list<span class="w"> </span>-n<span class="w"> </span>headlamp
+</code></pre></div>
+<p>Upgrade: bump <code>chart_version</code> in the module (or pass it from the root) and
+re-apply the paas layer. Gate tests: <code>tf-root-paas/paas.tftest.hcl</code> asserts
+the service catalog count (6 admin surfaces, 7 with the T3 worker).</p>
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    <script id="__config" type="application/json">{"base": "..", "features": ["content.code.copy", "content.action.edit"], "search": "../assets/javascripts/workers/search.e5c33ebb.min.js", "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.51d95adb.min.js"></script>
+      
+        <script src="../js/print-site.js"></script>
+      
+    
+  </body>
+</html>

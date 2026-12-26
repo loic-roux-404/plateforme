@@ -1,0 +1,763 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://loic-roux-404.github.io/plateforme/12-state-cd/">
+      
+      
+        <link rel="prev" href="../7-ci-access/">
+      
+      
+        <link rel="next" href="../2-help/">
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.4.2, mkdocs-material-9.0.6">
+    
+    
+      
+        <title>State & CD - Plateforme</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.558e4712.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.2505c338.min.css">
+      
+      
+
+    
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings2.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings3.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings4.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings5.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings6.css">
+    
+      <link rel="stylesheet" href="../css/print-site.css">
+    
+      <link rel="stylesheet" href="../css/print-site-material.css">
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="" data-md-color-accent="">
+  
+    
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#terraform-state-in-s3-and-cd-alignment" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Plateforme" class="md-header__button md-logo" aria-label="Plateforme" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54Z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3V6m0 5h18v2H3v-2m0 5h18v2H3v-2Z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Plateforme
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              State & CD
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/loic-roux-404/plateforme" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81z"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Plateforme" class="md-nav__button md-logo" aria-label="Plateforme" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54Z"/></svg>
+
+    </a>
+    Plateforme
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/loic-roux-404/plateforme" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81z"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        Home
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../1-install/" class="md-nav__link">
+        Install
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../3-skeleton/" class="md-nav__link">
+        Skeleton wrapper
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../4-distribution/" class="md-nav__link">
+        Distribution
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../8-apps/" class="md-nav__link">
+        Apps
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../11-monitoring/" class="md-nav__link">
+        Monitoring
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../9-ai-environment/" class="md-nav__link">
+        AI environment
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../10-terraform-modules/" class="md-nav__link">
+        Terraform modules
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../5-mesh-access/" class="md-nav__link">
+        NetBird admin access
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../6-nix-options/" class="md-nav__link">
+        Nix options
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../7-ci-access/" class="md-nav__link">
+        CI access
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+    
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" data-md-toggle="toc" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          State & CD
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        State & CD
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#where-each-state-lives" class="md-nav__link">
+    Where each state lives
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#one-time-migration-runbook" class="md-nav__link">
+    One-time migration runbook
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cicd-terraform-applyyml" class="md-nav__link">
+    CI/CD: terraform-apply.yml
+  </a>
+  
+    <nav class="md-nav" aria-label="CI/CD: terraform-apply.yml">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#required-repository-secrets-manual-one-time" class="md-nav__link">
+    Required repository secrets (manual, one-time)
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#security-note" class="md-nav__link">
+    Security note
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../2-help/" class="md-nav__link">
+        Help
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../print_page/" class="md-nav__link">
+        Print Site
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#where-each-state-lives" class="md-nav__link">
+    Where each state lives
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#one-time-migration-runbook" class="md-nav__link">
+    One-time migration runbook
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cicd-terraform-applyyml" class="md-nav__link">
+    CI/CD: terraform-apply.yml
+  </a>
+  
+    <nav class="md-nav" aria-label="CI/CD: terraform-apply.yml">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#required-repository-secrets-manual-one-time" class="md-nav__link">
+    Required repository secrets (manual, one-time)
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#security-note" class="md-nav__link">
+    Security note
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+    <a href="https://github.com/loic-roux-404/plateforme/edit/main/docs/12-state-cd.md" title="Edit this page" class="md-content__button md-icon">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4v-2m10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1 2.1 2.1Z"/></svg>
+    </a>
+  
+  
+
+
+
+<h1 id="terraform-state-in-s3-and-cd-alignment">Terraform state in S3 and CD alignment<a class="headerlink" href="#terraform-state-in-s3-and-cd-alignment" title="Permanent link">&para;</a></h1>
+<p>Prod (contabo) Terraform state lives in a Contabo S3 bucket so CI/CD plans
+against exactly what the operator deployed. The local environment keeps the
+on-disk backend. This page is the migration runbook and the CD secret
+contract; the configuration itself ships in <code>skeleton/terragrunt/root.hcl</code>
+and the <code>cloud/state</code> bootstrap unit.</p>
+<h2 id="where-each-state-lives">Where each state lives<a class="headerlink" href="#where-each-state-lives" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Unit</th>
+<th>Backend</th>
+<th>Key / path</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cloud/state</code> (bootstrap)</td>
+<td>local</td>
+<td><code>terragrunt/.terragrunt/prod/cloud/state/terraform.tfstate</code></td>
+</tr>
+<tr>
+<td><code>cloud/contabo</code></td>
+<td>s3</td>
+<td><code>plateforme-tfstate/prod/cloud/contabo/terraform.tfstate</code></td>
+</tr>
+<tr>
+<td><code>network/contabo</code></td>
+<td>s3</td>
+<td><code>plateforme-tfstate/prod/network/contabo/terraform.tfstate</code></td>
+</tr>
+<tr>
+<td><code>paas/contabo</code></td>
+<td>s3</td>
+<td><code>plateforme-tfstate/prod/paas/contabo/terraform.tfstate</code></td>
+</tr>
+<tr>
+<td><code>apps/contabo</code></td>
+<td>s3</td>
+<td><code>plateforme-tfstate/prod/apps/contabo/terraform.tfstate</code></td>
+</tr>
+<tr>
+<td>every <code>*/local</code> unit</td>
+<td>local</td>
+<td>unchanged</td>
+</tr>
+</tbody>
+</table>
+<p><code>cloud/state</code> creates the bucket through the existing
+<code>tf-modules-cloud/contabo-s3</code> module, so its own state must stay local: a
+bucket cannot hold the state that creates it. It is operator-only — CI never
+plans it. <code>force_destroy = false</code> keeps a destroy from deleting a bucket that
+still holds state.</p>
+<p>The backend credentials are the same <code>object_storage</code> values the cloud layer
+already decrypts from the wrapper SOPS file (<code>prod.yaml</code>). Terragrunt embeds
+them in the generated <code>backend.tf</code> (gitignored, together with the generated
+<code>provider.tf</code> of <code>cloud/state</code>). No extra local secret plumbing is needed.</p>
+<p>Locking uses the Terraform S3-native lockfile (<code>use_lockfile = true</code>,
+conditional writes — no DynamoDB on Contabo). If the endpoint ever rejects
+conditional PUTs, set <code>use_lockfile = false</code> in <code>root.hcl</code> and keep a single
+writer: the CI workflow's <code>terraform-contabo</code> concurrency group already
+serialises runs, so do not run a local apply while CI plans.</p>
+<h2 id="one-time-migration-runbook">One-time migration runbook<a class="headerlink" href="#one-time-migration-runbook" title="Permanent link">&para;</a></h2>
+<p>Run from the plateforme checkout, in this order. Each <code>init -migrate-state</code>
+copies the current local state into the bucket; the on-disk file stays as a
+pre-migration backup (it goes stale afterwards — <code>paas ssh</code> and <code>paas down</code>
+read state through terragrunt, not from the file).</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># 1. Install the new structure into the wrapper (env.hcl preserved, state untouched)</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nv">PLATFORM_DIR</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">"</span><span class="w"> </span>make<span class="w"> </span>-C<span class="w"> </span>secrets<span class="w"> </span>sync
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1"># 2. Create the state bucket (bootstrap unit, local state)</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="o">(</span><span class="nb">cd</span><span class="w"> </span>secrets<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>./paas<span class="w"> </span>tg<span class="w"> </span>cloud/state<span class="w"> </span>apply<span class="w"> </span>-auto-approve<span class="o">)</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="c1"># 3. Migrate each prod unit, dependency order</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="k">for</span><span class="w"> </span>layer<span class="w"> </span><span class="k">in</span><span class="w"> </span>cloud/contabo<span class="w"> </span>network/contabo<span class="w"> </span>paas/contabo<span class="w"> </span>apps/contabo<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">  </span><span class="o">(</span><span class="nb">cd</span><span class="w"> </span>secrets<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>./paas<span class="w"> </span>tg<span class="w"> </span><span class="s2">"</span><span class="nv">$layer</span><span class="s2">"</span><span class="w"> </span>init<span class="w"> </span>-migrate-state<span class="w"> </span>-force-copy<span class="o">)</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="k">done</span>
+</code></pre></div>
+<p><code>init -migrate-state</code> only copies when the unit's terragrunt cache dir still
+records the old local backend. If terragrunt resolved a fresh cache dir (the
+source mode changed, e.g. <code>PLATFORM_DIR</code> vs git pin), init succeeds but copies
+nothing — verify with <code>./paas tg &lt;layer&gt; state list</code>, and when it reports no
+state, push the local file explicitly:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="o">(</span><span class="nb">cd</span><span class="w"> </span>secrets<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>./paas<span class="w"> </span>tg<span class="w"> </span>&lt;layer&gt;<span class="w"> </span>state<span class="w"> </span>push<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/terragrunt/.terragrunt/prod/&lt;layer&gt;/terraform.tfstate"</span><span class="o">)</span>
+</code></pre></div>
+<p>Then continue:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># 4. Prove the migration changed nothing: every plan must be empty</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">for</span><span class="w"> </span>layer<span class="w"> </span><span class="k">in</span><span class="w"> </span>cloud/contabo<span class="w"> </span>network/contabo<span class="w"> </span>paas/contabo<span class="w"> </span>apps/contabo<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="o">(</span><span class="nb">cd</span><span class="w"> </span>secrets<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>./paas<span class="w"> </span>tg<span class="w"> </span><span class="s2">"</span><span class="nv">$layer</span><span class="s2">"</span><span class="w"> </span>plan<span class="w"> </span>-detailed-exitcode<span class="o">)</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="k">done</span>
+</code></pre></div>
+<p>Rollback: re-sync a pre-migration <code>root.hcl</code> (backend <code>local</code>) and run
+<code>./paas tg &lt;layer&gt; init -migrate-state -force-copy</code> again — the state is
+copied back from S3 to disk. Do this before deleting the bucket, and never
+delete the local backup copies until the S3 state has proven itself.</p>
+<h2 id="cicd-terraform-applyyml">CI/CD: <code>terraform-apply.yml</code><a class="headerlink" href="#cicd-terraform-applyyml" title="Permanent link">&para;</a></h2>
+<p><code>.github/workflows/terraform-apply.yml</code> (manual dispatch) checks out the
+private wrapper repo, installs terraform/terragrunt/sops with
+<code>nix profile install</code>, and applies <strong>all</strong> contabo layers in dependency order
+with one command:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>terragrunt<span class="w"> </span>--non-interactive<span class="w"> </span>run<span class="w"> </span>--all<span class="w"> </span>--filter<span class="w"> </span><span class="s1">'*/contabo'</span><span class="w"> </span>--working-dir<span class="w"> </span>terragrunt<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span>apply<span class="w"> </span>--<span class="w"> </span>-auto-approve<span class="w"> </span>-input<span class="o">=</span><span class="nb">false</span><span class="w"> </span>-lock-timeout<span class="o">=</span>120s
+</code></pre></div>
+<p>The <code>*/contabo</code> filter matches exactly the four prod units — never
+<code>cloud/state</code> (operator-only bootstrap) and never the local env. A run that
+ends with <code>Apply complete! 0 added, 0 changed, 0 destroyed</code> on every layer
+means CI state matches the deployed infrastructure. Debug failures from the
+run log (<code>gh run view --log-failed</code>). The <code>terraform-contabo</code> concurrency
+group serialises runs; do not run a local apply at the same time.</p>
+<p><code>run --all</code> parses every unit before executing anything, and dependency
+outputs are null during that discovery pass. The <code>env.hcl</code> templates
+therefore wrap every dependency-output access in <code>try(..., &lt;empty&gt;)</code>; real
+runs still fetch real outputs (a failed fetch errors at the dependency
+block, not silently). <code>mock_outputs</code> on the dependency blocks does NOT work
+here: the outputs are consumed through <code>read_terragrunt_config</code> indirection,
+which discovery does not inject mocks into.</p>
+<p>The workflow resolves modules and the <code>nix_flake</code> input from the wrapper's
+<strong>locked</strong> plateforme pin (<code>flake.lock</code>), exactly like <code>./paas</code> does — not
+from the branch the workflow file runs on. To test module changes in CI,
+bump the wrapper lock first (<code>make -C secrets update</code> after a green
+bootstrap), per the distribution contract.</p>
+<h3 id="required-repository-secrets-manual-one-time">Required repository secrets (manual, one-time)<a class="headerlink" href="#required-repository-secrets-manual-one-time" title="Permanent link">&para;</a></h3>
+<p>Set these on <code>loic-roux-404/plateforme</code>. The S3 values are the same Contabo
+credentials cms-hugo already uses (<code>object_storage</code> in the wrapper
+<code>prod.yaml</code>); secret values are write-only, so copy them by hand:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>gh<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>S3_ACCESS_KEY<span class="w"> </span>--repo<span class="w"> </span>loic-roux-404/plateforme<span class="w">   </span><span class="c1"># paste object_storage.access_key</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>gh<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>S3_SECRET_KEY<span class="w"> </span>--repo<span class="w"> </span>loic-roux-404/plateforme<span class="w">   </span><span class="c1"># paste object_storage.secret_key</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>gh<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>SOPS_AGE_KEY<span class="w"> </span>--repo<span class="w"> </span>loic-roux-404/plateforme<span class="w">    </span><span class="c1"># age key that opens prod.yaml</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>gh<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>WRAPPER_REPO_TOKEN<span class="w"> </span>--repo<span class="w"> </span>loic-roux-404/plateforme<span class="w">  </span><span class="c1"># fine-grained PAT, contents:read on org-404/secrets</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="c1"># Node deploy: the network layer SSHes to the node (nixos-rebuild) and derives the</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="c1"># age recipient from the same key; the cloud layer reads the pubkey. Use the key the</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="c1"># node already trusts (operator key for now; a dedicated CI key is the later goal).</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>gh<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>DEPLOY_SSH_PRIVATE_KEY<span class="w"> </span>--repo<span class="w"> </span>loic-roux-404/plateforme<span class="w"> </span>&lt;<span class="w"> </span>~/.ssh/id_ed25519
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="c1"># Apps: supabase-config calls mesh-only hosts; the runner joins the mesh with the</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="c1"># ephemeral CI setup key. Pipe the paas output straight in (never print it).</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="o">(</span><span class="nb">cd</span><span class="w"> </span>secrets<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>./paas<span class="w"> </span>tg<span class="w"> </span>paas/contabo<span class="w"> </span>output<span class="w"> </span>-raw<span class="w"> </span>netbird_ci_setup_key<span class="o">)</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>gh<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>NETBIRD_SETUP_KEY<span class="w"> </span>--repo<span class="w"> </span>loic-roux-404/plateforme
+</code></pre></div>
+<p>The runner installs the SSH key at <code>~/.ssh/id_ed25519</code> (the deploy's default
+<code>ssh_connection</code>) and joins NetBird before applying. Public SSH is open
+(<code>paas.user.sshGate</code> off), so the deploy reaches the node's public IP; if the gate
+is ever enabled, the deploy must dial the node over the mesh instead.</p>
+<p><strong>SOPS requirement for CD deployments:</strong> the wrapper secrets repo must carry
+<code>object_storage</code> (<code>access_key</code>, <code>secret_key</code>, <code>region</code>, <code>s3_url</code>) in
+<code>prod.yaml</code> — it is both the backend credential source and a CD requirement.
+<code>SOPS_AGE_KEY</code> should be a <strong>dedicated CI age recipient</strong> added to the
+wrapper <code>.sops.yaml</code> (then <code>sops updatekeys prod.yaml</code>), not the operator's
+personal key: a CI leak then costs one recipient rotation, not the operator
+identity.</p>
+<h3 id="security-note">Security note<a class="headerlink" href="#security-note" title="Permanent link">&para;</a></h3>
+<p>Terraform state contains every platform secret in plaintext (decrypted SOPS
+inputs, generated passwords, tokens). The Contabo S3 keys are distributed
+org-wide to consumer repo CI (<code>S3_ACCESS_KEY</code>/<code>S3_SECRET_KEY</code>), so any
+consumer CI can read the full platform state from the bucket. Prefer a
+dedicated credential scoped to the state bucket if Contabo supports it, and
+rotate the org-wide keys if that exposure is not acceptable.</p>
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    <script id="__config" type="application/json">{"base": "..", "features": ["content.code.copy", "content.action.edit"], "search": "../assets/javascripts/workers/search.e5c33ebb.min.js", "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.51d95adb.min.js"></script>
+      
+        <script src="../js/print-site.js"></script>
+      
+    
+  </body>
+</html>

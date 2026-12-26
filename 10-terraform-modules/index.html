@@ -1,0 +1,4868 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://loic-roux-404.github.io/plateforme/10-terraform-modules/">
+      
+      
+        <link rel="prev" href="../9-ai-environment/">
+      
+      
+        <link rel="next" href="../5-mesh-access/">
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.4.2, mkdocs-material-9.0.6">
+    
+    
+      
+        <title>Terraform modules - Plateforme</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.558e4712.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.2505c338.min.css">
+      
+      
+
+    
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings2.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings3.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings4.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings5.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings6.css">
+    
+      <link rel="stylesheet" href="../css/print-site.css">
+    
+      <link rel="stylesheet" href="../css/print-site-material.css">
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="" data-md-color-accent="">
+  
+    
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#terraform-modules" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Plateforme" class="md-header__button md-logo" aria-label="Plateforme" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54Z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3V6m0 5h18v2H3v-2m0 5h18v2H3v-2Z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Plateforme
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Terraform modules
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/loic-roux-404/plateforme" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81z"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Plateforme" class="md-nav__button md-logo" aria-label="Plateforme" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54Z"/></svg>
+
+    </a>
+    Plateforme
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/loic-roux-404/plateforme" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81z"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        Home
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../1-install/" class="md-nav__link">
+        Install
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../3-skeleton/" class="md-nav__link">
+        Skeleton wrapper
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../4-distribution/" class="md-nav__link">
+        Distribution
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../8-apps/" class="md-nav__link">
+        Apps
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../11-monitoring/" class="md-nav__link">
+        Monitoring
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../9-ai-environment/" class="md-nav__link">
+        AI environment
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+    
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" data-md-toggle="toc" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          Terraform modules
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        Terraform modules
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#architecture" class="md-nav__link">
+    Architecture
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#empty-placeholder-modules" class="md-nav__link">
+    Empty placeholder modules
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#leaf-module-inputs" class="md-nav__link">
+    Leaf module inputs
+  </a>
+  
+    <nav class="md-nav" aria-label="Leaf module inputs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-cloud" class="md-nav__link">
+    tf-modules-cloud
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-cloud">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-cloudcontabo" class="md-nav__link">
+    tf-modules-cloud/contabo
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-cloud/contabo">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-cloudcontabo-s3" class="md-nav__link">
+    tf-modules-cloud/contabo-s3
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-cloudgandi" class="md-nav__link">
+    tf-modules-cloud/gandi
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-cloudk3s-get-config" class="md-nav__link">
+    tf-modules-cloud/k3s-get-config
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-cloud/k3s-get-config">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_1" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-cloudlibvirt" class="md-nav__link">
+    tf-modules-cloud/libvirt
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-cloud/libvirt">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_2" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-cloudtailscale" class="md-nav__link">
+    tf-modules-cloud/tailscale
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-cloudtailscaledestroy" class="md-nav__link">
+    tf-modules-cloud/tailscale/destroy
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8s" class="md-nav__link">
+    tf-modules-k8s
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-k8s">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8scert-manager" class="md-nav__link">
+    tf-modules-k8s/cert-manager
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8sci-rbac" class="md-nav__link">
+    tf-modules-k8s/ci-rbac
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8scluster-infos" class="md-nav__link">
+    tf-modules-k8s/cluster-infos
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8sdex" class="md-nav__link">
+    tf-modules-k8s/dex
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8sheadlamp" class="md-nav__link">
+    tf-modules-k8s/headlamp
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8sinternal-ca" class="md-nav__link">
+    tf-modules-k8s/internal-ca
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8slonghorn" class="md-nav__link">
+    tf-modules-k8s/longhorn
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8smetrics-server" class="md-nav__link">
+    tf-modules-k8s/metrics-server
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8snetbird" class="md-nav__link">
+    tf-modules-k8s/netbird
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8snetbird-proxy" class="md-nav__link">
+    tf-modules-k8s/netbird-proxy
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-nix" class="md-nav__link">
+    tf-modules-nix
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-nix">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-nixdeploy" class="md-nav__link">
+    tf-modules-nix/deploy
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-nix/deploy">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_3" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-services" class="md-nav__link">
+    tf-modules-services
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-services">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-serviceslistmonk" class="md-nav__link">
+    tf-modules-services/listmonk
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-serviceslitellm" class="md-nav__link">
+    tf-modules-services/litellm
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-servicesmongodb" class="md-nav__link">
+    tf-modules-services/mongodb
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-servicesn8n" class="md-nav__link">
+    tf-modules-services/n8n
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-services/n8n">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_4" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-servicesplaywright-mcp" class="md-nav__link">
+    tf-modules-services/playwright-mcp
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-servicespostgres" class="md-nav__link">
+    tf-modules-services/postgres
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-servicessmtp-relay" class="md-nav__link">
+    tf-modules-services/smtp-relay
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-services/smtp-relay">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_5" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-servicessupabase" class="md-nav__link">
+    tf-modules-services/supabase
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-services/supabase">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_6" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-servicessupabase-config" class="md-nav__link">
+    tf-modules-services/supabase-config
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-servicesvalkey" class="md-nav__link">
+    tf-modules-services/valkey
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-serviceswindmill" class="md-nav__link">
+    tf-modules-services/windmill
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-services/windmill">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_7" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-github" class="md-nav__link">
+    tf-modules-github
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-github">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-githubrepos-config" class="md-nav__link">
+    tf-modules-github/repos-config
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-github/repos-config">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_8" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-githubteam" class="md-nav__link">
+    tf-modules-github/team
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-github/team">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_9" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#composition-root-inputs" class="md-nav__link">
+    Composition root inputs
+  </a>
+  
+    <nav class="md-nav" aria-label="Composition root inputs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tf-root-network" class="md-nav__link">
+    tf-root-network
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-root-network">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_10" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-root-paas" class="md-nav__link">
+    tf-root-paas
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-root-paas">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_11" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-root-apps" class="md-nav__link">
+    tf-root-apps
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-root-apps">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_12" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#generation-coverage" class="md-nav__link">
+    Generation coverage
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../5-mesh-access/" class="md-nav__link">
+        NetBird admin access
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../6-nix-options/" class="md-nav__link">
+        Nix options
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../7-ci-access/" class="md-nav__link">
+        CI access
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../12-state-cd/" class="md-nav__link">
+        State & CD
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../2-help/" class="md-nav__link">
+        Help
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../print_page/" class="md-nav__link">
+        Print Site
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#architecture" class="md-nav__link">
+    Architecture
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#empty-placeholder-modules" class="md-nav__link">
+    Empty placeholder modules
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#leaf-module-inputs" class="md-nav__link">
+    Leaf module inputs
+  </a>
+  
+    <nav class="md-nav" aria-label="Leaf module inputs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-cloud" class="md-nav__link">
+    tf-modules-cloud
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-cloud">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-cloudcontabo" class="md-nav__link">
+    tf-modules-cloud/contabo
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-cloud/contabo">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-cloudcontabo-s3" class="md-nav__link">
+    tf-modules-cloud/contabo-s3
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-cloudgandi" class="md-nav__link">
+    tf-modules-cloud/gandi
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-cloudk3s-get-config" class="md-nav__link">
+    tf-modules-cloud/k3s-get-config
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-cloud/k3s-get-config">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_1" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-cloudlibvirt" class="md-nav__link">
+    tf-modules-cloud/libvirt
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-cloud/libvirt">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_2" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-cloudtailscale" class="md-nav__link">
+    tf-modules-cloud/tailscale
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-cloudtailscaledestroy" class="md-nav__link">
+    tf-modules-cloud/tailscale/destroy
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8s" class="md-nav__link">
+    tf-modules-k8s
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-k8s">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8scert-manager" class="md-nav__link">
+    tf-modules-k8s/cert-manager
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8sci-rbac" class="md-nav__link">
+    tf-modules-k8s/ci-rbac
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8scluster-infos" class="md-nav__link">
+    tf-modules-k8s/cluster-infos
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8sdex" class="md-nav__link">
+    tf-modules-k8s/dex
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8sheadlamp" class="md-nav__link">
+    tf-modules-k8s/headlamp
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8sinternal-ca" class="md-nav__link">
+    tf-modules-k8s/internal-ca
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8slonghorn" class="md-nav__link">
+    tf-modules-k8s/longhorn
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8smetrics-server" class="md-nav__link">
+    tf-modules-k8s/metrics-server
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8snetbird" class="md-nav__link">
+    tf-modules-k8s/netbird
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-k8snetbird-proxy" class="md-nav__link">
+    tf-modules-k8s/netbird-proxy
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-nix" class="md-nav__link">
+    tf-modules-nix
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-nix">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-nixdeploy" class="md-nav__link">
+    tf-modules-nix/deploy
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-nix/deploy">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_3" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-services" class="md-nav__link">
+    tf-modules-services
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-services">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-serviceslistmonk" class="md-nav__link">
+    tf-modules-services/listmonk
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-serviceslitellm" class="md-nav__link">
+    tf-modules-services/litellm
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-servicesmongodb" class="md-nav__link">
+    tf-modules-services/mongodb
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-servicesn8n" class="md-nav__link">
+    tf-modules-services/n8n
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-services/n8n">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_4" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-servicesplaywright-mcp" class="md-nav__link">
+    tf-modules-services/playwright-mcp
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-servicespostgres" class="md-nav__link">
+    tf-modules-services/postgres
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-servicessmtp-relay" class="md-nav__link">
+    tf-modules-services/smtp-relay
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-services/smtp-relay">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_5" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-servicessupabase" class="md-nav__link">
+    tf-modules-services/supabase
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-services/supabase">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_6" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-servicessupabase-config" class="md-nav__link">
+    tf-modules-services/supabase-config
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-servicesvalkey" class="md-nav__link">
+    tf-modules-services/valkey
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-serviceswindmill" class="md-nav__link">
+    tf-modules-services/windmill
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-services/windmill">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_7" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-github" class="md-nav__link">
+    tf-modules-github
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-github">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-githubrepos-config" class="md-nav__link">
+    tf-modules-github/repos-config
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-github/repos-config">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_8" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-modules-githubteam" class="md-nav__link">
+    tf-modules-github/team
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-modules-github/team">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_9" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#composition-root-inputs" class="md-nav__link">
+    Composition root inputs
+  </a>
+  
+    <nav class="md-nav" aria-label="Composition root inputs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tf-root-network" class="md-nav__link">
+    tf-root-network
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-root-network">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_10" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-root-paas" class="md-nav__link">
+    tf-root-paas
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-root-paas">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_11" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tf-root-apps" class="md-nav__link">
+    tf-root-apps
+  </a>
+  
+    <nav class="md-nav" aria-label="tf-root-apps">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#structured-and-multiline-defaults_12" class="md-nav__link">
+    Structured and multiline defaults
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#generation-coverage" class="md-nav__link">
+    Generation coverage
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+    <a href="https://github.com/loic-roux-404/plateforme/edit/main/docs/10-terraform-modules.md" title="Edit this page" class="md-content__button md-icon">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4v-2m10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1 2.1 2.1Z"/></svg>
+    </a>
+  
+  
+
+
+
+<!-- GENERATED BY scripts/generate-terraform-modules-docs.py; DO NOT EDIT. -->
+<h1 id="terraform-modules">Terraform modules<a class="headerlink" href="#terraform-modules" title="Permanent link">&para;</a></h1>
+<p>Generated from Terraform source with <code>terraform-docs json</code>. Inputs are sorted by name;
+defaults are JSON values. Structured and multiline defaults follow their module table in full.
+Sensitive flags come directly from the validated source <code>variable</code> blocks.</p>
+<p>Regenerate or check from the repository root:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>nix<span class="w"> </span>shell<span class="w"> </span>nixpkgs#terraform-docs<span class="w"> </span>nixpkgs#python3<span class="w"> </span>-c<span class="w"> </span>python3<span class="w"> </span>scripts/generate-terraform-modules-docs.py
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>nix<span class="w"> </span>shell<span class="w"> </span>nixpkgs#terraform-docs<span class="w"> </span>nixpkgs#python3<span class="w"> </span>-c<span class="w"> </span>python3<span class="w"> </span>scripts/generate-terraform-modules-docs.py<span class="w"> </span>--check
+</code></pre></div>
+<h2 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">&para;</a></h2>
+<p>Arrows are actual <code>module</code> block <code>source</code> references in composition roots and leaf modules.
+The cloud layer has no <code>tf-root-cloud</code>: Terragrunt instantiates its modules directly.</p>
+<pre class="mermaid"><code>flowchart TD
+  subgraph layer_cloud["Layer 1 - cloud"]
+    n12["tf-modules-cloud/contabo"]
+    n13["tf-modules-cloud/contabo-s3"]
+    n14["tf-modules-cloud/gandi"]
+    n15["tf-modules-cloud/k3s-get-config"]
+    n16["tf-modules-cloud/libvirt"]
+    n17["tf-modules-cloud/tailscale"]
+    n18["tf-modules-cloud/tailscale/destroy"]
+  end
+  subgraph layer_network["Layer 2 - network"]
+    n19["tf-modules-nix/deploy"]
+    n20["tf-root-network"]
+  end
+  subgraph layer_paas["Layer 3 - paas"]
+    n21["tf-modules-github/repos-config"]
+    n22["tf-modules-github/team"]
+    n23["tf-modules-k8s/cert-manager"]
+    n24["tf-modules-k8s/ci-rbac"]
+    n25["tf-modules-k8s/cluster-infos"]
+    n26["tf-modules-k8s/dex"]
+    n27["tf-modules-k8s/headlamp"]
+    n28["tf-modules-k8s/internal-ca"]
+    n29["tf-modules-k8s/longhorn"]
+    n30["tf-modules-k8s/metrics-server"]
+    n31["tf-modules-k8s/netbird"]
+    n32["tf-modules-k8s/netbird-proxy"]
+    n33["tf-root-paas"]
+  end
+  subgraph layer_apps["Layer 4 - apps"]
+    n0["tf-modules-services/listmonk"]
+    n1["tf-modules-services/litellm"]
+    n2["tf-modules-services/mongodb"]
+    n3["tf-modules-services/n8n"]
+    n4["tf-modules-services/playwright-mcp"]
+    n5["tf-modules-services/postgres"]
+    n6["tf-modules-services/smtp-relay"]
+    n7["tf-modules-services/supabase"]
+    n8["tf-modules-services/supabase-config"]
+    n9["tf-modules-services/valkey"]
+    n10["tf-modules-services/windmill"]
+    n11["tf-root-apps"]
+  end
+  n31 --&gt;|netbird_proxy| n32
+  n0 --&gt;|gotrue_postgres| n5
+  n3 --&gt;|n8n_postgres| n5
+  n3 --&gt;|valkey| n9
+  n10 --&gt;|windmill_postgres| n5
+  n20 --&gt;|deploy| n19
+  n20 --&gt;|gandi_domain| n14
+  n20 --&gt;|k3s_get_config| n15
+  n33 --&gt;|cert_manager| n23
+  n33 --&gt;|ci_rbac| n24
+  n33 --&gt;|cluster_infos| n25
+  n33 --&gt;|contabo_s3| n13
+  n33 --&gt;|contabo_s3_longhorn| n13
+  n33 --&gt;|dex| n26
+  n33 --&gt;|github_apps| n22
+  n33 --&gt;|github_ops| n22
+  n33 --&gt;|github_org_repos_config| n21
+  n33 --&gt;|headlamp| n27
+  n33 --&gt;|internal_ca| n28
+  n33 --&gt;|longhorn| n29
+  n33 --&gt;|netbird| n31
+  n11 --&gt;|litellm| n1
+  n11 --&gt;|mail-relay| n6
+  n11 --&gt;|n8n| n3
+  n11 --&gt;|playwright_mcp| n4
+  n11 --&gt;|supabase| n7
+  n11 --&gt;|supabase_config| n8
+  n11 --&gt;|windmill| n10</code></pre>
+<h2 id="empty-placeholder-modules">Empty placeholder modules<a class="headerlink" href="#empty-placeholder-modules" title="Permanent link">&para;</a></h2>
+<p>These directories contain no non-empty Terraform module. They have no options to document.</p>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tf-modules-monitoring/grafana</code></td>
+<td>Only zero-byte Terraform files; no inputs declared.</td>
+</tr>
+<tr>
+<td><code>tf-modules-monitoring/loki</code></td>
+<td>Only zero-byte Terraform files; no inputs declared.</td>
+</tr>
+<tr>
+<td><code>tf-modules-monitoring/victoria</code></td>
+<td>Only zero-byte Terraform files; no inputs declared.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="leaf-module-inputs">Leaf module inputs<a class="headerlink" href="#leaf-module-inputs" title="Permanent link">&para;</a></h2>
+<h3 id="tf-modules-cloud"><code>tf-modules-cloud</code><a class="headerlink" href="#tf-modules-cloud" title="Permanent link">&para;</a></h3>
+<h4 id="tf-modules-cloudcontabo"><code>tf-modules-cloud/contabo</code><a class="headerlink" href="#tf-modules-cloudcontabo" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>8</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>contabo_credentials</code></td>
+<td><em>No description provided.</em></td>
+<td><code>object({<br>    oauth2_client_id     = string<br>    oauth2_client_secret = string<br>    oauth2_user          = string<br>    oauth2_pass          = string<br>  })</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>contabo_instance</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>image_url_format</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"https://github.com/loic-roux-404/plateforme/releases/download/nixos-%s/nixos.qcow2"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>image_version</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"stable"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>node_hostname</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>object_storage</code></td>
+<td><em>No description provided.</em></td>
+<td><code>object({<br>    access_key = string<br>    secret_key = string<br>  })</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>object_storage_id</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>ssh_connection</code></td>
+<td><em>No description provided.</em></td>
+<td><code>object({<br>    user        = string<br>    public_key  = string<br>    private_key = string<br>  })</code></td>
+<td>No</td>
+<td><a href="#tf-modules-cloud-contabo-ssh_connection-default">Structured value</a></td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<h5 id="structured-and-multiline-defaults">Structured and multiline defaults<a class="headerlink" href="#structured-and-multiline-defaults" title="Permanent link">&para;</a></h5>
+<p><a id="tf-modules-cloud-contabo-ssh_connection-default"></a></p>
+<p><strong><code>ssh_connection</code></strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">{</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">"private_key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"~/.ssh/id_ed25519"</span><span class="p">,</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">"public_key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"~/.ssh/id_ed25519.pub"</span><span class="p">,</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">"user"</span><span class="p">:</span><span class="w"> </span><span class="s2">"admin"</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="p">}</span>
+</code></pre></div>
+<h4 id="tf-modules-cloudcontabo-s3"><code>tf-modules-cloud/contabo-s3</code><a class="headerlink" href="#tf-modules-cloudcontabo-s3" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>3</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>bucket_name</code></td>
+<td>S3 bucket name (must be lowercase, 3-63 chars, DNS-compliant, globally unique on Contabo)</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>force_destroy</code></td>
+<td>Allow bucket deletion even when it contains objects</td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>false</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>tags</code></td>
+<td>Tags applied to the bucket</td>
+<td><code>map(string)</code></td>
+<td>No</td>
+<td><code>{}</code></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h4 id="tf-modules-cloudgandi"><code>tf-modules-cloud/gandi</code><a class="headerlink" href="#tf-modules-cloudgandi" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>3</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>domain</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>gandi_token</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>target_ip</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h4 id="tf-modules-cloudk3s-get-config"><code>tf-modules-cloud/k3s-get-config</code><a class="headerlink" href="#tf-modules-cloudk3s-get-config" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>6</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>api_endpoint</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>context_cluster_name</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"default"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>context_user_name</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"default"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>node_hostname</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>remote_k3s_config_location</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"/etc/rancher/rke2/rke2.yaml"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>ssh_connection</code></td>
+<td><em>No description provided.</em></td>
+<td><code>object({<br>    user        = string<br>    public_key  = string<br>    private_key = string<br>  })</code></td>
+<td>No</td>
+<td><a href="#tf-modules-cloud-k3s-get-config-ssh_connection-default">Structured value</a></td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<h5 id="structured-and-multiline-defaults_1">Structured and multiline defaults<a class="headerlink" href="#structured-and-multiline-defaults_1" title="Permanent link">&para;</a></h5>
+<p><a id="tf-modules-cloud-k3s-get-config-ssh_connection-default"></a></p>
+<p><strong><code>ssh_connection</code></strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p">{</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">"private_key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"~/.ssh/id_ed25519"</span><span class="p">,</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">"public_key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"~/.ssh/id_ed25519.pub"</span><span class="p">,</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="nt">"user"</span><span class="p">:</span><span class="w"> </span><span class="s2">"admin"</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="p">}</span>
+</code></pre></div>
+<h4 id="tf-modules-cloudlibvirt"><code>tf-modules-cloud/libvirt</code><a class="headerlink" href="#tf-modules-cloudlibvirt" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>9</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>arch</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"x86_64"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>darwin</code></td>
+<td><em>No description provided.</em></td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>true</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>disk_size_gib</code></td>
+<td>Worker disk size in GiB. Guard rail: the qcow2 lives on the macOS host disk — raising this fills the laptop. Fix disk pressure by pruning VM images, not by growing the disk.</td>
+<td><code>number</code></td>
+<td>No</td>
+<td><code>24</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>libvirt_pool_path</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"/var/lib/libvirt-pools/kube-paas-pool"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>libvirt_qcow_source</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"result/nixos.qcow2"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>mac</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"de:ad:be:ef:0:1"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>node_hostname</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"localhost-0"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>ssh_connection</code></td>
+<td>values for the ssh connection</td>
+<td><code>object({<br>    private_key = string<br>    user        = string<br>  })</code></td>
+<td>No</td>
+<td><a href="#tf-modules-cloud-libvirt-ssh_connection-default">Structured value</a></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>vm_size</code></td>
+<td>vm size in MB</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"16G"</code></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h5 id="structured-and-multiline-defaults_2">Structured and multiline defaults<a class="headerlink" href="#structured-and-multiline-defaults_2" title="Permanent link">&para;</a></h5>
+<p><a id="tf-modules-cloud-libvirt-ssh_connection-default"></a></p>
+<p><strong><code>ssh_connection</code></strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="p">{</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">"private_key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"~/.ssh/id_ed25519"</span><span class="p">,</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span><span class="nt">"user"</span><span class="p">:</span><span class="w"> </span><span class="s2">"admin"</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="p">}</span>
+</code></pre></div>
+<h4 id="tf-modules-cloudtailscale"><code>tf-modules-cloud/tailscale</code><a class="headerlink" href="#tf-modules-cloudtailscale" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>7</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>node_hostname</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>node_id</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>node_ip</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>tailscale_oauth_client</code></td>
+<td><em>No description provided.</em></td>
+<td><code>object({<br>    id     = string<br>    secret = string<br>  })</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>tailscale_tailnet</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>tailscale_trusted_device</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>trusted_ssh_user</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"admin"</code></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h4 id="tf-modules-cloudtailscaledestroy"><code>tf-modules-cloud/tailscale/destroy</code><a class="headerlink" href="#tf-modules-cloudtailscaledestroy" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>3</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>node_hostname</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>tailscale_oauth_client</code></td>
+<td><em>No description provided.</em></td>
+<td><code>object({<br>    id     = string<br>    secret = string<br>  })</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>tailscale_tailnet</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tf-modules-k8s"><code>tf-modules-k8s</code><a class="headerlink" href="#tf-modules-k8s" title="Permanent link">&para;</a></h3>
+<h4 id="tf-modules-k8scert-manager"><code>tf-modules-k8s/cert-manager</code><a class="headerlink" href="#tf-modules-k8scert-manager" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>6</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cert_manager_acme_url</code></td>
+<td>The url of the acme server</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>cert_manager_email</code></td>
+<td>The email to use for the letsencrypt account</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"test@k3s.test"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>cert_manager_namespace</code></td>
+<td>The namespace to install cert-manager into</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"cert-manager"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>internal_acme_ca_content</code></td>
+<td>value of the acme ca cert</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>k8s_ingress_class</code></td>
+<td>The ingress class to use for cert-manager</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"nginx"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>letsencrypt_env</code></td>
+<td>Environment to use for letsencrypt</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"local"</code></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h4 id="tf-modules-k8sci-rbac"><code>tf-modules-k8s/ci-rbac</code><a class="headerlink" href="#tf-modules-k8sci-rbac" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>4</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>create_namespaces</code></td>
+<td>Create the namespaces that do not exist yet instead of failing.</td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>true</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>namespaces</code></td>
+<td>Namespaces CI must be able to deploy into. Missing ones are created when create_namespaces is true.</td>
+<td><code>list(string)</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>role_name</code></td>
+<td>Name of the aggregated (extended edit) ClusterRole created by this module.</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"ci-edit"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>subjects</code></td>
+<td>RBAC subjects (e.g. the Dex user for GitHub Actions) granted the CI roles.</td>
+<td><code>list(object({<br>    kind      = string<br>    name      = string<br>    api_group = optional(string)<br>    namespace = optional(string)<br>  }))</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h4 id="tf-modules-k8scluster-infos"><code>tf-modules-k8s/cluster-infos</code><a class="headerlink" href="#tf-modules-k8scluster-infos" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>1</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>label_selector</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"rke2-ingress-nginx"</code></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h4 id="tf-modules-k8sdex"><code>tf-modules-k8s/dex</code><a class="headerlink" href="#tf-modules-k8sdex" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>11</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cert_manager_cluster_issuer</code></td>
+<td>value of the cert-manager cluster issuer</td>
+<td><code>any</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>dex_extra_volume_mounts</code></td>
+<td><em>No description provided.</em></td>
+<td><code>list(object({<br>    name      = string<br>    mountPath = string<br>    readOnly  = bool<br>  }))</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>dex_extra_volumes</code></td>
+<td><em>No description provided.</em></td>
+<td><code>list(object({<br>    name = string<br>    configMap = object({<br>      name = string<br>    })<br>  }))</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>dex_github_orgs</code></td>
+<td>Github Orgs for Dex OIDC Connector</td>
+<td><code>list(object({<br>    name  = string<br>    teams = list(string)<br>  }))</code></td>
+<td>No</td>
+<td><code>[]</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>dex_hostname</code></td>
+<td>Hostname for DEX</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>dex_namespace</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"dex"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>enable_github_connector</code></td>
+<td>Render the GitHub identity-provider connector. Local env disables it (no real org behind the wrapper); static clients + the github-actions oidc connector stay.</td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>true</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_client_id</code></td>
+<td>GitHub client ID for DEX</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_client_secret</code></td>
+<td>GitHub client secret for DEX</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>k8s_ingress_class</code></td>
+<td>ingress class</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"nginx"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>static_clients</code></td>
+<td><em>No description provided.</em></td>
+<td><code>list(object({<br>    id           = string<br>    redirectURIs = list(string)<br>    name         = string<br>    secret       = string<br>    public       = bool<br>  }))</code></td>
+<td>No</td>
+<td><code>[]</code></td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<h4 id="tf-modules-k8sheadlamp"><code>tf-modules-k8s/headlamp</code><a class="headerlink" href="#tf-modules-k8sheadlamp" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>1</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>chart_version</code></td>
+<td>Headlamp helm chart version (https://kubernetes-sigs.github.io/headlamp/).</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"0.47.0"</code></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h4 id="tf-modules-k8sinternal-ca"><code>tf-modules-k8s/internal-ca</code><a class="headerlink" href="#tf-modules-k8sinternal-ca" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>2</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ingress_controller_ip</code></td>
+<td>value of the ingress load balancer IP</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>ingress_hosts_internals</code></td>
+<td>Ingress Hosts Internals</td>
+<td><code>list(string)</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h4 id="tf-modules-k8slonghorn"><code>tf-modules-k8s/longhorn</code><a class="headerlink" href="#tf-modules-k8slonghorn" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>6</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>backup_bucket</code></td>
+<td>S3 bucket name used as the Longhorn backup target</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>longhorn_csi_replicas</code></td>
+<td>Replica counts for Longhorn CSI components</td>
+<td><code>object({<br>    attacher    = optional(number, 1)<br>    provisioner = optional(number, 1)<br>    resizer     = optional(number, 1)<br>    snapshotter = optional(number, 1)<br>  })</code></td>
+<td>No</td>
+<td><code>{}</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>longhorn_default_replica_count</code></td>
+<td>Default replica count for Longhorn volumes and storage class</td>
+<td><code>number</code></td>
+<td>No</td>
+<td><code>1</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>longhorn_ui_replicas</code></td>
+<td>Replica count for the Longhorn UI</td>
+<td><code>number</code></td>
+<td>No</td>
+<td><code>1</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>object_storage</code></td>
+<td>S3 object storage configuration for Longhorn backups</td>
+<td><code>object({<br>    access_key = string<br>    secret_key = string<br>    s3_url     = string<br>    region     = optional(string, "eu2")<br>  })</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>storage_minimal_available_percentage</code></td>
+<td>Free-disk percentage below which Longhorn stops scheduling replicas on a disk</td>
+<td><code>number</code></td>
+<td>No</td>
+<td><code>25</code></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h4 id="tf-modules-k8smetrics-server"><code>tf-modules-k8s/metrics-server</code><a class="headerlink" href="#tf-modules-k8smetrics-server" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>2</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>insecure_skip_tls_verify</code></td>
+<td><em>No description provided.</em></td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>true</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>metrics_server_version</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"7.4.12"</code></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h4 id="tf-modules-k8snetbird"><code>tf-modules-k8s/netbird</code><a class="headerlink" href="#tf-modules-k8snetbird" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>10</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>admin_services</code></td>
+<td>Admin surfaces to front as NetBird-Only reverse-proxy services, keyed by<br>subdomain. host/port is the direct upstream (ClusterIP DNS name or the<br>node's flannel.1 address); ui_port adds a /pairing/ target with prefix<br>stripping. access picks the gate: "all" = built-in All group (any mesh<br>peer), "ops_ci" = ops + ci groups, "ops" = ops only (node-hosted upstreams).</td>
+<td><code>map(object({<br>    host    = string<br>    port    = number<br>    ui_port = optional(number)<br>    access  = optional(string, "ops_ci")<br>  }))</code></td>
+<td>No</td>
+<td><code>{}</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>base_domain</code></td>
+<td>PaaS base domain: the mesh zone is mesh.&lt;base_domain&gt;, the proxy token is named byop-&lt;base_domain&gt;.</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>ci_group</code></td>
+<td>Existing NetBird group assigned to peers created by the CI setup key.</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"ci"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>ci_rotation_hours</code></td>
+<td>Rotate the CI setup key on the next apply after this many hours. Must stay below the 24-hour key lifetime.</td>
+<td><code>number</code></td>
+<td>No</td>
+<td><code>12</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>enabled</code></td>
+<td>Create the NetBird account resources and the BYOP proxy pod. The caller keeps the enable_mesh gate and the API-token validation; the netbird/restful providers are configured at the root.</td>
+<td><code>bool</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>issuer_name</code></td>
+<td>cert-manager ClusterIssuer that issues the proxy certificate. Passing the cert-manager module output also orders the certificate behind the issuer install.</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>node_hostname</code></td>
+<td>OS hostname of the node = its NetBird peer name (kube.mesh A record lookup).</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>ops_group</code></td>
+<td>NetBird group of operator peers: mesh-zone distribution and reverse-proxy access group.</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"ops"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>ops_peer_names</code></td>
+<td>Machine names (NetBird peer name = OS hostname by default) resolved to<br>peer ids at plan time and managed into the ops group. Each name must<br>match exactly one peer: 0 = device not enrolled or renamed, &gt;1 = stale<br>duplicate peers from a reinstall (clean the dashboard). A hostname<br>change breaks the lookup — update the list.</td>
+<td><code>list(string)</code></td>
+<td>No</td>
+<td><code>[]</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>ops_peers</code></td>
+<td>Peer ids managed into the ops group (escape hatch for peers whose name is not unique). Prefer ops_peer_names; CI peers join ci via the setup key.</td>
+<td><code>list(string)</code></td>
+<td>No</td>
+<td><code>[]</code></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h4 id="tf-modules-k8snetbird-proxy"><code>tf-modules-k8s/netbird-proxy</code><a class="headerlink" href="#tf-modules-k8snetbird-proxy" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>7</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>certificate_dns_names</code></td>
+<td>SANs of the proxy TLS certificate (one multi-SAN cert in static mode). Must cover every admin service domain.</td>
+<td><code>list(string)</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>domain</code></td>
+<td>NB_PROXY_DOMAIN: base domain of the account cluster. Built-in service domains are {sub}.{domain}; no CNAME verification.</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>image</code></td>
+<td>Reverse-proxy image. shortcut: latest tracks the beta; pin a digest once the migration is green.</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"netbirdio/reverse-proxy:latest"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>issuer_name</code></td>
+<td>cert-manager ClusterIssuer that issues the proxy certificate (pebble locally, Let's Encrypt in prod)</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"letsencrypt-acme-issuer"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>management_address</code></td>
+<td>NetBird management gRPC address (Cloud default)</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"https://api.netbird.io:443"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>namespace</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"netbird"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>proxy_token</code></td>
+<td>BYOP proxy token plain_token from restful_operation.proxy_token (POST response; the operation never reads back, so the value persists in state).</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tf-modules-nix"><code>tf-modules-nix</code><a class="headerlink" href="#tf-modules-nix" title="Permanent link">&para;</a></h3>
+<h4 id="tf-modules-nixdeploy"><code>tf-modules-nix/deploy</code><a class="headerlink" href="#tf-modules-nixdeploy" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>10</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>config</code></td>
+<td><em>No description provided.</em></td>
+<td><code>map(string)</code></td>
+<td>No</td>
+<td><code>{}</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>k3s_server_addr</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>null</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>nix_flake</code></td>
+<td>Flake URI for the NixOS configuration to deploy<br><br>The flake URI needs to be suitable for <code>nixos-rebuild</code>, meaning that you<br>should not include <code>nixosConfigurations</code> in the attribute path of the flake<br>URI.  For example, if your NixOS configuration were actually stored at<br><code>.#nixosConfigurations.machine</code> within your flake then the flake URI that<br><code>nixos-rebuild</code> would expect is actually <code>.#machine</code>.</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>".#deploy"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>nix_flake_reset</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>null</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>nix_rebuild_arguments</code></td>
+<td><em>No description provided.</em></td>
+<td><code>list(string)</code></td>
+<td>No</td>
+<td><a href="#tf-modules-nix-deploy-nix_rebuild_arguments-default">Structured value</a></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>nix_ssh_options</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>nixos_transient_secrets</code></td>
+<td><em>No description provided.</em></td>
+<td><code>map(string)</code></td>
+<td>No</td>
+<td><code>{}</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>node_address</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>node_id</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>ssh_connection</code></td>
+<td><em>No description provided.</em></td>
+<td><code>object({<br>    public_key  = string<br>    private_key = string<br>    user        = string<br>  })</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<h5 id="structured-and-multiline-defaults_3">Structured and multiline defaults<a class="headerlink" href="#structured-and-multiline-defaults_3" title="Permanent link">&para;</a></h5>
+<p><a id="tf-modules-nix-deploy-nix_rebuild_arguments-default"></a></p>
+<p><strong><code>nix_rebuild_arguments</code></strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">[</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="s2">"--sudo"</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="p">]</span>
+</code></pre></div>
+<h3 id="tf-modules-services"><code>tf-modules-services</code><a class="headerlink" href="#tf-modules-services" title="Permanent link">&para;</a></h3>
+<h4 id="tf-modules-serviceslistmonk"><code>tf-modules-services/listmonk</code><a class="headerlink" href="#tf-modules-serviceslistmonk" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>10</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cert_manager_cluster_issuer</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>chart_version</code></td>
+<td>Version du Helm chart</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"0.1.12"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>domain</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>ingress_annotations</code></td>
+<td>nginx-ingress annotations gating the admin Ingress (the NetBird mesh source-range allowlist)</td>
+<td><code>map(string)</code></td>
+<td>No</td>
+<td><code>{}</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>k8s_ingress_class</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"nginx"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>listmonk_smtp_main_host</code></td>
+<td>SMTP server host</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"smtp.gmail.com"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>listmonk_smtp_main_password</code></td>
+<td>SMTP password</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>listmonk_smtp_main_port</code></td>
+<td>SMTP port (587 or 465)</td>
+<td><code>number</code></td>
+<td>No</td>
+<td><code>587</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>listmonk_smtp_main_username</code></td>
+<td>SMTP username</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>namespace</code></td>
+<td>Namespace pour Listmonk</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"listmonk"</code></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h4 id="tf-modules-serviceslitellm"><code>tf-modules-services/litellm</code><a class="headerlink" href="#tf-modules-serviceslitellm" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>7</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>alibaba_token_api_key</code></td>
+<td>Alibaba token plan API key (top-level SOPS env YAML key)</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>image</code></td>
+<td>Gateway image built from nixpkgs/litellm-gateway.nix; CI (.github/workflows/litellm-image.yml) keeps only the latest tag.</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"ghcr.io/loic-roux-404/plateforme/litellm:latest"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>mesh_host</code></td>
+<td>Gateway host inside the mesh zone (required: no public ingress). Served by the NetBird reverse proxy (paas layer); every LLM route still authenticates with the generated master key.</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>opencode_api_key</code></td>
+<td>OpenCode Zen API key (top-level SOPS env YAML key, same name as darwin.yaml)</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>registry_password</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>registry_username</code></td>
+<td>GHCR pull credentials for the (private) gateway package. Same credentials the root already uses for ghcr OCI helm registries. Empty = no pull secret (works only if the package is public).</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>zai_api_key</code></td>
+<td>Z.ai coding plan API key (top-level SOPS env YAML key)</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<h4 id="tf-modules-servicesmongodb"><code>tf-modules-services/mongodb</code><a class="headerlink" href="#tf-modules-servicesmongodb" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>8</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>chart_version</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"20.0.20"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>mongodb_persistence_size</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"512Mi"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>mongodb_resource_preset</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"small"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>mongodb_storage_class</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"local-path"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"mongodb"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>namespace</code></td>
+<td>Namespace where MongoDB will be deployed</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>replica_count</code></td>
+<td><em>No description provided.</em></td>
+<td><code>number</code></td>
+<td>No</td>
+<td><code>1</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>replicaset</code></td>
+<td>Force replicaset architecture even with replica_count 1 (MongoDB change streams need a replicaset)</td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>false</code></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h4 id="tf-modules-servicesn8n"><code>tf-modules-services/n8n</code><a class="headerlink" href="#tf-modules-servicesn8n" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>11</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cert_manager_cluster_issuer</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>k8s_ingress_class</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"nginx"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>mesh_host</code></td>
+<td>Admin UI host inside the mesh zone (required: the editor is never public). Served by the NetBird reverse proxy; pins editorBaseUrl.</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>n8n_hostname</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>n8n_persistence_size</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"128Mi"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>n8n_resources</code></td>
+<td>CPU/memory requests and limits for the n8n main node</td>
+<td><code>object({<br>    requests = optional(object({<br>      cpu    = optional(string)<br>      memory = optional(string)<br>    }))<br>    limits = optional(object({<br>      cpu    = optional(string)<br>      memory = optional(string)<br>    }))<br>  })</code></td>
+<td>No</td>
+<td><a href="#tf-modules-services-n8n-n8n_resources-default">Structured value</a></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>n8n_version</code></td>
+<td>community-charts/n8n chart version — see https://artifacthub.io/packages/helm/community-charts/n8n</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"1.24.43"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>postgres_persistence_size</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"512Mi"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>public_paths</code></td>
+<td>Paths kept on the public host when mesh_host is set (webhooks/forms carry their own auth)</td>
+<td><code>list(string)</code></td>
+<td>No</td>
+<td><a href="#tf-modules-services-n8n-public_paths-default">Structured value</a></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>storage_class</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"local-path"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>valkey_persistence_size</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"256Mi"</code></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h5 id="structured-and-multiline-defaults_4">Structured and multiline defaults<a class="headerlink" href="#structured-and-multiline-defaults_4" title="Permanent link">&para;</a></h5>
+<p><a id="tf-modules-services-n8n-n8n_resources-default"></a></p>
+<p><strong><code>n8n_resources</code></strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="p">{</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nt">"limits"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="nt">"cpu"</span><span class="p">:</span><span class="w"> </span><span class="s2">"500m"</span><span class="p">,</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="nt">"memory"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1536Mi"</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span><span class="p">},</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">  </span><span class="nt">"requests"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">    </span><span class="nt">"cpu"</span><span class="p">:</span><span class="w"> </span><span class="s2">"100m"</span><span class="p">,</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">    </span><span class="nt">"memory"</span><span class="p">:</span><span class="w"> </span><span class="s2">"256Mi"</span>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="p">}</span>
+</code></pre></div>
+<p><a id="tf-modules-services-n8n-public_paths-default"></a></p>
+<p><strong><code>public_paths</code></strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="p">[</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="s2">"/webhook"</span><span class="p">,</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="s2">"/webhook-waiting"</span><span class="p">,</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span><span class="s2">"/form"</span><span class="p">,</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="s2">"/form-waiting"</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="p">]</span>
+</code></pre></div>
+<h4 id="tf-modules-servicesplaywright-mcp"><code>tf-modules-services/playwright-mcp</code><a class="headerlink" href="#tf-modules-servicesplaywright-mcp" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>1</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>namespace</code></td>
+<td>Existing namespace for the cluster-internal Playwright MCP server</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"default"</code></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h4 id="tf-modules-servicespostgres"><code>tf-modules-services/postgres</code><a class="headerlink" href="#tf-modules-servicespostgres" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>8</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>postgres_db</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>postgres_initdb_scripts</code></td>
+<td>bitnami initdbScripts: filename -&gt; SQL, run as the postgres superuser on FIRST init only (empty PGDATA). Existing PVCs never re-run these.</td>
+<td><code>map(string)</code></td>
+<td>No</td>
+<td><code>{}</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>postgres_namespace</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"postgresql"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>postgres_persistence_size</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"512Mi"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>postgres_service_name</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"postgresql"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>postgres_storage_class</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"local-path"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>postgres_user</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"app"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>postgresql_version</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"18.12.20"</code></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h4 id="tf-modules-servicessmtp-relay"><code>tf-modules-services/smtp-relay</code><a class="headerlink" href="#tf-modules-servicessmtp-relay" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>11</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>allowed_sender_domains</code></td>
+<td>List of domains allowed to send via this relay (ALLOWED_SENDER_DOMAINS)</td>
+<td><code>list(string)</code></td>
+<td>No</td>
+<td><a href="#tf-modules-services-smtp-relay-allowed_sender_domains-default">Structured value</a></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>chart_version</code></td>
+<td>Version of the bokysan/mail Helm chart to deploy</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"5.2.1"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>config_postfix_overrides</code></td>
+<td>Extra config.postfix key-values for the mail chart</td>
+<td><code>map(string)</code></td>
+<td>No</td>
+<td><code>{}</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>extra_secret_env</code></td>
+<td>Additional secret environment variables for the mail chart</td>
+<td><code>map(string)</code></td>
+<td>No</td>
+<td><code>{}</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>namespace</code></td>
+<td>Namespace pour Smtp relay</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"smtp-relay"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>persistence_size</code></td>
+<td>Persistent volume size for Postfix queue</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"128Mi"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>persistence_storage_class</code></td>
+<td>StorageClass for Postfix queue PVC</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"local-path"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>relay_host</code></td>
+<td>Postfix RELAYHOST value, e.g. smtp.example.com:25</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"smtp.gmail.com"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>relay_password</code></td>
+<td>Postfix RELAYHOST_PASSWORD for authenticated relay</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>relay_tls_security_level</code></td>
+<td>Postfix POSTFIX_smtp_tls_security_level value</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"may"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>relay_username</code></td>
+<td>Postfix RELAYHOST_USERNAME for authenticated relay</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h5 id="structured-and-multiline-defaults_5">Structured and multiline defaults<a class="headerlink" href="#structured-and-multiline-defaults_5" title="Permanent link">&para;</a></h5>
+<p><a id="tf-modules-services-smtp-relay-allowed_sender_domains-default"></a></p>
+<p><strong><code>allowed_sender_domains</code></strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="p">[</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="s2">"gmail.com"</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="p">]</span>
+</code></pre></div>
+<h4 id="tf-modules-servicessupabase"><code>tf-modules-services/supabase</code><a class="headerlink" href="#tf-modules-servicessupabase" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>20</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cert_manager_cluster_issuer</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>chart_version</code></td>
+<td>Version du Helm chart</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"0.8.0"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>domain</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_client_id</code></td>
+<td>GitHub OAuth app client ID (public, not secret)</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_client_secret</code></td>
+<td>GitHub OAuth app client secret</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>github_oauth_enabled</code></td>
+<td>Enable GitHub OAuth for Supabase app users via GoTrue</td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>false</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_redirect_allow_list</code></td>
+<td>Extra allowed redirect origins as explicit globs (e.g. https://app.example.com/<strong>). The module always prepends https://${domain}/</strong> itself.</td>
+<td><code>list(string)</code></td>
+<td>No</td>
+<td><code>[]</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>k8s_ingress_class</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"nginx"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>litellm_api_key</code></td>
+<td>LiteLLM master key for the Studio AI assistant (secret.dashboard.openAiApiKey). Required when litellm_base_url is set.</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>litellm_base_url</code></td>
+<td>OpenAI-compatible base URL of the shared LiteLLM gateway (in-cluster Service). Empty disables the Studio AI assistant: no OPENAI_BASE_URL, empty OPENAI_API_KEY. Studio hardcodes model gpt-6-luna — the gateway must alias it.</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>namespace</code></td>
+<td>Namespace pour Listmonk</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"supabase"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>persistence_db_size</code></td>
+<td>Size of persistentVolumeClaims for Supabase components</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"512Mi"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>persistence_minio_size</code></td>
+<td>Size of persistentVolumeClaims for Supabase components</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"512Mi"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>persistence_size</code></td>
+<td>Size of persistentVolumeClaims for Supabase components</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"256Mi"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>public_paths</code></td>
+<td>Supabase API paths kept on the public host (Studio stays behind the NetBird gate)</td>
+<td><code>list(string)</code></td>
+<td>No</td>
+<td><a href="#tf-modules-services-supabase-public_paths-default">Structured value</a></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>smtp_host</code></td>
+<td>SMTP host service name</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>smtp_pass</code></td>
+<td>SMTP password</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>smtp_port</code></td>
+<td>SMTP port</td>
+<td><code>number</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>smtp_user</code></td>
+<td>SMTP username</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>storage_class</code></td>
+<td>StorageClass for Supabase PVCs</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"local-path"</code></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h5 id="structured-and-multiline-defaults_6">Structured and multiline defaults<a class="headerlink" href="#structured-and-multiline-defaults_6" title="Permanent link">&para;</a></h5>
+<p><a id="tf-modules-services-supabase-public_paths-default"></a></p>
+<p><strong><code>public_paths</code></strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="p">[</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="s2">"/auth/v1"</span><span class="p">,</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">  </span><span class="s2">"/rest/v1"</span><span class="p">,</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">  </span><span class="s2">"/storage/v1"</span><span class="p">,</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="w">  </span><span class="s2">"/realtime/v1"</span><span class="p">,</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="w">  </span><span class="s2">"/functions/v1"</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="p">]</span>
+</code></pre></div>
+<h4 id="tf-modules-servicessupabase-config"><code>tf-modules-services/supabase-config</code><a class="headerlink" href="#tf-modules-servicessupabase-config" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>3</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>buckets</code></td>
+<td>Storage buckets keyed by name. Destroy fails on a non-empty bucket (storage-api refuses) — empty it first.</td>
+<td><code>map(object({<br>    public             = optional(bool, false)<br>    file_size_limit    = optional(number)<br>    allowed_mime_types = optional(list(string))<br>  }))</code></td>
+<td>No</td>
+<td><code>{}</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>enable_pgvector</code></td>
+<td>CREATE EXTENSION IF NOT EXISTS vector via pg-meta (idempotent). Embeddings/AI workloads need it.</td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>true</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>oidc_client</code></td>
+<td>Dex OIDC client for Supabase app-user SSO (paas layer client id 'supabase'): null registers no custom provider. issuer is the Dex base URL; GoTrue discovers endpoints from &lt;issuer&gt;/.well-known/openid-configuration.</td>
+<td><code>object({<br>    client_id     = string<br>    client_secret = string<br>    issuer        = string<br>  })</code></td>
+<td>No</td>
+<td><code>null</code></td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<h4 id="tf-modules-servicesvalkey"><code>tf-modules-services/valkey</code><a class="headerlink" href="#tf-modules-servicesvalkey" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>9</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>data_storage_className</code></td>
+<td>StorageClass name for Valkey data PVC</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"local-path"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>data_storage_enabled</code></td>
+<td>Enable persistent data storage for Valkey</td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>true</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>data_storage_keepPvc</code></td>
+<td>Keep the PVC when uninstalling the Valkey release</td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>false</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>data_storage_requestedSize</code></td>
+<td>Requested size for Valkey data PVC</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"256Mi"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>replica_count</code></td>
+<td>Number of Valkey replicas</td>
+<td><code>number</code></td>
+<td>No</td>
+<td><code>1</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>valkey_chart_version</code></td>
+<td>Version of the Valkey Helm chart</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"0.12.1"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>valkey_helm_repo</code></td>
+<td>OCI or HTTP Helm repository URL for the Valkey chart</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"https://valkey.io/valkey-helm"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>valkey_namespace</code></td>
+<td>Kubernetes namespace where Valkey will be installed</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>valkey_service_name</code></td>
+<td>Kubernetes Service name for Valkey</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"valkey"</code></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h4 id="tf-modules-serviceswindmill"><code>tf-modules-services/windmill</code><a class="headerlink" href="#tf-modules-serviceswindmill" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>14</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>app_resources</code></td>
+<td>CPU/memory requests and limits for the Windmill app (server) pod</td>
+<td><code>object({<br>    requests = optional(object({<br>      cpu    = optional(string)<br>      memory = optional(string)<br>    }))<br>    limits = optional(object({<br>      cpu    = optional(string)<br>      memory = optional(string)<br>    }))<br>  })</code></td>
+<td>No</td>
+<td><a href="#tf-modules-services-windmill-app_resources-default">Structured value</a></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>cert_manager_cluster_issuer</code></td>
+<td>ClusterIssuer that issues the websocket ingress TLS certificate</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>chart_version</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"4.0.367"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>enable_extra</code></td>
+<td>windmill-extra pod (LSP code completion, multiplayer editing, debugger) — off by default to fit the local VM. Also gates the public websocket ingress.</td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>false</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>k8s_ingress_class</code></td>
+<td>Public ingress class for the websocket ingress</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"nginx"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>litellm_api_key</code></td>
+<td>LiteLLM master key. Stored as the secret variable u/admin/litellm_master_key; the customai resource references it as $var, never inline.</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>litellm_base_url</code></td>
+<td>OpenAI-compatible base URL of the shared LiteLLM gateway (in-cluster Service). Empty disables the AI wiring: no customai resource, no ai_config.</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>mesh_host</code></td>
+<td>Mesh hostname served by the NetBird reverse proxy — pins Windmill BASE_URL</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>oidc_client</code></td>
+<td>Dex OIDC client for SSO (paas layer client id 'windmill'): null keeps password login as the only method. issuer is the Dex base URL; endpoints are &lt;issuer&gt;/auth, /token, /userinfo.</td>
+<td><code>object({<br>    client_id     = string<br>    client_secret = string<br>    issuer        = string<br>  })</code></td>
+<td>No</td>
+<td><code>null</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>postgres_persistence_size</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"512Mi"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>storage_class</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"local-path"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>superadmin_secret</code></td>
+<td>SUPERADMIN_SECRET for the windmill server pod; the same value authenticates the restful provider in tf-root-apps as a full superadmin.</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>worker_resources</code></td>
+<td>CPU/memory requests and limits for the default worker group pods</td>
+<td><code>object({<br>    requests = optional(object({<br>      cpu    = optional(string)<br>      memory = optional(string)<br>    }))<br>    limits = optional(object({<br>      cpu    = optional(string)<br>      memory = optional(string)<br>    }))<br>  })</code></td>
+<td>No</td>
+<td><a href="#tf-modules-services-windmill-worker_resources-default">Structured value</a></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>ws_public_host</code></td>
+<td>Public hostname of the websocket ingress (LSP + debugger). The mesh UI reaches it through the ws_base_url instance setting. Empty disables the ingress.</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h5 id="structured-and-multiline-defaults_7">Structured and multiline defaults<a class="headerlink" href="#structured-and-multiline-defaults_7" title="Permanent link">&para;</a></h5>
+<p><a id="tf-modules-services-windmill-app_resources-default"></a></p>
+<p><strong><code>app_resources</code></strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="p">{</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">  </span><span class="nt">"limits"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">    </span><span class="nt">"cpu"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1"</span><span class="p">,</span>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="w">    </span><span class="nt">"memory"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1Gi"</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="w">  </span><span class="p">},</span>
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="w">  </span><span class="nt">"requests"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="w">    </span><span class="nt">"cpu"</span><span class="p">:</span><span class="w"> </span><span class="s2">"100m"</span><span class="p">,</span>
+<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="w">    </span><span class="nt">"memory"</span><span class="p">:</span><span class="w"> </span><span class="s2">"256Mi"</span>
+<a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="p">}</span>
+</code></pre></div>
+<p><a id="tf-modules-services-windmill-worker_resources-default"></a></p>
+<p><strong><code>worker_resources</code></strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="p">{</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span><span class="nt">"limits"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">    </span><span class="nt">"cpu"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1"</span><span class="p">,</span>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">    </span><span class="nt">"memory"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1Gi"</span>
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="w">  </span><span class="p">},</span>
+<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="w">  </span><span class="nt">"requests"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="w">    </span><span class="nt">"cpu"</span><span class="p">:</span><span class="w"> </span><span class="s2">"100m"</span><span class="p">,</span>
+<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="w">    </span><span class="nt">"memory"</span><span class="p">:</span><span class="w"> </span><span class="s2">"256Mi"</span>
+<a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="p">}</span>
+</code></pre></div>
+<h3 id="tf-modules-github"><code>tf-modules-github</code><a class="headerlink" href="#tf-modules-github" title="Permanent link">&para;</a></h3>
+<h4 id="tf-modules-githubrepos-config"><code>tf-modules-github/repos-config</code><a class="headerlink" href="#tf-modules-githubrepos-config" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>6</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>github_organization</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"org-404"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_token</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>ignored_repos</code></td>
+<td><em>No description provided.</em></td>
+<td><code>list</code></td>
+<td>No</td>
+<td><a href="#tf-modules-github-repos-config-ignored_repos-default">Structured value</a></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>per_repo_variables</code></td>
+<td>Variables to create on specific repositories only. Outer map key is the repository name, inner map keys are variable names.</td>
+<td><code>map(map(string))</code></td>
+<td>No</td>
+<td><code>{}</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>repo_secrets</code></td>
+<td>Secrets to create on every repository returned by this module. Map keys are secret names and values are secret values.</td>
+<td><code>map(string)</code></td>
+<td>No</td>
+<td><code>{}</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>repo_variables</code></td>
+<td>Variables to create on every repository returned by this module. Map keys are variable names and values are variable values.</td>
+<td><code>map(string)</code></td>
+<td>No</td>
+<td><code>{}</code></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h5 id="structured-and-multiline-defaults_8">Structured and multiline defaults<a class="headerlink" href="#structured-and-multiline-defaults_8" title="Permanent link">&para;</a></h5>
+<p><a id="tf-modules-github-repos-config-ignored_repos-default"></a></p>
+<p><strong><code>ignored_repos</code></strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="p">[</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span><span class="s2">".github"</span><span class="p">,</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">  </span><span class="s2">"plateforme"</span><span class="p">,</span>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">  </span><span class="s2">"secrets"</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="p">]</span>
+</code></pre></div>
+<h4 id="tf-modules-githubteam"><code>tf-modules-github/team</code><a class="headerlink" href="#tf-modules-githubteam" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>5</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>description</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"Team"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_organization</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"org-404"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_team</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"ops-team-staging"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_token</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>roles</code></td>
+<td><em>No description provided.</em></td>
+<td><code>list(string)</code></td>
+<td>No</td>
+<td><a href="#tf-modules-github-team-roles-default">Structured value</a></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h5 id="structured-and-multiline-defaults_9">Structured and multiline defaults<a class="headerlink" href="#structured-and-multiline-defaults_9" title="Permanent link">&para;</a></h5>
+<p><a id="tf-modules-github-team-roles-default"></a></p>
+<p><strong><code>roles</code></strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="p">[</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="w">  </span><span class="s2">"admin"</span><span class="p">,</span>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="w">  </span><span class="s2">"member"</span>
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="p">]</span>
+</code></pre></div>
+<h2 id="composition-root-inputs">Composition root inputs<a class="headerlink" href="#composition-root-inputs" title="Permanent link">&para;</a></h2>
+<h4 id="tf-root-network"><code>tf-root-network</code><a class="headerlink" href="#tf-root-network" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>16</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>additional_domains</code></td>
+<td><em>No description provided.</em></td>
+<td><code>list(string)</code></td>
+<td>No</td>
+<td><code>[]</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>api_endpoint</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>enable_mesh</code></td>
+<td>Create a code-managed reusable NetBird setup key for the node (overrides the SOPS netbird_setup_key, which can expire silently)</td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>false</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>gandi_token</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_action_client_id</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"apps-github-actions-staging"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_team</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"ops-team-staging"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>machine</code></td>
+<td><em>No description provided.</em></td>
+<td><code>object({<br>    node_hostname = string<br>    node_id       = string<br>  node_ip = string })</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>netbird_api_token</code></td>
+<td>NetBird Management API PAT — only used to create the node setup key when enable_mesh is true</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>netbird_setup_key</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>nix_flake</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>nix_flake_reset</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>object_storage</code></td>
+<td><em>No description provided.</em></td>
+<td><code>object({<br>    access_key = string<br>    secret_key = string<br>    s3_url     = string<br>    region     = optional(string, "eu2")<br>  })</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>paas_base_domain</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"kube.test"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>remote_k3s_config_location</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"/etc/rancher/rke2/rke2.yaml"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>ssh_allowlist</code></td>
+<td><em>No description provided.</em></td>
+<td><code>list(string)</code></td>
+<td>No</td>
+<td><code>[]</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>ssh_connection</code></td>
+<td><em>No description provided.</em></td>
+<td><code>object({<br>    user        = string<br>    public_key  = string<br>    private_key = string<br>  })</code></td>
+<td>No</td>
+<td><a href="#tf-root-network-ssh_connection-default">Structured value</a></td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<h5 id="structured-and-multiline-defaults_10">Structured and multiline defaults<a class="headerlink" href="#structured-and-multiline-defaults_10" title="Permanent link">&para;</a></h5>
+<p><a id="tf-root-network-ssh_connection-default"></a></p>
+<p><strong><code>ssh_connection</code></strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="p">{</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="w">  </span><span class="nt">"private_key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"~/.ssh/id_ed25519"</span><span class="p">,</span>
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="w">  </span><span class="nt">"public_key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"~/.ssh/id_ed25519.pub"</span><span class="p">,</span>
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="w">  </span><span class="nt">"user"</span><span class="p">:</span><span class="w"> </span><span class="s2">"admin"</span>
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="p">}</span>
+</code></pre></div>
+<h4 id="tf-root-paas"><code>tf-root-paas</code><a class="headerlink" href="#tf-root-paas" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>39</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>arc_namespace</code></td>
+<td>Namespace where the GitHub Actions Runner Controller (ARC) is installed by CI.</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"arc-systems"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>bucket_prefix</code></td>
+<td>Prefix for per-repo S3 bucket names (must be globally unique on Contabo)</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"paas"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>cert_manager_email</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>cert_manager_letsencrypt_env</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"local"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>cert_manager_namespace</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"cert-manager"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>ci_authorized_namespaces</code></td>
+<td>List of namespaces that CI can access for deploying applications. These namespaces should be created beforehand.</td>
+<td><code>list(string)</code></td>
+<td>No</td>
+<td><a href="#tf-root-paas-ci_authorized_namespaces-default">Structured value</a></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>dex_namespace</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"dex"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>enable_dex</code></td>
+<td>Dex is the only kube login method, for people (GitHub teams) and CI (token<br>exchange). It must stay enabled; the ServiceAccount token and<br>admin-certificate login paths were removed on purpose. It does not gate the<br>admin UIs: they rely on the NetBird reverse proxy (enable_mesh).</td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>true</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>enable_github_integration</code></td>
+<td>Manage the GitHub org (teams, repo variables/secrets, per-repo buckets,<br>dex github connector). Prod (contabo) keeps it on. Local must disable it:<br>the wrapper points at the same real org, and an unprefixed local apply<br>would clobber prod repo secrets/variables. github_* inputs are ignored<br>when false (dex serves static clients only).</td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>true</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>enable_mesh</code></td>
+<td>Admin UIs (longhorn here, n8n/supabase/windmill in the apps layer) live on<br>&lt;app&gt;.mesh.&lt;paas_base_domain&gt;, served by the NetBird reverse proxy (BYOP<br>pod) with NetBird-Only Access (access groups ops/ci; windmill/supabase<br>use the built-in All group — any connected mesh peer). No admin ingress<br>exists. It must be true: no environment may run with public admin UIs<br>(oauth2-proxy, the source-IP allowlist and the internal ingress were all<br>removed). Local env: true.</td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>false</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>enable_t3_worker</code></td>
+<td>Front the node's T3 Code worker (nixos/t3code.nix) as the NetBird-Only service t3.&lt;mesh domain&gt;. Leave off where no worker is deployed.</td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>false</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_action_client_id</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"apps-github-actions-staging"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_apps_team</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"apps-team-staging"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_client_id</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_client_secret</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_organization</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"org-404"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_team</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"ops-team-staging"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_token</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>k3s_config</code></td>
+<td><em>No description provided.</em></td>
+<td><code>object({<br>    cluster_ca_certificate = string<br>    client_certificate     = string<br>    client_key             = string<br>  })</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>k3s_endpoint</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>k3s_node_name</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>k3s_port</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"6443"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>k8s_ingress_class</code></td>
+<td>ingress class</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"nginx"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>letsencrypt_envs</code></td>
+<td>Letsencrypt Envs for staging and production</td>
+<td><code>object({<br>    staging = string<br>    prod    = string<br>  })</code></td>
+<td>No</td>
+<td><a href="#tf-root-paas-letsencrypt_envs-default">Structured value</a></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>letsencrypt_envs_ca_certs</code></td>
+<td>Letsencrypt Envs CA Certs for staging and production</td>
+<td><code>object({<br>    staging = string<br>    prod    = string<br>  })</code></td>
+<td>No</td>
+<td><a href="#tf-root-paas-letsencrypt_envs_ca_certs-default">Structured value</a></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>netbird_api_token</code></td>
+<td>NetBird Management API personal access token: mesh DNS zone, ops group, reverse-proxy services and the ephemeral CI setup key. Required whenever enable_mesh is true; the GitHub integration only decides whether the CI key is written to the org's repos.</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>netbird_ci_group</code></td>
+<td>Existing NetBird group assigned to peers created by the CI setup key.</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"ci"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>netbird_ci_rotation_hours</code></td>
+<td>Rotate the CI setup key on the next apply after this many hours. Must stay below the 24-hour key lifetime.</td>
+<td><code>number</code></td>
+<td>No</td>
+<td><code>12</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>netbird_management_url</code></td>
+<td>NetBird management REST API base URL (restful provider)</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"https://api.netbird.io"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>netbird_ops_group</code></td>
+<td>NetBird group of operator peers: mesh-zone distribution and reverse-proxy access group.</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"ops"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>netbird_ops_peer_names</code></td>
+<td>Operator machine names (NetBird peer name = OS hostname by default)<br>resolved to peer ids at plan time and managed into the ops group. Each<br>name must match exactly one peer: 0 = device not enrolled or renamed,<br>&gt;1 = stale duplicate peers from a reinstall (clean the dashboard). A<br>hostname change breaks the lookup — update the list.</td>
+<td><code>list(string)</code></td>
+<td>No</td>
+<td><code>[]</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>netbird_ops_peers</code></td>
+<td>Peer ids managed into the ops group (escape hatch for peers whose name<br>is not unique). Prefer netbird_ops_peer_names; CI peers join ci via the<br>setup key. Find the id in the dashboard Peers page or via the API.</td>
+<td><code>list(string)</code></td>
+<td>No</td>
+<td><code>[]</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>node_hostname</code></td>
+<td>OS hostname of the node = its NetBird peer name (kube.mesh A record lookup)</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"nixos"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>node_pod_ip</code></td>
+<td>Node's flannel.1 address: the reverse proxy's direct upstream for node-hosted services</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"10.42.1.0"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>object_storage</code></td>
+<td>S3-compatible object storage credentials (Contabo on prod, MinIO on local)</td>
+<td><code>object({<br>    access_key = string<br>    secret_key = string<br>    s3_url     = string<br>    region     = optional(string, "eu2")<br>  })</code></td>
+<td>No</td>
+<td><a href="#tf-root-paas-object_storage-default">Structured value</a></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>paas_base_domain</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"kube.test"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>repo_variables_prefix</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"staging_"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>services_subdomains</code></td>
+<td><em>No description provided.</em></td>
+<td><code>list</code></td>
+<td>No</td>
+<td><a href="#tf-root-paas-services_subdomains-default">Structured value</a></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>t3_mesh_wide</code></td>
+<td>Gate the node T3 worker (and its /pairing/ page) with the built-in All group (any connected mesh peer) instead of ops-only. On: every peer can reach the UI, pair, and share claude sessions; NetBird identity is the only gate. Off: ops-only.</td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>true</code></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h5 id="structured-and-multiline-defaults_11">Structured and multiline defaults<a class="headerlink" href="#structured-and-multiline-defaults_11" title="Permanent link">&para;</a></h5>
+<p><a id="tf-root-paas-ci_authorized_namespaces-default"></a></p>
+<p><strong><code>ci_authorized_namespaces</code></strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="p">[</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="w">  </span><span class="s2">"default"</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="p">]</span>
+</code></pre></div>
+<p><a id="tf-root-paas-letsencrypt_envs-default"></a></p>
+<p><strong><code>letsencrypt_envs</code></strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="p">{</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="w">  </span><span class="nt">"prod"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://acme-v02.api.letsencrypt.org/directory"</span><span class="p">,</span>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="w">  </span><span class="nt">"staging"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://acme-staging-v02.api.letsencrypt.org/directory"</span>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="p">}</span>
+</code></pre></div>
+<p><a id="tf-root-paas-letsencrypt_envs_ca_certs-default"></a></p>
+<p><strong><code>letsencrypt_envs_ca_certs</code></strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="p">{</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="w">  </span><span class="nt">"prod"</span><span class="p">:</span><span class="w"> </span><span class="s2">""</span><span class="p">,</span>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="w">  </span><span class="nt">"staging"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://letsencrypt.org/certs/staging/letsencrypt-stg-root-x1.pem"</span>
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="p">}</span>
+</code></pre></div>
+<p><a id="tf-root-paas-object_storage-default"></a></p>
+<p><strong><code>object_storage</code></strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="p">{</span>
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="w">  </span><span class="nt">"access_key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"minioadmin"</span><span class="p">,</span>
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="w">  </span><span class="nt">"region"</span><span class="p">:</span><span class="w"> </span><span class="s2">"eu2"</span><span class="p">,</span>
+<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="w">  </span><span class="nt">"s3_url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://localhost:9000"</span><span class="p">,</span>
+<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="w">  </span><span class="nt">"secret_key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"minioadmin"</span>
+<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="p">}</span>
+</code></pre></div>
+<p><a id="tf-root-paas-services_subdomains-default"></a></p>
+<p><strong><code>services_subdomains</code></strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="p">[</span>
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="w">  </span><span class="s2">"n8n"</span><span class="p">,</span>
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="w">  </span><span class="s2">"grafana"</span><span class="p">,</span>
+<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="w">  </span><span class="s2">"loki"</span><span class="p">,</span>
+<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="w">  </span><span class="s2">"promtail"</span><span class="p">,</span>
+<a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="w">  </span><span class="s2">"prometheus"</span><span class="p">,</span>
+<a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="w">  </span><span class="s2">"karma"</span><span class="p">,</span>
+<a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="w">  </span><span class="s2">"supabase"</span>
+<a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a><span class="p">]</span>
+</code></pre></div>
+<h4 id="tf-root-apps"><code>tf-root-apps</code><a class="headerlink" href="#tf-root-apps" title="Permanent link">&para;</a></h4>
+<p>Declared inputs: <strong>38</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Sensitive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>alibaba_token_api_key</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>cert_manager_cluster_issuer</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>dex_clients</code></td>
+<td>Dex static clients (paas layer output <code>dex_clients</code>). Windmill SSO uses the client with id 'windmill'.</td>
+<td><code>list(object({<br>    id           = string<br>    redirectURIs = list(string)<br>    name         = string<br>    secret       = string<br>    public       = bool<br>  }))</code></td>
+<td>No</td>
+<td><code>[]</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>dex_hostname</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"dex.kube.test"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>dex_namespace</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"dex"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>enable_litellm</code></td>
+<td>Shared LiteLLM gateway (CI + operator LLM traffic). Public host, generated master-key auth, no admin UI.</td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>false</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>enable_mail_relay</code></td>
+<td><em>No description provided.</em></td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>true</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>enable_mesh</code></td>
+<td>Admin UIs live on &lt;app&gt;.mesh.&lt;paas_base_domain&gt; behind the NetBird reverse proxy (paas layer output). Must be true: no admin ingress fallback exists.</td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>false</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>enable_n8n</code></td>
+<td>Per-app switches so a local unit can run one stack at a time (RAM). n8n is off by default in every environment: windmill covers its use cases.</td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>false</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>enable_playwright_mcp</code></td>
+<td>Cluster-internal Playwright MCP server; unauthenticated, so never exposed through ingress or the mesh</td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>false</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>enable_supabase</code></td>
+<td><em>No description provided.</em></td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>true</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>enable_windmill</code></td>
+<td><em>No description provided.</em></td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>false</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_apps_team</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"apps-team-staging"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_organization</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"org-404"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_token</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>github_username</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>k3s_config</code></td>
+<td><em>No description provided.</em></td>
+<td><code>object({<br>    cluster_ca_certificate = string<br>    client_certificate     = string<br>    client_key             = string<br>  })</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>k3s_endpoint</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>k3s_node_name</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>k3s_port</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"6443"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>k8s_ingress_class</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"nginx"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>n8n_persistence_size</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"128Mi"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>n8n_postgres_persistence_size</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"512Mi"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>n8n_public_paths</code></td>
+<td>n8n paths kept on the public host (webhooks and forms carry n8n's own auth).</td>
+<td><code>list(string)</code></td>
+<td>No</td>
+<td><a href="#tf-root-apps-n8n_public_paths-default">Structured value</a></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>n8n_subdomain</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"n8n"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>opencode_api_key</code></td>
+<td>Provider keys for the litellm gateway. Top-level keys in the SOPS env YAML (same names as darwin.yaml) land here by variable-name match. Defaults keep environments without them plan-safe; the module rejects empty keys when enable_litellm is true.</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>paas_base_domain</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"kube.test"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>smtp_main_password</code></td>
+<td>SMTP password</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>smtp_main_username</code></td>
+<td>SMTP username</td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>&mdash;</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>smtp_relay_persistence_size</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"128Mi"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>smtp_relay_storage_class</code></td>
+<td>Kubernetes StorageClass for the Postfix relay queue PVC</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"local-path"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>storage_class</code></td>
+<td>Kubernetes StorageClass for stateful application PVCs (n8n, supabase, windmill)</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"local-path"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>supabase</code></td>
+<td>Supabase configuration from SOPS secrets (github OAuth client_id/client_secret)</td>
+<td><code>object({<br>    github = object({<br>      client_id     = string<br>      client_secret = string<br>    })<br>  })</code></td>
+<td>No</td>
+<td><a href="#tf-root-apps-supabase-default">Structured value</a></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>supabase_buckets</code></td>
+<td>Storage buckets managed by the supabase-config module (REST). Keyed by bucket name.</td>
+<td><code>map(object({<br>    public             = optional(bool, false)<br>    file_size_limit    = optional(number)<br>    allowed_mime_types = optional(list(string))<br>  }))</code></td>
+<td>No</td>
+<td><code>{}</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>supabase_minio_persistence_size</code></td>
+<td>Size of the Supabase MinIO PVC (S3 backend for storage-api). Grow with the bronze lake; Longhorn volumes expand online.</td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>"512Mi"</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>supabase_public_paths</code></td>
+<td>Supabase API paths kept on the public host (the Studio stays behind the gate).</td>
+<td><code>list(string)</code></td>
+<td>No</td>
+<td><a href="#tf-root-apps-supabase_public_paths-default">Structured value</a></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>windmill_enable_extra</code></td>
+<td>windmill-extra pod (LSP, debugger) and its public websocket ingress. Off by default to fit the local VM; contabo turns it on.</td>
+<td><code>bool</code></td>
+<td>No</td>
+<td><code>false</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>zai_api_key</code></td>
+<td><em>No description provided.</em></td>
+<td><code>string</code></td>
+<td>No</td>
+<td><code>""</code></td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<h5 id="structured-and-multiline-defaults_12">Structured and multiline defaults<a class="headerlink" href="#structured-and-multiline-defaults_12" title="Permanent link">&para;</a></h5>
+<p><a id="tf-root-apps-n8n_public_paths-default"></a></p>
+<p><strong><code>n8n_public_paths</code></strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="p">[</span>
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="w">  </span><span class="s2">"/webhook"</span><span class="p">,</span>
+<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="w">  </span><span class="s2">"/webhook-waiting"</span><span class="p">,</span>
+<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="w">  </span><span class="s2">"/form"</span><span class="p">,</span>
+<a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="w">  </span><span class="s2">"/form-waiting"</span>
+<a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a><span class="p">]</span>
+</code></pre></div>
+<p><a id="tf-root-apps-supabase-default"></a></p>
+<p><strong><code>supabase</code></strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="p">{</span>
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="w">  </span><span class="nt">"github"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="w">    </span><span class="nt">"client_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">""</span><span class="p">,</span>
+<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="w">    </span><span class="nt">"client_secret"</span><span class="p">:</span><span class="w"> </span><span class="s2">""</span>
+<a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="p">}</span>
+</code></pre></div>
+<p><a id="tf-root-apps-supabase_public_paths-default"></a></p>
+<p><strong><code>supabase_public_paths</code></strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="p">[</span>
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="w">  </span><span class="s2">"/auth/v1"</span><span class="p">,</span>
+<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="w">  </span><span class="s2">"/rest/v1"</span><span class="p">,</span>
+<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="w">  </span><span class="s2">"/storage/v1"</span><span class="p">,</span>
+<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="w">  </span><span class="s2">"/realtime/v1"</span><span class="p">,</span>
+<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="w">  </span><span class="s2">"/functions/v1"</span>
+<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="p">]</span>
+</code></pre></div>
+<h2 id="generation-coverage">Generation coverage<a class="headerlink" href="#generation-coverage" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Non-empty leaf modules: <strong>31</strong>.</li>
+<li>Composition roots: <strong>3</strong>.</li>
+<li>Empty placeholders: <strong>3</strong>.</li>
+<li>Documented inputs: <strong>305</strong>.</li>
+<li>Local module source edges: <strong>28</strong>.</li>
+</ul>
+<p>The generator compares source <code>variable</code> and local <code>module</code> declarations with
+<code>terraform-docs</code> before writing. It fails on missing, duplicate, or unresolved entries.</p>
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    <script id="__config" type="application/json">{"base": "..", "features": ["content.code.copy", "content.action.edit"], "search": "../assets/javascripts/workers/search.e5c33ebb.min.js", "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.51d95adb.min.js"></script>
+      
+        <script src="../js/print-site.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,1598 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://loic-roux-404.github.io/plateforme/9-ai-environment/">
+      
+      
+        <link rel="prev" href="../11-monitoring/">
+      
+      
+        <link rel="next" href="../10-terraform-modules/">
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.4.2, mkdocs-material-9.0.6">
+    
+    
+      
+        <title>AI environment - Plateforme</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.558e4712.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.2505c338.min.css">
+      
+      
+
+    
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings2.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings3.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings4.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings5.css">
+    
+      <link rel="stylesheet" href="../css/print-site-enum-headings6.css">
+    
+      <link rel="stylesheet" href="../css/print-site.css">
+    
+      <link rel="stylesheet" href="../css/print-site-material.css">
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="" data-md-color-accent="">
+  
+    
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#ai-environment-t3-code-claude-code" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Plateforme" class="md-header__button md-logo" aria-label="Plateforme" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54Z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3V6m0 5h18v2H3v-2m0 5h18v2H3v-2Z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Plateforme
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              AI environment
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/loic-roux-404/plateforme" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81z"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Plateforme" class="md-nav__button md-logo" aria-label="Plateforme" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54Z"/></svg>
+
+    </a>
+    Plateforme
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/loic-roux-404/plateforme" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81z"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        Home
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../1-install/" class="md-nav__link">
+        Install
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../3-skeleton/" class="md-nav__link">
+        Skeleton wrapper
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../4-distribution/" class="md-nav__link">
+        Distribution
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../8-apps/" class="md-nav__link">
+        Apps
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../11-monitoring/" class="md-nav__link">
+        Monitoring
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+    
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" data-md-toggle="toc" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          AI environment
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        AI environment
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#architecture" class="md-nav__link">
+    Architecture
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-a-project-to-the-stack" class="md-nav__link">
+    Add a project to the stack
+  </a>
+  
+    <nav class="md-nav" aria-label="Add a project to the stack">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#macos-project" class="md-nav__link">
+    macOS project
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#contabo-worker-project" class="md-nav__link">
+    Contabo worker project
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#project-configuration-checklist" class="md-nav__link">
+    Project configuration checklist
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#join-from-a-phone" class="md-nav__link">
+    Join from a phone
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#join-from-a-desktop" class="md-nav__link">
+    Join from a desktop
+  </a>
+  
+    <nav class="md-nav" aria-label="Join from a desktop">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#browser-and-cli-on-the-mac" class="md-nav__link">
+    Browser and CLI on the Mac
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#link-the-mac-agents-to-the-contabo-environment" class="md-nav__link">
+    Link the Mac agents to the Contabo environment
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pair-the-desktop-with-the-paas-cli" class="md-nav__link">
+    Pair the desktop with the paas CLI
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cli-cheat-sheet" class="md-nav__link">
+    CLI cheat sheet
+  </a>
+  
+    <nav class="md-nav" aria-label="CLI cheat sheet">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#projects-and-threads" class="md-nav__link">
+    Projects and threads
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#services-and-logs" class="md-nav__link">
+    Services and logs
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#direct-claude-cli-on-the-worker" class="md-nav__link">
+    Direct Claude CLI on the worker
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#agent-provided-tools" class="md-nav__link">
+    Agent-provided tools
+  </a>
+  
+    <nav class="md-nav" aria-label="Agent-provided tools">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mcp-servers" class="md-nav__link">
+    MCP servers
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#language-servers" class="md-nav__link">
+    Language servers
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#project-only-vs-code-agent-tools" class="md-nav__link">
+    Project-only VS Code agent tools
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#plugins-and-skills" class="md-nav__link">
+    Plugins and skills
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#permission-layers" class="md-nav__link">
+    Permission layers
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#litellm-gateway-features" class="md-nav__link">
+    LiteLLM gateway features
+  </a>
+  
+    <nav class="md-nav" aria-label="LiteLLM gateway features">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#api-surfaces-and-access" class="md-nav__link">
+    API surfaces and access
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#provider-priority-and-enablement" class="md-nav__link">
+    Provider priority and enablement
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#auto-complexity-router" class="md-nav__link">
+    auto complexity router
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#direct-ids-and-aliases" class="md-nav__link">
+    Direct ids and aliases
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#failover-behavior" class="md-nav__link">
+    Failover behavior
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../10-terraform-modules/" class="md-nav__link">
+        Terraform modules
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../5-mesh-access/" class="md-nav__link">
+        NetBird admin access
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../6-nix-options/" class="md-nav__link">
+        Nix options
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../7-ci-access/" class="md-nav__link">
+        CI access
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../12-state-cd/" class="md-nav__link">
+        State & CD
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../2-help/" class="md-nav__link">
+        Help
+      </a>
+    </li>
+  
+
+    
+      
+      
+      
+
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../print_page/" class="md-nav__link">
+        Print Site
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#architecture" class="md-nav__link">
+    Architecture
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-a-project-to-the-stack" class="md-nav__link">
+    Add a project to the stack
+  </a>
+  
+    <nav class="md-nav" aria-label="Add a project to the stack">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#macos-project" class="md-nav__link">
+    macOS project
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#contabo-worker-project" class="md-nav__link">
+    Contabo worker project
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#project-configuration-checklist" class="md-nav__link">
+    Project configuration checklist
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#join-from-a-phone" class="md-nav__link">
+    Join from a phone
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#join-from-a-desktop" class="md-nav__link">
+    Join from a desktop
+  </a>
+  
+    <nav class="md-nav" aria-label="Join from a desktop">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#browser-and-cli-on-the-mac" class="md-nav__link">
+    Browser and CLI on the Mac
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#link-the-mac-agents-to-the-contabo-environment" class="md-nav__link">
+    Link the Mac agents to the Contabo environment
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pair-the-desktop-with-the-paas-cli" class="md-nav__link">
+    Pair the desktop with the paas CLI
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cli-cheat-sheet" class="md-nav__link">
+    CLI cheat sheet
+  </a>
+  
+    <nav class="md-nav" aria-label="CLI cheat sheet">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#projects-and-threads" class="md-nav__link">
+    Projects and threads
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#services-and-logs" class="md-nav__link">
+    Services and logs
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#direct-claude-cli-on-the-worker" class="md-nav__link">
+    Direct Claude CLI on the worker
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#agent-provided-tools" class="md-nav__link">
+    Agent-provided tools
+  </a>
+  
+    <nav class="md-nav" aria-label="Agent-provided tools">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mcp-servers" class="md-nav__link">
+    MCP servers
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#language-servers" class="md-nav__link">
+    Language servers
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#project-only-vs-code-agent-tools" class="md-nav__link">
+    Project-only VS Code agent tools
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#plugins-and-skills" class="md-nav__link">
+    Plugins and skills
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#permission-layers" class="md-nav__link">
+    Permission layers
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#litellm-gateway-features" class="md-nav__link">
+    LiteLLM gateway features
+  </a>
+  
+    <nav class="md-nav" aria-label="LiteLLM gateway features">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#api-surfaces-and-access" class="md-nav__link">
+    API surfaces and access
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#provider-priority-and-enablement" class="md-nav__link">
+    Provider priority and enablement
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#auto-complexity-router" class="md-nav__link">
+    auto complexity router
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#direct-ids-and-aliases" class="md-nav__link">
+    Direct ids and aliases
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#failover-behavior" class="md-nav__link">
+    Failover behavior
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+    <a href="https://github.com/loic-roux-404/plateforme/edit/main/docs/9-ai-environment.md" title="Edit this page" class="md-content__button md-icon">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4v-2m10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1 2.1 2.1Z"/></svg>
+    </a>
+  
+  
+
+
+
+<h1 id="ai-environment-t3-code-claude-code">AI environment: T3 Code + Claude Code<a class="headerlink" href="#ai-environment-t3-code-claude-code" title="Permanent link">&para;</a></h1>
+<p>The AI environment runs <strong>T3 Code as a headless server</strong>, with <strong>Claude Code as
+its only agent provider</strong>. The T3 web UI works in desktop and phone browsers;
+the <code>t3</code> CLI manages projects, threads and linked environments. No Electron
+desktop application is installed on either macOS or the Contabo worker.</p>
+<p>Nix owns the packages, services and declarative settings. The commands below
+match the pinned T3 Code 0.1.6 CLI; check <code>t3 &lt;command&gt; --help</code> after a version
+change because the pairing protocol and CLI can change together.</p>
+<h2 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>flowchart LR
+  subgraph mac["macOS control host"]
+    t3mac["T3 serve&lt;br/&gt;127.0.0.1:3773"]
+    claude["Claude Code"]
+    rtk["rtk-proxy&lt;br/&gt;127.0.0.1:8080"]
+    local["LiteLLM&lt;br/&gt;127.0.0.1:4000"]
+    t3mac --&gt; claude
+    claude --&gt; rtk --&gt; local
+  end
+
+  subgraph node["Contabo NixOS worker"]
+    t3node["T3 serve&lt;br/&gt;flannel.1:3773"]
+    nodeclaude["Claude Code"]
+    t3node --&gt; nodeclaude
+  end
+
+  browser["Desktop browser or CLI"] --&gt; t3mac
+  phone["Phone or remote browser"] --&gt; proxy["NetBird reverse proxy&lt;br/&gt;ops-only"]
+  proxy --&gt; t3node
+  t3mac -. "linked environment" .-&gt; proxy
+  nodeclaude --&gt; mesh["LiteLLM&lt;br/&gt;litellm.mesh.domain"]
+  local --&gt; providers["OpenCode Zen&lt;br/&gt;Z.ai&lt;br/&gt;Alibaba"]
+  mesh --&gt; providers</code></pre>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>macOS</th>
+<th>Contabo worker</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T3 listener</td>
+<td><code>127.0.0.1:3773</code></td>
+<td>The node's <code>flannel.1</code> address, port <code>3773</code></td>
+</tr>
+<tr>
+<td>Service owner</td>
+<td>home-manager LaunchAgent <code>org.nix-community.home.t3code</code></td>
+<td><code>systemd --user</code> service <code>t3code</code>, with lingering enabled for <code>admin</code></td>
+</tr>
+<tr>
+<td>Remote entry point</td>
+<td>Local browser/CLI; optional linked environments</td>
+<td><code>https://t3.mesh.&lt;paas_base_domain&gt;</code> through the ops-only NetBird reverse proxy</td>
+</tr>
+<tr>
+<td>Model path</td>
+<td>Claude Code → rtk-proxy → local LiteLLM</td>
+<td>Claude Code → mesh LiteLLM with its master key</td>
+</tr>
+<tr>
+<td>Settings</td>
+<td><code>nixos-darwin/t3code.nix</code> and <code>nixos-darwin/claude-code.nix</code></td>
+<td><code>nixos/t3code.nix</code></td>
+</tr>
+<tr>
+<td>Shared agent configuration</td>
+<td><code>nixpkgs/claude-code-settings.nix</code></td>
+<td>Same file, without the macOS rtk hook or local endpoint</td>
+</tr>
+</tbody>
+</table>
+<p>The node's T3 port is not bound to its public or NetBird interface. The reverse
+proxy supplies both HTTPS and the NetBird group gate. The agent itself runs as
+<code>admin</code>, which has passwordless sudo on the node: <strong>a remote T3 session is
+root-equivalent on production</strong>.</p>
+<h2 id="add-a-project-to-the-stack">Add a project to the stack<a class="headerlink" href="#add-a-project-to-the-stack" title="Permanent link">&para;</a></h2>
+<p>A project belongs to the T3 environment that owns its checkout. Register the
+path on that server; do not register a Mac path on the Contabo worker or the
+reverse.</p>
+<h3 id="macos-project">macOS project<a class="headerlink" href="#macos-project" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nb">cd</span><span class="w"> </span>/path/to/project
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>t3<span class="w"> </span>project<span class="w"> </span>add<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">"</span><span class="w"> </span>--title<span class="w"> </span><span class="s2">"My project"</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>t3<span class="w"> </span>thread<span class="w"> </span>start<span class="w"> </span>.<span class="w"> </span><span class="s2">"Summarize this repository"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span>--provider<span class="w"> </span>claudeAgent<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span>--model<span class="w"> </span>deepseek-v4.1-flash<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">  </span>--wait<span class="w"> </span>--json
+</code></pre></div>
+<p>The local CLI discovers the running server through
+<code>~/.t3/userdata/server-runtime.json</code>. It does not start a server automatically
+and does not need a pairing token on loopback.</p>
+<h3 id="contabo-worker-project">Contabo worker project<a class="headerlink" href="#contabo-worker-project" title="Permanent link">&para;</a></h3>
+<p>Clone the repository on the worker, authenticate <code>gh</code> if the repository is
+private, then register the worker-side path:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>ssh<span class="w"> </span>admin@node.mesh.&lt;paas_base_domain&gt;
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>gh<span class="w"> </span>auth<span class="w"> </span>login<span class="w">                       </span><span class="c1"># once, if GitHub access is needed</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>gh<span class="w"> </span>repo<span class="w"> </span>clone<span class="w"> </span>&lt;owner&gt;/&lt;repository&gt;<span class="w"> </span>~/project
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>t3<span class="w"> </span>project<span class="w"> </span>add<span class="w"> </span>/home/admin/project<span class="w"> </span>--title<span class="w"> </span><span class="s2">"My project"</span>
+</code></pre></div>
+<p>Keep the private wrapper as a separate checkout when a project needs it. Do not
+copy secrets into a repository, T3 settings, MCP arguments or the Nix store.</p>
+<h3 id="project-configuration-checklist">Project configuration checklist<a class="headerlink" href="#project-configuration-checklist" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Keep the project's <code>AGENTS.md</code> in the checkout. The shared global context
+   tells agents to read it before working.</li>
+<li>Do not add provider API keys, <code>ANTHROPIC_BASE_URL</code> or
+   <code>ANTHROPIC_AUTH_TOKEN</code> to project files. The host supplies the endpoint and
+   credentials.</li>
+<li>Use <code>--provider claudeAgent</code> and a model id served by the gateway. Do not
+   substitute T3's <code>opus</code> or <code>sonnet</code> aliases: they resolve to <code>claude-*</code> ids
+   that this gateway does not serve.</li>
+<li>Keep project-specific Claude settings, agents and skills in their normal
+   project locations. The shared Nix configuration supplements them; no copy of
+   the global settings into each repository is needed.</li>
+<li><code>.vscode/mcp.json</code> configures VS Code agents separately. The global T3/Claude
+   MCP entries are declared in <code>nixpkgs/claude-code-settings.nix</code>; the node-only
+   Playwright entry is in <code>nixos/t3code.nix</code>.</li>
+<li>Edit Nix, not <code>~/.t3/userdata/settings.json</code>. T3 sets
+   <code>mutableUserSettings = false</code>, so that file is a read-only store symlink on
+   both hosts. On macOS, Claude's settings file is writable, but declaratively
+   managed keys still win at the next <code>make bootstrap</code>.</li>
+</ol>
+<p>Use an isolated worktree for changes that must not touch the project checkout:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>t3<span class="w"> </span>thread<span class="w"> </span>start<span class="w"> </span>.<span class="w"> </span><span class="s2">"Implement the requested change"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span>--provider<span class="w"> </span>claudeAgent<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span>--model<span class="w"> </span>deepseek-v4.1-flash<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span>--worktree<span class="w"> </span>main<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">  </span>--branch<span class="w"> </span>agent/my-change<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">  </span>--wait<span class="w"> </span>--json
+</code></pre></div>
+<h2 id="join-from-a-phone">Join from a phone<a class="headerlink" href="#join-from-a-phone" title="Permanent link">&para;</a></h2>
+<p>Both NetBird authorization and T3 pairing are required. NetBird group
+membership alone does not authenticate a browser to T3.</p>
+<ol>
+<li>Install NetBird on the phone and sign in to the same NetBird account.</li>
+<li>Add the phone peer to the environment's ops group (<code>ops-prod</code> on Contabo).
+   On Contabo, peer membership is managed by <code>netbird_ops_peers</code> in the private
+   wrapper's paas <code>env.hcl</code>; a hand-added peer is removed by the next apply.</li>
+<li>Connect NetBird on the phone.</li>
+<li>Open <code>https://t3.mesh.&lt;paas_base_domain&gt;/pairing/</code> on the phone (or on a
+   desktop and copy the result to the phone). The small page calls the local
+   T3 CLI on the worker and returns a one-time link valid for five minutes.
+   The existing ops-only NetBird service protects the page; no new hostname,
+   certificate SAN or public admin ingress is added.</li>
+<li>Select <strong>Create pairing link</strong>, then open the generated link on the phone.
+   Afterwards, open <code>https://t3.mesh.&lt;paas_base_domain&gt;</code> normally.</li>
+</ol>
+<p>The page does not log tokens. Use the CLI fallback if it is unavailable:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>ssh<span class="w"> </span>admin@node.mesh.&lt;paas_base_domain&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="s1">'t3 pair --label phone --ttl 5m'</span>
+</code></pre></div>
+<p>The CLI prints a pairing URL with the node's internal origin; replace that
+origin with <code>https://t3.mesh.&lt;paas_base_domain&gt;/pair#token=&lt;code&gt;</code>.
+<code>--scope &lt;scope&gt;</code> can be repeated to reduce CLI token permissions. The default
+scope set is broad; use read-only scopes when the phone only needs monitoring.
+Do not paste a pairing token into chat, tickets or logs.</p>
+<p>From a connected Mac, this checks the complete proxy path without exposing a
+token:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>curl<span class="w"> </span>-fsS<span class="w"> </span>https://t3.mesh.&lt;paas_base_domain&gt;/.well-known/t3/environment
+</code></pre></div>
+<p>A <code>200</code> response returns the environment descriptor. A certificate or DNS
+failure is a NetBird/proxy problem, not a project or model problem.</p>
+<h2 id="join-from-a-desktop">Join from a desktop<a class="headerlink" href="#join-from-a-desktop" title="Permanent link">&para;</a></h2>
+<h3 id="browser-and-cli-on-the-mac">Browser and CLI on the Mac<a class="headerlink" href="#browser-and-cli-on-the-mac" title="Permanent link">&para;</a></h3>
+<p>The existing local server needs no pairing:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>open<span class="w"> </span>http://127.0.0.1:3773
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>t3<span class="w"> </span>project<span class="w"> </span>add<span class="w"> </span>/path/to/project
+</code></pre></div>
+<p>A browser on another desktop follows the same NetBird + pairing flow as a
+phone. There is no separate Electron application to install.</p>
+<h3 id="link-the-mac-agents-to-the-contabo-environment">Link the Mac agents to the Contabo environment<a class="headerlink" href="#link-the-mac-agents-to-the-contabo-environment" title="Permanent link">&para;</a></h3>
+<p>Linking lets agents started in the Mac environment work in the remote
+environment. <code>linkedEnvironmentsEnabled</code> is already enabled on both servers.</p>
+<h3 id="pair-the-desktop-with-the-paas-cli">Pair the desktop with the <code>paas</code> CLI<a class="headerlink" href="#pair-the-desktop-with-the-paas-cli" title="Permanent link">&para;</a></h3>
+<p>Bootstrap configures only the local host. Pairing is deliberately a separate,
+post-deploy operation: <code>make bootstrap</code> never reads cloud state, needs a
+node-provisioned secret, or calls the worker. After cloud, network and paas are
+applied and the local T3 server is running, run this from the private wrapper:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>./paas<span class="w"> </span>t3<span class="w"> </span>pair<span class="w"> </span>contabo<span class="w"> </span>--label<span class="w"> </span>desktop<span class="w"> </span>--ttl<span class="w"> </span>5m<span class="w"> </span>--access<span class="w"> </span>approval-required
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>t3<span class="w"> </span>environment<span class="w"> </span>list<span class="w"> </span>--json
+</code></pre></div>
+<p>The command checks NetBird first and runs
+<code>sudo netbird up --disable-auto-connect=false</code> when needed (SSO may open a
+browser). It then reads the existing cloud/paas state, mints a one-time code
+through SSH, and links the local T3 server without printing the credential.
+Re-running it is safe: an existing mesh URL is skipped. It never applies
+Terraform. Bootstrap does not log into NetBird; the pairing command handles
+that explicitly when needed.</p>
+<p>The manual link below remains the fallback.</p>
+<ol>
+<li>On the worker, mint a pairing code:</li>
+</ol>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>ssh<span class="w"> </span>admin@node.mesh.&lt;paas_base_domain&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="s1">'t3 pair --label mac-link --ttl 5m'</span>
+</code></pre></div>
+<ol>
+<li>On the Mac, link through HTTPS and require approval for remote actions:</li>
+</ol>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>t3<span class="w"> </span>environment<span class="w"> </span>link<span class="w"> </span>https://t3.mesh.&lt;paas_base_domain&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span>--pairing-code<span class="w"> </span><span class="s1">'&lt;code&gt;'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">  </span>--access<span class="w"> </span>approval-required
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>t3<span class="w"> </span>environment<span class="w"> </span>list<span class="w"> </span>--json
+</code></pre></div>
+<ol>
+<li>Select the linked environment in the T3 web UI when starting remote work.
+   The pinned <code>t3 thread</code> CLI has no <code>--environment</code> flag. For a pure-CLI remote
+   run, execute <code>t3 thread ...</code> over SSH on the worker instead.</li>
+</ol>
+<p>Available link access levels are <code>read-only</code>, <code>approval-required</code>,
+<code>auto-accept-edits</code>, <code>auto</code> and <code>full-access</code>. Prefer <code>approval-required</code> for
+the production worker. Unlink locally with
+<code>t3 environment unlink &lt;environment-id&gt;</code> (get the ID from
+<code>t3 environment list</code>); revoke the corresponding connection in the remote
+environment's <strong>Settings → Connections</strong> to end its session there too.</p>
+<p>Plain HTTP links are accepted only for loopback and supported tailnet
+addresses. Use the NetBird reverse-proxy HTTPS URL for this stack.</p>
+<h2 id="cli-cheat-sheet">CLI cheat sheet<a class="headerlink" href="#cli-cheat-sheet" title="Permanent link">&para;</a></h2>
+<h3 id="projects-and-threads">Projects and threads<a class="headerlink" href="#projects-and-threads" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1"># Project registration</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>t3<span class="w"> </span>project<span class="w"> </span>add<span class="w"> </span>/path/to/project<span class="w"> </span>--title<span class="w"> </span><span class="s2">"My project"</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>t3<span class="w"> </span>project<span class="w"> </span>rename<span class="w"> </span>/path/to/project<span class="w"> </span><span class="s2">"New title"</span>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>t3<span class="w"> </span>project<span class="w"> </span>remove<span class="w"> </span>/path/to/project
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="c1"># Destructive: also deletes every thread in the project</span>
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>t3<span class="w"> </span>project<span class="w"> </span>remove<span class="w"> </span>/path/to/project<span class="w"> </span>--force
+<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a>
+<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="c1"># Start in the current project; - reads the prompt from stdin</span>
+<a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a>t3<span class="w"> </span>thread<span class="w"> </span>start<span class="w"> </span>.<span class="w"> </span><span class="s2">"Review the current diff"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="w">  </span>--provider<span class="w"> </span>claudeAgent<span class="w"> </span>--model<span class="w"> </span>deepseek-v4.1-flash<span class="w"> </span>--wait<span class="w"> </span>--json
+<a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="nb">printf</span><span class="w"> </span><span class="s1">'%s\n'</span><span class="w"> </span><span class="s2">"Explain the Terraform dependency order"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a><span class="w">  </span>t3<span class="w"> </span>thread<span class="w"> </span>start<span class="w"> </span>.<span class="w"> </span>-<span class="w"> </span>--provider<span class="w"> </span>claudeAgent<span class="w"> </span>--model<span class="w"> </span>deepseek-v4.1-flash<span class="w"> </span>--wait<span class="w"> </span>--json
+<a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a>
+<a id="__codelineno-9-14" name="__codelineno-9-14" href="#__codelineno-9-14"></a><span class="c1"># Read and continue existing work</span>
+<a id="__codelineno-9-15" name="__codelineno-9-15" href="#__codelineno-9-15"></a>t3<span class="w"> </span>thread<span class="w"> </span>list<span class="w"> </span>--project<span class="w"> </span>.<span class="w"> </span>--json
+<a id="__codelineno-9-16" name="__codelineno-9-16" href="#__codelineno-9-16"></a>t3<span class="w"> </span>thread<span class="w"> </span>show<span class="w"> </span>&lt;thread-id&gt;<span class="w"> </span>--messages<span class="w"> </span><span class="m">20</span><span class="w"> </span>--json
+<a id="__codelineno-9-17" name="__codelineno-9-17" href="#__codelineno-9-17"></a>t3<span class="w"> </span>thread<span class="w"> </span>send<span class="w"> </span>&lt;thread-id&gt;<span class="w"> </span><span class="s2">"Run the focused tests"</span><span class="w"> </span>--wait<span class="w"> </span>--json
+<a id="__codelineno-9-18" name="__codelineno-9-18" href="#__codelineno-9-18"></a>
+<a id="__codelineno-9-19" name="__codelineno-9-19" href="#__codelineno-9-19"></a><span class="c1"># Discover and inspect environments</span>
+<a id="__codelineno-9-20" name="__codelineno-9-20" href="#__codelineno-9-20"></a>t3<span class="w"> </span>status<span class="w"> </span>--json
+<a id="__codelineno-9-21" name="__codelineno-9-21" href="#__codelineno-9-21"></a>t3<span class="w"> </span>environment<span class="w"> </span>list<span class="w"> </span>--json
+<a id="__codelineno-9-22" name="__codelineno-9-22" href="#__codelineno-9-22"></a>t3<span class="w"> </span>environment<span class="w"> </span>link<span class="w"> </span>--help
+<a id="__codelineno-9-23" name="__codelineno-9-23" href="#__codelineno-9-23"></a>t3<span class="w"> </span>environment<span class="w"> </span>unlink<span class="w"> </span>&lt;environment-id&gt;
+<a id="__codelineno-9-24" name="__codelineno-9-24" href="#__codelineno-9-24"></a>t3<span class="w"> </span>trace<span class="w"> </span>summary
+</code></pre></div>
+<p>With <code>--wait</code>, exit status <code>0</code> means completed, <code>1</code> means failed and <code>2</code> means
+the agent needs input. JSON output contains <code>threadId</code>, <code>runId</code>, <code>status</code>,
+<code>reply</code> and <code>error</code>. Sending to a busy thread queues the message as its next
+turn; it does not interrupt the active turn.</p>
+<h3 id="services-and-logs">Services and logs<a class="headerlink" href="#services-and-logs" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="c1"># Rebuild the macOS configuration from the working tree</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>make<span class="w"> </span>bootstrap
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="c1"># Restart macOS services when diagnosing a stale process</span>
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>launchctl<span class="w"> </span>kickstart<span class="w"> </span>-k<span class="w"> </span>gui/<span class="k">$(</span>id<span class="w"> </span>-u<span class="k">)</span>/org.nix-community.home.t3code
+<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>launchctl<span class="w"> </span>kickstart<span class="w"> </span>-k<span class="w"> </span>gui/<span class="k">$(</span>id<span class="w"> </span>-u<span class="k">)</span>/org.nix-community.home.litellm
+<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>launchctl<span class="w"> </span>kickstart<span class="w"> </span>-k<span class="w"> </span>gui/<span class="k">$(</span>id<span class="w"> </span>-u<span class="k">)</span>/org.nix-community.home.rtk-proxy
+<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a>
+<a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="c1"># macOS logs</span>
+<a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a>tail<span class="w"> </span>-n<span class="w"> </span><span class="m">50</span><span class="w"> </span>~/Library/Logs/T3Code/stderr
+<a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a>tail<span class="w"> </span>-n<span class="w"> </span><span class="m">50</span><span class="w"> </span>~/Library/Logs/Litellm/stderr
+<a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a>tail<span class="w"> </span>-n<span class="w"> </span><span class="m">50</span><span class="w"> </span>~/Library/Logs/RtkProxy/stderr
+<a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a>
+<a id="__codelineno-10-14" name="__codelineno-10-14" href="#__codelineno-10-14"></a><span class="c1"># Contabo worker services and logs</span>
+<a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a>ssh<span class="w"> </span>admin@node.mesh.&lt;paas_base_domain&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a><span class="w">  </span><span class="s1">'systemctl --user is-active t3code playwright-mcp-tunnel; journalctl --user -u t3code -n 50 --no-pager'</span>
+<a id="__codelineno-10-17" name="__codelineno-10-17" href="#__codelineno-10-17"></a>ssh<span class="w"> </span>admin@node.mesh.&lt;paas_base_domain&gt;<span class="w"> </span><span class="s1">'systemctl --user restart t3code'</span>
+</code></pre></div>
+<p>Do <strong>not</strong> run <code>t3 service install</code>, <code>t3 service start</code>, <code>t3 update</code> or <code>t3 up</code>
+to replace this setup. They create a second, self-managed service or remote
+access path; Nix and NetBird already own those responsibilities here.</p>
+<p>After a LiteLLM master-key rotation, restart the node <code>t3code</code> service: it
+reads the key at startup. The mesh URL remains stable across Service and pod
+recreation.</p>
+<h3 id="direct-claude-cli-on-the-worker">Direct Claude CLI on the worker<a class="headerlink" href="#direct-claude-cli-on-the-worker" title="Permanent link">&para;</a></h3>
+<p>T3 injects the mesh endpoint and token into its Claude children. For a direct
+interactive <code>claude</code> invocation on the worker, load the same environment first:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nv">gateway</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>t3code-gateway-env<span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="nb">eval</span><span class="w"> </span><span class="s2">"</span><span class="nv">$gateway</span><span class="s2">"</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>claude
+</code></pre></div>
+<p>Never run <code>t3code-gateway-env</code> un-evaluated in a log or print the resulting
+environment: its output contains the LiteLLM master key.</p>
+<h2 id="agent-provided-tools">Agent-provided tools<a class="headerlink" href="#agent-provided-tools" title="Permanent link">&para;</a></h2>
+<p>T3 launches the full Claude Code CLI rather than a reduced chat adapter. File,
+shell, search and agent capabilities therefore come from Claude Code and remain
+subject to its permissions, the project configuration and the remote access
+level. Nix adds the following MCP servers, language servers, plugins and skills.</p>
+<h3 id="mcp-servers">MCP servers<a class="headerlink" href="#mcp-servers" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Server</th>
+<th>Where</th>
+<th>Purpose</th>
+<th>Requirements and boundaries</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Context7</td>
+<td>Mac and worker</td>
+<td>Current library documentation and code examples</td>
+<td>Launched with <code>npx @upstash/context7-mcp</code>; uses the process environment for optional credentials</td>
+</tr>
+<tr>
+<td>Chrome DevTools</td>
+<td>Mac and worker</td>
+<td>Browser navigation, DOM inspection, screenshots, console/network inspection, performance and memory diagnostics</td>
+<td>Launched in isolated mode with memory debugging enabled; needs a usable Chrome runtime</td>
+</tr>
+<tr>
+<td>Parallel Search</td>
+<td>Mac and worker</td>
+<td>Web search and page retrieval through <code>https://search.parallel.ai/mcp</code></td>
+<td>Requires <code>PARALLEL_API_KEY</code>; <code>mcp-remote</code> expands it from the process environment</td>
+</tr>
+<tr>
+<td>Playwright</td>
+<td>Contabo worker only</td>
+<td>Browser automation backed by the cluster Playwright MCP Service</td>
+<td><code>http://127.0.0.1:8931/mcp</code> through a loopback-only <code>kubectl port-forward</code>; Chromium is configured with a 60-second idle timeout</td>
+</tr>
+</tbody>
+</table>
+<p>The Playwright endpoint is unauthenticated. Keep its Service ClusterIP-only and
+the tunnel on loopback. The service account has token automount disabled.</p>
+<p>Both T3 launchers source optional <code>gh-token.env</code>, <code>parallel-api-key.env</code> and
+<code>context7-api-key.env</code> files from <code>~/.config/sops-nix/</code>. Values enter the
+process environment, never settings JSON or command-line arguments. macOS
+renders these files through its existing SOPS configuration. <strong>NixOS currently
+only sources files that already exist; it does not provision those three MCP
+credential files.</strong> A missing node credential therefore disables the
+corresponding authenticated capability rather than making a secret appear.</p>
+<h3 id="language-servers">Language servers<a class="headerlink" href="#language-servers" title="Permanent link">&para;</a></h3>
+<p>These servers are available to Claude Code through <code>lspServers</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Language/files</th>
+<th>Server command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nix</td>
+<td><code>nil</code></td>
+</tr>
+<tr>
+<td>Fish</td>
+<td><code>fish-lsp</code></td>
+</tr>
+<tr>
+<td>Go</td>
+<td><code>gopls serve</code></td>
+</tr>
+<tr>
+<td>TypeScript, TSX, JavaScript, JSX</td>
+<td><code>typescript-language-server --stdio</code></td>
+</tr>
+<tr>
+<td>Java</td>
+<td><code>jdtls</code></td>
+</tr>
+<tr>
+<td>Python</td>
+<td><code>pyright-langserver --stdio</code></td>
+</tr>
+<tr>
+<td>Terraform and tfvars</td>
+<td><code>terraform-ls serve</code></td>
+</tr>
+<tr>
+<td>YAML</td>
+<td><code>yaml-language-server --stdio</code></td>
+</tr>
+<tr>
+<td>TOML</td>
+<td><code>taplo lsp stdio</code></td>
+</tr>
+<tr>
+<td>Bash</td>
+<td><code>bash-language-server start</code></td>
+</tr>
+<tr>
+<td>JSON</td>
+<td><code>vscode-json-language-server --stdio</code></td>
+</tr>
+</tbody>
+</table>
+<p>The worker also installs <code>gh</code>, Node.js and TypeScript. Terraform,
+Terragrunt, SOPS, kubectl and the other platform CLIs are supplied by the
+project dev shell where applicable; a language server is not a replacement for
+its corresponding CLI.</p>
+<h3 id="project-only-vs-code-agent-tools">Project-only VS Code agent tools<a class="headerlink" href="#project-only-vs-code-agent-tools" title="Permanent link">&para;</a></h3>
+<p>The repository's <code>.vscode/mcp.json</code> provides a separate tool set to VS Code
+custom agents. These entries are <strong>not</strong> automatically added to the headless
+worker, and each custom agent receives only the tools listed in its agent
+definition.</p>
+<table>
+<thead>
+<tr>
+<th>MCP server</th>
+<th>Provided capability</th>
+<th>Configuration/boundary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kubernetes</code></td>
+<td>Read-only cluster resources</td>
+<td>Started with <code>--read-only</code> and <code>${env:KUBECONFIG}</code>; run <code>make login</code> or <code>make login ENV=contabo</code> first</td>
+</tr>
+<tr>
+<td><code>terraform</code></td>
+<td>Terraform/Terragrunt planning, validation and inspection</td>
+<td>Uses <code>terraform-mcp-server</code>; apply operations remain explicit operator actions</td>
+</tr>
+<tr>
+<td><code>agent-lsp</code></td>
+<td>Multi-language LSP orchestration</td>
+<td>Covers Nix, Terraform, YAML, Bash, JSON, Dockerfile, Helm, HTML, CSS, TypeScript/TSX and JavaScript/JSX; requires <code>agent-lsp</code> and the language-server binaries on <code>PATH</code></td>
+</tr>
+<tr>
+<td><code>github</code></td>
+<td>GitHub repository, team and API debugging</td>
+<td>Uses <code>GITHUB_PERSONAL_ACCESS_TOKEN</code> from the environment</td>
+</tr>
+<tr>
+<td><code>parallel-search</code></td>
+<td>Web search and retrieval</td>
+<td>Uses <code>PARALLEL_API_KEY</code> directly as an HTTP header</td>
+</tr>
+<tr>
+<td><code>chrome-devtools</code></td>
+<td>Browser automation and diagnostics</td>
+<td>Separate VS Code instance of the Chrome DevTools MCP server</td>
+</tr>
+</tbody>
+</table>
+<p>Agent source definitions live in <code>.agents/local-skills/agents/</code>.
+<code>make agents-update</code> mirrors them into <code>.github/agents/</code> for VS Code and
+<code>.claude/agents/</code> for Claude Code. The role and routing catalog is in
+<code>AGENTS.md</code>.</p>
+<h3 id="plugins-and-skills">Plugins and skills<a class="headerlink" href="#plugins-and-skills" title="Permanent link">&para;</a></h3>
+<p>Enabled plugin marketplaces:</p>
+<ul>
+<li><code>caveman</code> — token-efficient response, review and commit workflows.</li>
+<li><code>ponytail</code> — minimal-change implementation and review workflows.</li>
+<li><code>system-design-skills</code> — system design and architecture workflows.</li>
+</ul>
+<p>Additional Nix-provided skills:</p>
+<ul>
+<li><code>core-typescript</code></li>
+<li><code>architecture-and-design</code></li>
+<li><code>react</code></li>
+<li><code>implementation-functional-patterns</code></li>
+</ul>
+<p>Project skills and custom agents remain available from the project in addition
+to these global entries.</p>
+<h3 id="permission-layers">Permission layers<a class="headerlink" href="#permission-layers" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>NetBird identity</strong> controls who can reach the node T3 front.</li>
+<li><strong>T3 pairing scopes and linked-environment access</strong> control what that remote
+   client may ask the environment to do.</li>
+<li><strong>Claude Code permissions</strong> control agent tool execution. The shared default
+   is <code>auto</code>, with explicit denies for reading secret/state files, SOPS
+   decryption commands and direct host <code>darwin-rebuild switch</code> /
+   <code>nixos-rebuild switch</code> commands.</li>
+</ol>
+<p>These layers do not replace one another. In particular, NetBird's <code>All</code> group
+on the LiteLLM service only makes the gateway reachable; the LiteLLM master key
+is still mandatory, and the T3 worker remains ops-only.</p>
+<h2 id="litellm-gateway-features">LiteLLM gateway features<a class="headerlink" href="#litellm-gateway-features" title="Permanent link">&para;</a></h2>
+<p>The same <code>nixpkgs/litellm-gateway.nix</code> builds the macOS gateway configuration
+and the cluster container image. Model ids, aliases, routing and fallback
+behavior therefore stay aligned.</p>
+<h3 id="api-surfaces-and-access">API surfaces and access<a class="headerlink" href="#api-surfaces-and-access" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Anthropic-compatible endpoint</td>
+<td><code>/v1/messages</code>, used by Claude Code</td>
+</tr>
+<tr>
+<td>OpenAI-compatible endpoint</td>
+<td><code>/v1/chat/completions</code>, used by OpenAI-compatible clients</td>
+</tr>
+<tr>
+<td>Supabase Responses bridge</td>
+<td><code>gpt-6-luna</code> accepts Supabase's Responses API calls and maps them to the configured frontier model plus failover</td>
+</tr>
+<tr>
+<td>Shared model catalog</td>
+<td><code>/v1/models</code> lists the enabled aliases and direct models</td>
+</tr>
+<tr>
+<td>Health check</td>
+<td><code>/health/liveliness</code></td>
+</tr>
+<tr>
+<td>Admin UI</td>
+<td>Disabled</td>
+</tr>
+<tr>
+<td>macOS access</td>
+<td><code>127.0.0.1:4000</code>, no authentication because only loopback is trusted</td>
+</tr>
+<tr>
+<td>Cluster access</td>
+<td><code>https://litellm.mesh.&lt;paas_base_domain&gt;</code>, any connected mesh peer may reach it but the master key is mandatory</td>
+</tr>
+</tbody>
+</table>
+<p>LiteLLM is the only provider-facing proxy. On macOS, rtk-proxy normalises
+Claude traffic before LiteLLM; it does not call model providers itself.
+Provider keys are read from SOPS-backed environment variables at startup and
+are not written into the generated gateway configuration.</p>
+<p>Useful checks:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>curl<span class="w"> </span>-fsS<span class="w"> </span>http://127.0.0.1:4000/health/liveliness
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>curl<span class="w"> </span>-fsS<span class="w"> </span>http://127.0.0.1:4000/v1/models
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="c1"># Probe every locally served model id and fail if one does not answer</span>
+<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="nv">S</span><span class="o">=</span>.agents/local-skills/zen-model-onboarding/scripts/zen-models.py
+<a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="nv">$S</span><span class="w"> </span>gateway
+<a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a><span class="nv">$S</span><span class="w"> </span>gateway<span class="w"> </span>--json
+<a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a>
+<a id="__codelineno-12-9" name="__codelineno-12-9" href="#__codelineno-12-9"></a><span class="c1"># Compare the live OpenCode catalog with configured models</span>
+<a id="__codelineno-12-10" name="__codelineno-12-10" href="#__codelineno-12-10"></a><span class="nv">$S</span><span class="w"> </span>list<span class="w"> </span>--base<span class="w"> </span>both
+<a id="__codelineno-12-11" name="__codelineno-12-11" href="#__codelineno-12-11"></a><span class="nv">$S</span><span class="w"> </span>configured
+</code></pre></div>
+<p>The <code>zen-models.py</code> helper reads required credentials without printing them.
+Only chat-completions-capable upstream model ids can be served directly.
+Responses-only ids fail upstream with <code>ModelProtocolUnsupported</code>; do not add
+them merely because they appear in a provider catalog.</p>
+<h3 id="provider-priority-and-enablement">Provider priority and enablement<a class="headerlink" href="#provider-priority-and-enablement" title="Permanent link">&para;</a></h3>
+<p><code>paas.aiStack.providerOrder</code> controls both which providers are enabled and
+which one is tried first. The default is:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="p">[</span> <span class="s2">"alibaba"</span> <span class="s2">"opencode"</span> <span class="s2">"zai"</span> <span class="p">]</span>
+</code></pre></div>
+<ul>
+<li>An omitted provider is disabled: its models, aliases and fallback edges are
+  removed, and its API key is not required on macOS.</li>
+<li>The first enabled provider heads each automatic-routing tier.</li>
+<li>Other enabled providers become fallbacks in the listed order.</li>
+<li>Change the order to rotate priority when a quota resets or a provider is
+  unhealthy. Apply it with <code>make bootstrap</code> on macOS; the cluster image uses
+  the gateway's default order.</li>
+</ul>
+<h3 id="auto-complexity-router"><code>auto</code> complexity router<a class="headerlink" href="#auto-complexity-router" title="Permanent link">&para;</a></h3>
+<p>The <code>auto</code> model classifies requests into four tiers. With OpenCode enabled it
+uses the configured open-source classifier; otherwise it uses the local
+heuristic classifier. Classification failure falls back to the default
+COMPLEX model.</p>
+<table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Alibaba</th>
+<th>OpenCode Zen</th>
+<th>Z.ai</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SIMPLE</td>
+<td><code>alibaba/deepseek-v4.1-flash-1017</code></td>
+<td><code>deepseek-v4.1-flash</code></td>
+<td><code>GLM-5.3-FLASH</code></td>
+</tr>
+<tr>
+<td>MEDIUM</td>
+<td><code>alibaba/glm-5.4</code></td>
+<td><code>glm-5.4</code></td>
+<td><code>GLM-5.4</code></td>
+</tr>
+<tr>
+<td>COMPLEX</td>
+<td><code>alibaba/qwen4-max</code></td>
+<td><code>kimi-k3.1-pro</code></td>
+<td><code>GLM-5.4</code></td>
+</tr>
+<tr>
+<td>REASONING</td>
+<td><code>alibaba/qwen4-max</code></td>
+<td><code>kimi-k3.1-pro</code></td>
+<td><code>GLM-5.4</code></td>
+</tr>
+</tbody>
+</table>
+<p>Claude Code's <code>opusplan</code> setting maps its Opus and Sonnet classes to <code>auto</code>.
+Haiku, subagents and client-side auto-mode classification use
+<code>alibaba/deepseek-v4.1-flash-1017</code> in the shared configuration.</p>
+<h3 id="direct-ids-and-aliases">Direct ids and aliases<a class="headerlink" href="#direct-ids-and-aliases" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Provider/group</th>
+<th>Served ids</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OpenCode Zen</td>
+<td><code>kimi-k3.1-pro</code>, <code>deepseek-v4.1-flash</code>, <code>glm-5.4</code></td>
+</tr>
+<tr>
+<td>OpenCode 1M aliases</td>
+<td><code>kimi-k3.1-pro[1m]</code>, <code>deepseek-v4.1-flash[1m]</code>, <code>glm-5.4[1m]</code></td>
+</tr>
+<tr>
+<td>Z.ai</td>
+<td><code>GLM-5.4</code>, <code>GLM-5.3-FLASH</code></td>
+</tr>
+<tr>
+<td>Z.ai Claude aliases</td>
+<td><code>glm-5.3-flash</code>, <code>glm-5.3-flash[1m]</code></td>
+</tr>
+<tr>
+<td>Alibaba</td>
+<td><code>alibaba/qwen4-max</code>, <code>alibaba/deepseek-v4.1-flash-1017</code>, <code>alibaba/glm-5.4</code></td>
+</tr>
+<tr>
+<td>Application/router aliases</td>
+<td><code>auto</code>, <code>gpt-6-luna</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>[1m]</code> is a Claude Code context-accounting suffix, not an upstream model id;
+the gateway strips it before calling the provider. <code>gpt-6-luna</code> is a local
+Supabase compatibility alias, not a claim that the upstream Luna model is
+available. With OpenCode enabled it maps to <code>kimi-k3.1-pro</code> with
+<code>deepseek-v4.1-flash</code> as failover; without OpenCode it follows the enabled
+COMPLEX provider chain.</p>
+<h3 id="failover-behavior">Failover behavior<a class="headerlink" href="#failover-behavior" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Direct models and aliases inherit fallback chains for their capability tier.</li>
+<li><code>auto</code> tries tier candidates in <code>providerOrder</code>.</li>
+<li>Gateway same-model retries are disabled (<code>num_retries = 0</code>) so a <code>429</code> or
+  <code>5xx</code> can fail over immediately. Claude Code's own retry setting is separate.</li>
+<li>Unsupported client parameters are dropped by the gateway.</li>
+<li>In-flight budget reservation is disabled for this single-user gateway.</li>
+<li>The stock HTTPX transport is retained so truncated upstream streams surface
+  as errors that clients can retry instead of silent partial responses.</li>
+</ul>
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    <script id="__config" type="application/json">{"base": "..", "features": ["content.code.copy", "content.action.edit"], "search": "../assets/javascripts/workers/search.e5c33ebb.min.js", "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.51d95adb.min.js"></script>
+      
+        <script src="../js/print-site.js"></script>
+      
+    
+  </body>
+</html>
