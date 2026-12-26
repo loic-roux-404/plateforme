@@ -124,7 +124,20 @@ gh secret set S3_ACCESS_KEY --repo loic-roux-404/plateforme   # paste object_sto
 gh secret set S3_SECRET_KEY --repo loic-roux-404/plateforme   # paste object_storage.secret_key
 gh secret set SOPS_AGE_KEY --repo loic-roux-404/plateforme    # age key that opens prod.yaml
 gh secret set WRAPPER_REPO_TOKEN --repo loic-roux-404/plateforme  # fine-grained PAT, contents:read on org-404/secrets
+# Node deploy: the network layer SSHes to the node (nixos-rebuild) and derives the
+# age recipient from the same key; the cloud layer reads the pubkey. Use the key the
+# node already trusts (operator key for now; a dedicated CI key is the later goal).
+gh secret set DEPLOY_SSH_PRIVATE_KEY --repo loic-roux-404/plateforme < ~/.ssh/id_ed25519
+# Apps: supabase-config calls mesh-only hosts; the runner joins the mesh with the
+# ephemeral CI setup key. Pipe the paas output straight in (never print it).
+(cd secrets && ./paas tg paas/contabo output -raw netbird_ci_setup_key) \
+  | gh secret set NETBIRD_SETUP_KEY --repo loic-roux-404/plateforme
 ```
+
+The runner installs the SSH key at `~/.ssh/id_ed25519` (the deploy's default
+`ssh_connection`) and joins NetBird before applying. Public SSH is open
+(`paas.user.sshGate` off), so the deploy reaches the node's public IP; if the gate
+is ever enabled, the deploy must dial the node over the mesh instead.
 
 **SOPS requirement for CD deployments:** the wrapper secrets repo must carry
 `object_storage` (`access_key`, `secret_key`, `region`, `s3_url`) in

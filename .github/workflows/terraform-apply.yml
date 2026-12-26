@@ -10,6 +10,10 @@
 #                       recipient recommended over the operator key)
 #   S3_ACCESS_KEY       Contabo S3 credentials — same values as cms-hugo's
 #   S3_SECRET_KEY       (object_storage in the wrapper prod.yaml)
+#   DEPLOY_SSH_PRIVATE_KEY  SSH key the node trusts (operator ~/.ssh/id_ed25519
+#                       for now): network deploy SSH + age derivation, cloud pubkey
+#   NETBIRD_SETUP_KEY   ephemeral CI NetBird setup key (paas output
+#                       netbird_ci_setup_key): runner joins the mesh for apps REST
 #
 # cloud/state is operator-only: its state stays local by design (it creates
 # the bucket); the */contabo filter never touches it or the local env.
@@ -48,7 +52,7 @@ jobs:
         env:
           NIXPKGS_ALLOW_UNFREE: "1" # terraform is bsl11
         run: |
-          nix profile install --impure nixpkgs#terraform nixpkgs#terragrunt nixpkgs#sops
+          nix profile install --impure nixpkgs#terraform nixpkgs#terragrunt nixpkgs#sops nixpkgs#ssh-to-age
           echo "$HOME/.nix-profile/bin" >> "$GITHUB_PATH"
 
       - name: Cache terraform providers
@@ -57,6 +61,28 @@ jobs:
           path: ~/.terraform.d/plugin-cache
           key: tf-plugins-${{ runner.os }}-${{ hashFiles('wrapper/flake.lock') }}
           restore-keys: tf-plugins-${{ runner.os }}-
+
+      # The network layer deploys the node over SSH (nixos-rebuild --build-host/
+      # --target-host) and derives the SOPS age recipient from the same key
+      # (tf-modules-nix/deploy/key-to-age.sh); the cloud layer reads the pubkey.
+      # Install the operator key the node already trusts at the default path the
+      # deploy's ssh_connection expects. Public SSH is open (paas.user.sshGate off).
+      - name: Install deploy SSH key
+        env:
+          DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keygen -y -f ~/.ssh/id_ed25519 > ~/.ssh/id_ed25519.pub
+
+      # The apps layer (supabase-config) calls mesh-only hosts (supabase.mesh) over
+      # HTTPS; off-mesh those fail TLS. Join the mesh with the ephemeral CI setup key
+      # so the runner resolves + reaches them (same pattern as setup-kube-dex).
+      - name: Join NetBird mesh
+        uses: ankurk91/netbird-action@a2bfe6fd69eed50daa9387dfb3d86e5092f25557
+        with:
+          setup-key: ${{ secrets.NETBIRD_SETUP_KEY }}
 
       - name: Apply all contabo layers
         env:
