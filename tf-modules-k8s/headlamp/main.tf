@@ -1,8 +1,9 @@
 # Headlamp: lightweight cluster UI (workload/node CPU+memory from the
 # metrics-server, pod logs, events). One small pod, no database, no agents.
 # Admin path is the NetBird reverse proxy (catalog entry in tf-root-paas);
-# no ingress here. Login: paste the viewer token (module output) — the
-# built-in `view` ClusterRole (includes metrics.k8s.io), never cluster-admin.
+# no ingress here. Login: paste the login token (module output) — bound to
+# the built-in `cluster-admin` ClusterRole (operator choice 2026-12-26:
+# full read/write from the UI; the NetBird ops gate is the access control).
 
 resource "helm_release" "headlamp" {
   name             = "headlamp"
@@ -22,23 +23,22 @@ resource "helm_release" "headlamp" {
         requests = { cpu = "50m", memory = "64Mi" }
         limits   = { cpu = "300m", memory = "128Mi" }
       }
-      # the chart's optional binding defaults to cluster-admin; the login
-      # identity is the read-only viewer token below, not the pod SA.
+      # binding is terraform-managed below, not the chart's optional one.
       clusterRoleBinding = { create = false }
     })
   ]
 }
 
-# The built-in `view` ClusterRole covers workloads, nodes, pods/log AND
-# metrics.k8s.io (pods/nodes) — no custom role needed, and no secret reads.
-resource "kubernetes_cluster_role_binding_v1" "view" {
+# cluster-admin: `view` excluded cluster-scoped storage, RBAC and CRDs
+# (jobsets, gateway API), so the UI showed forbidden errors on those pages.
+resource "kubernetes_cluster_role_binding_v1" "admin" {
   metadata {
-    name = "headlamp-view"
+    name = "headlamp-cluster-admin"
   }
   role_ref {
     api_group = "rbac.authorization.k8s.io"
     kind      = "ClusterRole"
-    name      = "view"
+    name      = "cluster-admin"
   }
   subject {
     kind      = "ServiceAccount"
@@ -48,7 +48,7 @@ resource "kubernetes_cluster_role_binding_v1" "view" {
   depends_on = [helm_release.headlamp]
 }
 
-# Long-lived read-only login token for the chart's ServiceAccount.
+# Long-lived cluster-admin login token for the chart's ServiceAccount.
 resource "kubernetes_secret_v1" "viewer_token" {
   metadata {
     name      = "headlamp-viewer-token"

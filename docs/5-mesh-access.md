@@ -27,7 +27,7 @@ public ingress returns 404 for them: there is no admin Ingress at all.
 | n8n editor | `https://n8n.mesh.kube.test/` | NetBird `ops`/`ci` |
 | Supabase Studio | `https://supabase.mesh.kube.test/` | any NetBird peer (`All`) + Kong basic auth |
 | LiteLLM gateway | `https://litellm.mesh.kube.test/` | any NetBird peer (`All`) + master key |
-| Headlamp (cluster UI) | `https://headlamp.mesh.kube.test/` | NetBird `ops`/`ci` + read-only viewer token |
+| Headlamp (cluster UI) | `https://headlamp.mesh.kube.test/` | NetBird `ops`/`ci` + cluster-admin login token |
 | n8n webhooks/forms | `https://n8n.kube.test/webhook…`, `/form…` | public, n8n's own auth |
 | Supabase API | `https://supabase.kube.test/auth/v1…`, `/rest/v1…` | public, API keys/JWT |
 | Dex (kube login) | `https://dex.kube.test` | public OIDC |
@@ -50,7 +50,7 @@ Same scheme with your Gandi domain (`paas_base_domain`, e.g.
 | n8n editor | `https://n8n.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` |
 | Supabase Studio | `https://supabase.mesh.<paas_base_domain>/` | any NetBird peer (`All`) + Kong basic auth |
 | LiteLLM gateway | `https://litellm.mesh.<paas_base_domain>/` | any NetBird peer (`All`) + master key |
-| Headlamp (cluster UI) | `https://headlamp.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` + read-only viewer token |
+| Headlamp (cluster UI) | `https://headlamp.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` + cluster-admin login token |
 | T3 Code worker (node) | `https://t3.mesh.<paas_base_domain>/` | any NetBird peer (`All`) by default + t3 pairing (`enable_t3_worker`, `t3_mesh_wide`) |
 | n8n webhooks/forms | `https://n8n.<paas_base_domain>/webhook…` | public, n8n's own auth |
 | Supabase API | `https://supabase.<paas_base_domain>/auth/v1…` | public, API keys/JWT |
@@ -228,7 +228,7 @@ node UI (`t3.mesh`) or a paired phone, not a local Mac UI.
 | **Longhorn UI** | Storage dashboard for the cluster's persistent volumes: replicas, snapshots, S3 backups. | No application login — the NetBird group check is the only gate. |
 | **n8n editor** | Workflow automation builder. The editor is mesh-only; webhooks and forms stay public with n8n's own auth. | Owner account created on first visit; credentials live in the n8n database. |
 | **Supabase Studio** | Postgres dashboard + API management for the Supabase stack. The REST/Auth/Storage APIs stay public with keys/JWT. | Kong basic auth in front of Studio; username/password are generated Terraform outputs (below). |
-| **Headlamp** | Read-only cluster UI: workload/node CPU+memory (metrics-server), pod logs, events. No metric history or log aggregation. | Paste the read-only viewer token (paas-layer output `headlamp_viewer_token`, bound to the built-in `view` ClusterRole). |
+| **Headlamp** | Cluster UI: workload/node CPU+memory (metrics-server), pod logs, events, plus write actions (scale, restart, delete). No metric history or log aggregation. | Paste the login token (paas-layer output `headlamp_viewer_token`, bound to `cluster-admin` — anyone holding the token has full cluster read/write; the NetBird `ops`/`ci` gate is the access control). |
 
 Generated credentials are never hardcoded. After an apps apply, retrieve
 them from the layer's outputs (wrapper `paas` script shown; the in-repo

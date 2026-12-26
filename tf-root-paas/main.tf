@@ -261,8 +261,8 @@ module "contabo_s3" {
   bucket_name = each.value
 }
 
-# Headlamp: read-only cluster UI (metrics + logs), mesh-fronted like the
-# other admin surfaces. Login token: output headlamp_viewer_token.
+# Headlamp: cluster UI (metrics + logs, cluster-admin token), mesh-fronted
+# like the other admin surfaces. Login token: output headlamp_viewer_token.
 module "headlamp" {
   source = "../tf-modules-k8s/headlamp"
 }
@@ -416,7 +416,7 @@ output "enable_mesh" {
 
 output "headlamp_viewer_token" {
   sensitive   = true
-  description = "Read-only Headlamp login token. Open https://headlamp.mesh.<paas_base_domain>/ over NetBird and paste it. Retrieve: make -C secrets tg LAYER=paas/contabo ARGS='output -json headlamp_viewer_token'"
+  description = "Headlamp login token (cluster-admin — full read/write). Open https://headlamp.mesh.<paas_base_domain>/ over NetBird and paste it. Retrieve: make -C secrets tg LAYER=paas/contabo ARGS='output -json headlamp_viewer_token'"
   value       = module.headlamp.viewer_token
 }
 
