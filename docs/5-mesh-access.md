@@ -51,7 +51,7 @@ Same scheme with your Gandi domain (`paas_base_domain`, e.g.
 | Supabase Studio | `https://supabase.mesh.<paas_base_domain>/` | any NetBird peer (`All`) + Kong basic auth |
 | LiteLLM gateway | `https://litellm.mesh.<paas_base_domain>/` | any NetBird peer (`All`) + master key |
 | Headlamp (cluster UI) | `https://headlamp.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` + read-only viewer token |
-| T3 Code worker (node) | `https://t3.mesh.<paas_base_domain>/` | NetBird `ops` only + t3 pairing (`enable_t3_worker`) |
+| T3 Code worker (node) | `https://t3.mesh.<paas_base_domain>/` | any NetBird peer (`All`) by default + t3 pairing (`enable_t3_worker`, `t3_mesh_wide`) |
 | n8n webhooks/forms | `https://n8n.<paas_base_domain>/webhook…` | public, n8n's own auth |
 | Supabase API | `https://supabase.<paas_base_domain>/auth/v1…` | public, API keys/JWT |
 | Dex (kube login) | `https://dex.<paas_base_domain>` | public OIDC |
@@ -59,9 +59,10 @@ Same scheme with your Gandi domain (`paas_base_domain`, e.g.
 
 Join the mesh first: `make login` (or `make login ENV=contabo`) starts
 `sudo netbird up` when the machine is not a connected peer, then prints
-the Dex kubeconfig setup. The operator machine's peer is managed into the
-`ops` group by Terraform (`netbird_ops_peers`); CI runners join `ci` with
-the ephemeral setup key.
+the Dex kubeconfig setup. Operator devices are managed into the `ops`
+group by Terraform (`netbird_ops_peer_names`, resolved to peer ids at plan
+time; `netbird_ops_peers` for explicit ids); CI runners join `ci` with the
+ephemeral setup key.
 
 ## Architecture
 
@@ -180,15 +181,44 @@ sequenceDiagram
   `restful_resource` with a direct-upstream target on the node's `flannel.1`
   address (`node_pod_ip`). The worker binds that address only: pods reach it
   (Calico accepts workload-to-host), mesh peers have no route to it, so the
-  proxy's group gate is the only door. It is `ops`-only — it runs code as
-  the node's admin user. `node.mesh.<domain>` is the node's generic mesh
-  name (`netbird_dns_record.node`), next to `kube.mesh`. The `/pairing/` path
-  on that host is a second target on the same ops-only service for the
-  one-time-token mint page.
+  proxy's group gate is the only door. It is **mesh-wide (`All`) by default**
+  (`t3_mesh_wide = true`) so every peer can share claude sessions; set
+  `t3_mesh_wide = false` to narrow it back to `ops`. It runs code as the node's
+  admin user, so NetBird identity is the only gate — treat mesh membership as
+  full trust. `node.mesh.<domain>` is the node's generic mesh name
+  (`netbird_dns_record.node`), next to `kube.mesh`. The `/pairing/` path on that
+  host is a second target on the same service for the one-time-token mint page.
 
 T3 project registration, phone pairing, desktop environment links and the
 shared Claude/LiteLLM stack are documented in
 [9. AI environment](9-ai-environment.md).
+
+## T3 workers: Mac ↔ node, all-peer session sharing
+
+Both the Mac and the node run a **headless, CLI-only** T3 server (the desktop
+app is stripped; `serve` opens no browser). The operator drives them from the
+node UI (`t3.mesh`) or a paired phone, not a local Mac UI.
+
+- **Mac worker** (`nixos-darwin/t3code.nix`): `t3 serve` binds the Mac's NetBird
+  IP (resolved from `netbird status --json` at start), so the node and other
+  peers can reach it for the reverse link. Claude on the Mac uses the local
+  litellm gateway via `~/.claude/settings.json` (rtk-proxy).
+- **Node worker** (`nixos/t3code.nix`): binds `flannel.1`, fronted by the
+  mesh-wide proxy. Claude uses `litellm.mesh.<domain>` from the unit env.
+- **Provider models as code**: both declare
+  `providerInstances.claudeAgent.config.customModels = [ "auto" <flash> ]`
+  (ids shared from `nixpkgs/claude-code-settings.nix`), so the picker lists the
+  litellm models, not Anthropic's catalog.
+- **Bidirectional links**: `t3 environment link` is directional, so link both
+  ways — Mac→node and node→Mac — with `--access full-access`. Pairing is a
+  **one-time manual step** (no codes in SOPS/nix): run `t3 pair` on the target,
+  then `t3 environment link <url> --pairing-code <code> --access full-access`
+  on the source. The Mac's node URL is built from `paas.mesh.baseDomain`; the
+  node's Mac URL is set in `paas.t3.links` (the Mac's NetBird peer address).
+- **Reconnect daemon**: `paas.t3.autoReconnect` (default on) runs a 5-minute
+  daemon — launchd `t3code-reconnect` on the Mac, a systemd user timer on the
+  node — that re-asserts each `paas.t3.links` entry (idempotent), reconnecting a
+  dropped link to an already-paired peer. Turn it off to stop the daemon.
 
 ## What each service is
 
@@ -237,9 +267,13 @@ sudo netbird down
 
 `make login` (or `make login ENV=contabo`) wraps steps 1–2 for kubectl: it
 starts NetBird when needed and prints the Dex kubeconfig setup command.
-Your peer must be in `ops` — Terraform manages the operator peer id there
-(`netbird_ops_peers` in the paas unit's `env.hcl`); a new machine means
-adding its peer id (dashboard Peers page) and applying the paas layer.
+Your peer must be in `ops` — Terraform manages operator devices there by
+machine name (`netbird_ops_peer_names` in the paas unit's `env.hcl`,
+resolved to peer ids at plan time; each name must match exactly one peer).
+A new machine means adding its name (the NetBird peer name, = OS hostname
+by default) and applying the paas layer. A hostname change breaks the
+lookup — update the list; duplicate peers from a reinstall fail the plan
+until the stale one is removed in the dashboard.
 
 Troubleshooting, in order of likelihood:
 

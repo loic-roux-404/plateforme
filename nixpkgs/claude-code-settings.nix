@@ -9,6 +9,13 @@ let
   flash = "alibaba/deepseek-v4.1-flash-1017";
 in
 {
+  # litellm model ids the claude tiers route to. Shared with the T3 provider
+  # config (customModels) so the picker lists gateway models, not Anthropic's.
+  models = {
+    auto = "auto";
+    inherit flash;
+  };
+
   # MCP servers need npx; TypeScript also needs tsserver. Keep these packages
   # outside the aiStack gate so the Darwin editor tools remain available when
   # the example wrapper disables the AI providers.

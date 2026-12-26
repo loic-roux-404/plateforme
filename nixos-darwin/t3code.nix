@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   pkgs,
   unstablePkgs,
@@ -8,6 +9,8 @@
 }:
 
 let
+  sharedConfig = import ../nixpkgs/claude-code-settings.nix { inherit inputs pkgs; };
+
   # CLI-only T3 Code (pingdotgg/t3code, pinned nixpkgs-unstable). The t3
   # thread CLI does NOT auto-spawn a server: it discovers the running one
   # via ~/.t3/userdata/server-runtime.json, so this agent runs `t3 serve`
@@ -52,7 +55,29 @@ let
       "${config.home.homeDirectory}/.config/sops-nix/context7-api-key.env"; do
       if [ -f "$f" ]; then . "$f"; fi
     done
-    exec ${t3code-cli}/bin/t3 serve --host 127.0.0.1 --port 3773
+    # Bind the NetBird mesh IP (not loopback) so the node and other peers can
+    # reach this worker for the reverse link. Headless: `serve` opens no browser
+    # and the desktop app is stripped — the operator drives it from the node UI.
+    # Resolve at start; until NetBird is up this exits nonzero and launchd retries.
+    ip="$(${unstablePkgs.netbird}/bin/netbird status --json 2>/dev/null \
+      | ${pkgs.jq}/bin/jq -r '.netbirdIp // empty' | ${pkgs.coreutils}/bin/cut -d/ -f1)"
+    [ -n "$ip" ] || exit 1
+    exec ${t3code-cli}/bin/t3 serve --host "$ip" --port 3773
+  '';
+
+  # Mac -> node link built from the mesh domain, plus any extra declared links.
+  # The reconnect daemon re-asserts these (idempotent); pairing is manual once.
+  reconnectLinks =
+    lib.optional (osConfig.paas.mesh.baseDomain != "") {
+      url = "https://t3.mesh.${osConfig.paas.mesh.baseDomain}";
+      access = "full-access";
+    }
+    ++ osConfig.paas.t3.links;
+  t3Reconnect = pkgs.writeShellScript "t3code-reconnect" ''
+    set -u
+    ${lib.concatMapStringsSep "\n" (l: ''
+      ${t3code-cli}/bin/t3 environment link ${lib.escapeShellArg l.url} --access ${lib.escapeShellArg l.access} || true
+    '') reconnectLinks}
   '';
 in
 # paas.aiStack.enable gate — see litellm.nix. t3 drives the claude CLI
@@ -74,6 +99,11 @@ lib.mkIf (osConfig.paas.aiStack.enable or true) {
     package = t3code-cli;
     mutableUserSettings = true;
     userSettings.linkedEnvironmentsEnabled = true;
+    # litellm models in the picker (T3 ignores gateway-discovered models).
+    userSettings.providerInstances.claudeAgent.config.customModels = [
+      sharedConfig.models.auto
+      sharedConfig.models.flash
+    ];
   };
 
   launchd.agents.t3code = {
@@ -93,6 +123,23 @@ lib.mkIf (osConfig.paas.aiStack.enable or true) {
       StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/T3Code/stderr";
     };
   };
+
+  # 5-min reconnect daemon (paas.t3.autoReconnect). Re-asserts the Mac's links
+  # (node + any extra) so a dropped connection to a paired peer is re-established.
+  launchd.agents.t3code-reconnect =
+    lib.mkIf (osConfig.paas.t3.autoReconnect && reconnectLinks != [ ])
+      {
+        enable = true;
+        config = {
+          ProgramArguments = [ "${t3Reconnect}" ];
+          StartInterval = 300;
+          RunAtLoad = true;
+          WorkingDirectory = config.home.homeDirectory;
+          EnvironmentVariables.PATH = "/etc/profiles/per-user/${config.home.username}/bin:/run/current-system/sw/bin:/usr/bin:/bin:/usr/sbin:/sbin";
+          StandardOutPath = "${config.home.homeDirectory}/Library/Logs/T3Code/reconnect-stdout";
+          StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/T3Code/reconnect-stderr";
+        };
+      };
 
   # launchd opens the log paths before running the job: the directory must
   # already exist when the agent is bootstrapped (litellm.nix pattern).

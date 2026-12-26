@@ -185,6 +185,47 @@ run "t3_node_upstream_is_ops_only" {
   }
 }
 
+run "ops_peer_names_resolve_to_ids" {
+  command = plan
+
+  variables {
+    ops_peers      = []
+    ops_peer_names = ["test-mac"]
+  }
+
+  override_data {
+    target          = data.netbird_peers.ops["test-mac"]
+    override_during = plan
+    values = {
+      ids = ["test-mac-peer"]
+    }
+  }
+
+  assert {
+    condition     = length(netbird_group.ops[0].peers) == 1 && contains(netbird_group.ops[0].peers, "test-mac-peer")
+    error_message = "a machine name must resolve to its peer id in the ops group."
+  }
+}
+
+run "ambiguous_peer_name_is_rejected" {
+  command = plan
+
+  variables {
+    ops_peers      = []
+    ops_peer_names = ["test-mac"]
+  }
+
+  override_data {
+    target          = data.netbird_peers.ops["test-mac"]
+    override_during = plan
+    values = {
+      ids = ["stale-peer", "fresh-peer"]
+    }
+  }
+
+  expect_failures = [netbird_group.ops[0]]
+}
+
 run "disabled_creates_nothing" {
   command = plan
 

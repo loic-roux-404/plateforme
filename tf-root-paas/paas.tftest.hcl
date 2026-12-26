@@ -163,9 +163,10 @@ run "reverse_proxy_is_the_only_gate" {
   }
 }
 
-# Node-hosted upstream: the T3 Code worker runs code as the node's admin
-# user, so its mesh front is ops-only and dials the node address directly.
-run "t3_worker_is_ops_only_behind_the_proxy" {
+# Node-hosted upstream: the T3 Code worker dials the node address directly.
+# Mesh-wide by default (t3_mesh_wide) so every peer can share claude sessions;
+# NetBird identity is the gate. t3_mesh_wide=false narrows it back to ops.
+run "t3_worker_is_mesh_wide_behind_the_proxy" {
   command = plan
 
   variables {
@@ -179,10 +180,31 @@ run "t3_worker_is_ops_only_behind_the_proxy" {
     error_message = "the t3 worker adds one NetBird-Only service to the six admin UIs."
   }
 
+  assert {
+    condition     = local.admin_services.t3.access == "all"
+    error_message = "the t3 worker is mesh-wide (All group) by default so every peer can share sessions."
+  }
+
   # Gate/target details: netbird module test, run t3_node_upstream_is_ops_only.
   assert {
     condition     = contains(local.mesh_services, "t3.mesh") && contains(local.ingress_hosts_internals, "t3.mesh.kube.test")
     error_message = "the t3 mesh host needs the proxy cert SAN and the CoreDNS rewrite like every admin host."
+  }
+}
+
+run "t3_worker_ops_only_when_mesh_wide_off" {
+  command = plan
+
+  variables {
+    enable_mesh       = true
+    netbird_api_token = "test-token"
+    enable_t3_worker  = true
+    t3_mesh_wide      = false
+  }
+
+  assert {
+    condition     = local.admin_services.t3.access == "ops"
+    error_message = "t3_mesh_wide=false must narrow the t3 worker back to the ops group."
   }
 }
 

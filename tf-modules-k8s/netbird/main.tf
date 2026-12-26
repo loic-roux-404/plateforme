@@ -87,15 +87,30 @@ resource "netbird_setup_key" "ci" {
 # peers; the proxy supplies the private records for its built-in domains
 # ({sub}.{NB_PROXY_DOMAIN}). kube.mesh keeps its A record (kubectl path).
 # If a hand-made zone or ops group exists (prod), import it instead of
-# creating. Peer membership stays manual (dashboard): the operator machine
-# must be in ops, CI peers join ci via the setup key.
+# creating. Operator devices are code-managed into ops by name
+# (ops_peer_names) or id (ops_peers); CI peers join ci via the setup key.
+# Name-based membership: the provider resolves each machine name to its
+# peer id at plan time (same lookup as the node peer below). one() yields
+# null on 0 or >1 matches; the precondition turns that into a loud error.
+data "netbird_peers" "ops" {
+  for_each = var.enabled ? toset(var.ops_peer_names) : toset([])
+  name     = each.key
+}
+
 resource "netbird_group" "ops" {
   count = var.enabled ? 1 : 0
   name  = var.ops_group
   # Code-managed peer membership (NetBird Cloud has no GitHub IdP group
-  # sync): the operator machine's peer id goes here. CI peers join ci via
+  # sync): operator devices by name or explicit id. CI peers join ci via
   # the setup key instead.
-  peers = var.ops_peers
+  peers = compact(concat(var.ops_peers, [for d in data.netbird_peers.ops : one(try(d.ids, []))]))
+
+  lifecycle {
+    precondition {
+      condition     = alltrue([for d in data.netbird_peers.ops : length(try(d.ids, [])) == 1])
+      error_message = "each ops_peer_names entry must match exactly one peer: 0 = not enrolled or renamed, >1 = stale duplicate peers from a reinstall (clean the dashboard)."
+    }
+  }
 }
 
 # BYOP proxy token, created with the PAT. restful_operation (not
@@ -197,8 +212,9 @@ data "netbird_reverse_proxy_clusters" "mesh" {
 # the node's flannel.1 address. The netbird provider cannot express
 # private/access_groups (0.0.11 and main) — hence restful.
 # access_groups is required when private=true: mesh_wide services use the
-# built-in All group (any connected peer) instead of ops/ci; node-hosted
-# upstreams are ops-only.
+# built-in All group (any connected peer) instead of ops/ci. Node-hosted
+# upstreams follow their catalog access (the T3 worker is mesh-wide by default
+# so every peer can share claude sessions; see tf-root-paas t3_mesh_wide).
 resource "restful_resource" "admin_service" {
   for_each = var.enabled ? var.admin_services : {}
 

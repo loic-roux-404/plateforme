@@ -43,7 +43,19 @@ variable "ci_group" {
 }
 
 variable "ops_peers" {
-  description = "Peer ids managed into the ops group (the operator machine). NetBird Cloud has no GitHub IdP group sync, so membership is code-managed here; CI peers join ci via the setup key."
+  description = "Peer ids managed into the ops group (escape hatch for peers whose name is not unique). Prefer ops_peer_names; CI peers join ci via the setup key."
+  type        = list(string)
+  default     = []
+}
+
+variable "ops_peer_names" {
+  description = <<-EOT
+    Machine names (NetBird peer name = OS hostname by default) resolved to
+    peer ids at plan time and managed into the ops group. Each name must
+    match exactly one peer: 0 = device not enrolled or renamed, >1 = stale
+    duplicate peers from a reinstall (clean the dashboard). A hostname
+    change breaks the lookup — update the list.
+  EOT
   type        = list(string)
   default     = []
 }
