@@ -57,7 +57,7 @@ jobs:
         env:
           NIXPKGS_ALLOW_UNFREE: "1" # terraform is bsl11
         run: |
-          nix profile install --impure nixpkgs#terraform nixpkgs#terragrunt nixpkgs#sops nixpkgs#ssh-to-age
+          nix profile install --impure nixpkgs#terraform nixpkgs#terragrunt nixpkgs#sops nixpkgs#ssh-to-age nixpkgs#nixos-rebuild
           echo "$HOME/.nix-profile/bin" >> "$GITHUB_PATH"
 
       - name: Cache terraform providers
