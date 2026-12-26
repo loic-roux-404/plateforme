@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   pkgs,
   inputs,
   ...
@@ -97,6 +98,18 @@ let
       --port 3774 \
       --t3 ${t3code-cli}/bin/t3 \
       --base-url "https://t3.mesh.$domain"
+  '';
+
+  # Re-assert each declared environment link (paas.t3.links). Idempotent:
+  # already-linked peers are left as they are, a dropped one is reconnected.
+  # Pairing is a one-time manual step; no code lives here. `|| true` keeps a
+  # single unreachable peer from aborting the rest. Needs the local t3 server.
+  reconnectLinks = config.paas.t3.links;
+  t3Reconnect = pkgs.writeShellScript "t3code-reconnect" ''
+    set -u
+    ${lib.concatMapStringsSep "\n" (l: ''
+      ${t3code-cli}/bin/t3 environment link ${lib.escapeShellArg l.url} --access ${lib.escapeShellArg l.access} || true
+    '') reconnectLinks}
   '';
 in
 {
@@ -204,6 +217,33 @@ in
     };
   };
 
+  # 5-min reconnect daemon (paas.t3.autoReconnect). Re-asserts paas.t3.links so
+  # the node keeps its link to the Mac (and any other declared peer). oneshot +
+  # timer; a link failure never blocks the server.
+  systemd.user.services.t3code-reconnect =
+    lib.mkIf (config.paas.t3.autoReconnect && reconnectLinks != [ ])
+      {
+        description = "Re-assert T3 Code environment links";
+        after = [ "t3code.service" ];
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${t3Reconnect}";
+          Environment = [
+            "PATH=/run/wrappers/bin:/etc/profiles/per-user/${user.name}/bin:/home/${user.name}/.nix-profile/bin:/run/current-system/sw/bin:/usr/bin:/bin"
+          ];
+        };
+      };
+  systemd.user.timers.t3code-reconnect =
+    lib.mkIf (config.paas.t3.autoReconnect && reconnectLinks != [ ])
+      {
+        description = "Re-assert T3 Code environment links every 5 minutes";
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnBootSec = "2min";
+          OnUnitActiveSec = "5min";
+        };
+      };
+
   # claude CLI for direct use on the node. ANTHROPIC_BASE_URL/AUTH_TOKEN are
   # NOT here: the mesh domain and key come from t3code-gateway-env (the t3
   # unit env, or eval in a shell). All other settings are shared with macOS.
@@ -223,6 +263,11 @@ in
       mutableUserSettings = true;
       userSettings.linkedEnvironmentsEnabled = true;
       userSettings.mcpServers.playwright.url = "http://127.0.0.1:8931/mcp";
+      # litellm models in the picker (T3 ignores gateway-discovered models).
+      userSettings.providerInstances.claudeAgent.config.customModels = [
+        sharedConfig.models.auto
+        sharedConfig.models.flash
+      ];
     };
 
     programs.claude-code = sharedConfig.programs // {

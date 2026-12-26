@@ -79,6 +79,51 @@ in
       '';
     };
 
+    t3.autoReconnect = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Run the T3 Code reconnect daemon (launchd on the Mac, a systemd user
+        timer on the node) every 5 minutes. It re-asserts each environment link
+        in `paas.t3.links` with `t3 environment link` (idempotent: already-linked
+        environments are left as they are), so a dropped connection to a paired
+        peer is re-established. Pairing itself stays a one-time manual step
+        (`t3 pair` on the target, then `t3 environment link --pairing-code`); no
+        pairing code is stored. Disable to stop the daemon.
+      '';
+    };
+
+    t3.links = lib.mkOption {
+      type = lib.types.listOf (
+        lib.types.submodule {
+          options = {
+            url = lib.mkOption {
+              type = lib.types.str;
+              description = "Where the other T3 environment answers (mesh URL or NetBird address).";
+            };
+            access = lib.mkOption {
+              type = lib.types.enum [
+                "read-only"
+                "approval-required"
+                "auto-accept-edits"
+                "auto"
+                "full-access"
+              ];
+              default = "full-access";
+              description = "What this environment's claude agents may do on the linked peer.";
+            };
+          };
+        }
+      );
+      default = [ ];
+      description = ''
+        T3 Code environments to keep linked, as code. The node sets the Mac's
+        NetBird address here (`http://<mac-peer>:3773`); the Mac's link to the
+        node is built from `paas.mesh.baseDomain` and any extra entries here.
+        Pair each once manually before the daemon can maintain it.
+      '';
+    };
+
     autoRebootOnKernelChange = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -181,6 +226,18 @@ in
         `<host>.mesh.<paas base domain>` where the domain is the transient sops secret
         `paasDomain` (the Terraform input `paas_base_domain`), never `dns.name`, which
         is not guaranteed to be the real domain.
+      '';
+    };
+
+    mesh.baseDomain = lib.mkOption {
+      type = lib.types.str;
+      default = "";
+      description = ''
+        The paas base domain (Terraform `paas_base_domain`) on the control host,
+        used to build mesh service URLs such as `https://t3.mesh.<domain>` for
+        the Mac's T3 environment link to the node. On the node the domain is the
+        transient sops secret `paasDomain`; on the Mac it is set here (the
+        wrapper injects it). Empty leaves the Mac's node link unset.
       '';
     };
 

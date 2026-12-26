@@ -78,9 +78,15 @@ variable "node_hostname" {
 }
 
 variable "enable_t3_worker" {
-  description = "Front the node's T3 Code worker (nixos/t3code.nix) as the NetBird-Only service t3.<mesh domain>, ops-only. Leave off where no worker is deployed."
+  description = "Front the node's T3 Code worker (nixos/t3code.nix) as the NetBird-Only service t3.<mesh domain>. Leave off where no worker is deployed."
   type        = bool
   default     = false
+}
+
+variable "t3_mesh_wide" {
+  description = "Gate the node T3 worker (and its /pairing/ page) with the built-in All group (any connected mesh peer) instead of ops-only. On: every peer can reach the UI, pair, and share claude sessions; NetBird identity is the only gate. Off: ops-only."
+  type        = bool
+  default     = true
 }
 
 variable "node_pod_ip" {
@@ -239,10 +245,21 @@ variable "netbird_api_token" {
 
 variable "netbird_ops_peers" {
   description = <<-EOT
-    Peer ids managed into the ops group (the operator machine). NetBird
-    Cloud has no GitHub IdP group sync, so membership is code-managed here;
-    CI peers join ci via the setup key. Find the id in the dashboard Peers
-    page or via the API.
+    Peer ids managed into the ops group (escape hatch for peers whose name
+    is not unique). Prefer netbird_ops_peer_names; CI peers join ci via the
+    setup key. Find the id in the dashboard Peers page or via the API.
+  EOT
+  type        = list(string)
+  default     = []
+}
+
+variable "netbird_ops_peer_names" {
+  description = <<-EOT
+    Operator machine names (NetBird peer name = OS hostname by default)
+    resolved to peer ids at plan time and managed into the ops group. Each
+    name must match exactly one peer: 0 = device not enrolled or renamed,
+    >1 = stale duplicate peers from a reinstall (clean the dashboard). A
+    hostname change breaks the lookup — update the list.
   EOT
   type        = list(string)
   default     = []

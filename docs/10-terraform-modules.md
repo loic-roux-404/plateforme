@@ -327,7 +327,7 @@ Declared inputs: **2**.
 
 #### `tf-modules-k8s/netbird`
 
-Declared inputs: **9**.
+Declared inputs: **10**.
 
 | Name | Description | Type | Required | Default | Sensitive |
 |---|---|---|---|---|---|
@@ -339,7 +339,8 @@ Declared inputs: **9**.
 | <code>issuer_name</code> | cert-manager ClusterIssuer that issues the proxy certificate. Passing the cert-manager module output also orders the certificate behind the issuer install. | <code>string</code> | Yes | &mdash; | No |
 | <code>node_hostname</code> | OS hostname of the node = its NetBird peer name (kube.mesh A record lookup). | <code>string</code> | Yes | &mdash; | No |
 | <code>ops_group</code> | NetBird group of operator peers: mesh-zone distribution and reverse-proxy access group. | <code>string</code> | No | <code>"ops"</code> | No |
-| <code>ops_peers</code> | Peer ids managed into the ops group (the operator machine). NetBird Cloud has no GitHub IdP group sync, so membership is code-managed here; CI peers join ci via the setup key. | <code>list(string)</code> | No | <code>[]</code> | No |
+| <code>ops_peer_names</code> | Machine names (NetBird peer name = OS hostname by default) resolved to<br>peer ids at plan time and managed into the ops group. Each name must<br>match exactly one peer: 0 = device not enrolled or renamed, &gt;1 = stale<br>duplicate peers from a reinstall (clean the dashboard). A hostname<br>change breaks the lookup — update the list. | <code>list(string)</code> | No | <code>[]</code> | No |
+| <code>ops_peers</code> | Peer ids managed into the ops group (escape hatch for peers whose name is not unique). Prefer ops_peer_names; CI peers join ci via the setup key. | <code>list(string)</code> | No | <code>[]</code> | No |
 
 #### `tf-modules-k8s/netbird-proxy`
 
@@ -758,7 +759,7 @@ Declared inputs: **16**.
 
 #### `tf-root-paas`
 
-Declared inputs: **37**.
+Declared inputs: **39**.
 
 | Name | Description | Type | Required | Default | Sensitive |
 |---|---|---|---|---|---|
@@ -772,7 +773,7 @@ Declared inputs: **37**.
 | <code>enable_dex</code> | Dex is the only kube login method, for people (GitHub teams) and CI (token<br>exchange). It must stay enabled; the ServiceAccount token and<br>admin-certificate login paths were removed on purpose. It does not gate the<br>admin UIs: they rely on the NetBird reverse proxy (enable_mesh). | <code>bool</code> | No | <code>true</code> | No |
 | <code>enable_github_integration</code> | Manage the GitHub org (teams, repo variables/secrets, per-repo buckets,<br>dex github connector). Prod (contabo) keeps it on. Local must disable it:<br>the wrapper points at the same real org, and an unprefixed local apply<br>would clobber prod repo secrets/variables. github_* inputs are ignored<br>when false (dex serves static clients only). | <code>bool</code> | No | <code>true</code> | No |
 | <code>enable_mesh</code> | Admin UIs (longhorn here, n8n/supabase/windmill in the apps layer) live on<br>&lt;app&gt;.mesh.&lt;paas_base_domain&gt;, served by the NetBird reverse proxy (BYOP<br>pod) with NetBird-Only Access (access groups ops/ci; windmill/supabase<br>use the built-in All group — any connected mesh peer). No admin ingress<br>exists. It must be true: no environment may run with public admin UIs<br>(oauth2-proxy, the source-IP allowlist and the internal ingress were all<br>removed). Local env: true. | <code>bool</code> | No | <code>false</code> | No |
-| <code>enable_t3_worker</code> | Front the node's T3 Code worker (nixos/t3code.nix) as the NetBird-Only service t3.&lt;mesh domain&gt;, ops-only. Leave off where no worker is deployed. | <code>bool</code> | No | <code>false</code> | No |
+| <code>enable_t3_worker</code> | Front the node's T3 Code worker (nixos/t3code.nix) as the NetBird-Only service t3.&lt;mesh domain&gt;. Leave off where no worker is deployed. | <code>bool</code> | No | <code>false</code> | No |
 | <code>github_action_client_id</code> | _No description provided._ | <code>string</code> | No | <code>"apps-github-actions-staging"</code> | No |
 | <code>github_apps_team</code> | _No description provided._ | <code>string</code> | No | <code>"apps-team-staging"</code> | No |
 | <code>github_client_id</code> | _No description provided._ | <code>string</code> | No | <code>""</code> | No |
@@ -792,13 +793,15 @@ Declared inputs: **37**.
 | <code>netbird_ci_rotation_hours</code> | Rotate the CI setup key on the next apply after this many hours. Must stay below the 24-hour key lifetime. | <code>number</code> | No | <code>12</code> | No |
 | <code>netbird_management_url</code> | NetBird management REST API base URL (restful provider) | <code>string</code> | No | <code>"https://api.netbird.io"</code> | No |
 | <code>netbird_ops_group</code> | NetBird group of operator peers: mesh-zone distribution and reverse-proxy access group. | <code>string</code> | No | <code>"ops"</code> | No |
-| <code>netbird_ops_peers</code> | Peer ids managed into the ops group (the operator machine). NetBird<br>Cloud has no GitHub IdP group sync, so membership is code-managed here;<br>CI peers join ci via the setup key. Find the id in the dashboard Peers<br>page or via the API. | <code>list(string)</code> | No | <code>[]</code> | No |
+| <code>netbird_ops_peer_names</code> | Operator machine names (NetBird peer name = OS hostname by default)<br>resolved to peer ids at plan time and managed into the ops group. Each<br>name must match exactly one peer: 0 = device not enrolled or renamed,<br>&gt;1 = stale duplicate peers from a reinstall (clean the dashboard). A<br>hostname change breaks the lookup — update the list. | <code>list(string)</code> | No | <code>[]</code> | No |
+| <code>netbird_ops_peers</code> | Peer ids managed into the ops group (escape hatch for peers whose name<br>is not unique). Prefer netbird_ops_peer_names; CI peers join ci via the<br>setup key. Find the id in the dashboard Peers page or via the API. | <code>list(string)</code> | No | <code>[]</code> | No |
 | <code>node_hostname</code> | OS hostname of the node = its NetBird peer name (kube.mesh A record lookup) | <code>string</code> | No | <code>"nixos"</code> | No |
 | <code>node_pod_ip</code> | Node's flannel.1 address: the reverse proxy's direct upstream for node-hosted services | <code>string</code> | No | <code>"10.42.1.0"</code> | No |
 | <code>object_storage</code> | S3-compatible object storage credentials (Contabo on prod, MinIO on local) | <code>object({<br>    access_key = string<br>    secret_key = string<br>    s3_url     = string<br>    region     = optional(string, "eu2")<br>  })</code> | No | [Structured value](#tf-root-paas-object_storage-default) | Yes |
 | <code>paas_base_domain</code> | _No description provided._ | <code>string</code> | No | <code>"kube.test"</code> | No |
 | <code>repo_variables_prefix</code> | _No description provided._ | <code>string</code> | No | <code>"staging_"</code> | No |
 | <code>services_subdomains</code> | _No description provided._ | <code>list</code> | No | [Structured value](#tf-root-paas-services_subdomains-default) | No |
+| <code>t3_mesh_wide</code> | Gate the node T3 worker (and its /pairing/ page) with the built-in All group (any connected mesh peer) instead of ops-only. On: every peer can reach the UI, pair, and share claude sessions; NetBird identity is the only gate. Off: ops-only. | <code>bool</code> | No | <code>true</code> | No |
 
 ##### Structured and multiline defaults
 
@@ -955,7 +958,7 @@ Declared inputs: **38**.
 - Non-empty leaf modules: **31**.
 - Composition roots: **3**.
 - Empty placeholders: **3**.
-- Documented inputs: **302**.
+- Documented inputs: **305**.
 - Local module source edges: **28**.
 
 The generator compares source `variable` and local `module` declarations with

@@ -62,7 +62,7 @@ locals {
         host    = s.host
         port    = s.port
         ui_port = s.ui_port
-        access  = "ops"
+        access  = var.t3_mesh_wide ? "all" : "ops"
       }
     },
   )
@@ -281,6 +281,7 @@ module "netbird" {
   ops_group         = var.netbird_ops_group
   ci_group          = var.netbird_ci_group
   ops_peers         = var.netbird_ops_peers
+  ops_peer_names    = var.netbird_ops_peer_names
   ci_rotation_hours = var.netbird_ci_rotation_hours
   node_hostname     = var.node_hostname
   issuer_name       = module.cert_manager.issuer
