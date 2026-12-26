@@ -93,7 +93,11 @@ terragrunt --non-interactive run --all --filter '*/contabo' --working-dir terrag
 ```
 
 The `*/contabo` filter matches exactly the four prod units — never
-`cloud/state` (operator-only bootstrap) and never the local env. A run that
+`cloud/state` (operator-only bootstrap) and never the local env. The `layers`
+dispatch input overrides that filter: `layers=paas/contabo` applies only the
+paas layer (a NetBird/proxy change) and leaves the node alone, since
+filtered-out dependencies are excluded by default. The default run also
+redeploys the node whenever the pinned nix config changed. A run that
 ends with `Apply complete! 0 added, 0 changed, 0 destroyed` on every layer
 means CI state matches the deployed infrastructure. Debug failures from the
 run log (`gh run view --log-failed`). The `terraform-contabo` concurrency

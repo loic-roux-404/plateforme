@@ -16,12 +16,32 @@ locals {
     )
   }
 
+  # Peer-targeted services: the upstream is a machine running the NetBird
+  # client (an operator desktop), resolved by name like ops_peer_names.
+  peer_services = { for name, s in var.admin_services : name => s.peer if s.peer != null }
+
   # The existing t3 host carries both backends. Longest-prefix routing sends
   # /pairing/ to the mint page and everything else to T3 Code. No new hostname
   # or certificate SAN is needed. The UI target strips its matched prefix.
+  # A Proxy Cluster target (direct_upstream) dials the proxy's OWN host network
+  # stack and has no route into the mesh, so it cannot serve a mesh peer; a
+  # peer target goes through the proxy's embedded NetBird client instead, and
+  # needs no access policy (a service reaches its target through the proxy's
+  # own tunnel).
   admin_targets = {
     for name, s in var.admin_services : name => concat(
-      [{
+      s.peer == null ? [] : [{
+        target_type = "peer"
+        target_id   = try(data.netbird_peer.service_peer[name].id, null)
+        protocol    = "http"
+        port        = s.port
+        enabled     = true
+        path        = "/"
+        options = {
+          path_rewrite = "preserve"
+        }
+      }],
+      s.peer != null ? [] : [{
         target_type = "cluster"
         target_id   = local.mesh_domain
         protocol    = "http"
@@ -34,7 +54,7 @@ locals {
           path_rewrite    = "preserve"
         }
       }],
-      s.ui_port == null ? [] : [{
+      s.peer != null || s.ui_port == null ? [] : [{
         target_type = "cluster"
         target_id   = local.mesh_domain
         protocol    = "http"
@@ -215,6 +235,19 @@ data "netbird_reverse_proxy_clusters" "mesh" {
 # built-in All group (any connected peer) instead of ops/ci. Node-hosted
 # upstreams follow their catalog access (the T3 worker is mesh-wide by default
 # so every peer can share claude sessions; see tf-root-paas t3_mesh_wide).
+# Peer-targeted upstreams: resolve the machine name to its peer id at plan
+# time, same lookup as the ops peers and the node peer above. one() yields
+# null on 0 or >1 matches; the precondition below turns that into a loud error.
+data "netbird_peers" "service_peer" {
+  for_each = var.enabled ? local.peer_services : {}
+  name     = each.value
+}
+
+data "netbird_peer" "service_peer" {
+  for_each = { for name, d in data.netbird_peers.service_peer : name => d if length(try(d.ids, [])) == 1 }
+  id       = one(try(each.value.ids, []))
+}
+
 resource "restful_resource" "admin_service" {
   for_each = var.enabled ? var.admin_services : {}
 
@@ -237,6 +270,11 @@ resource "restful_resource" "admin_service" {
     precondition {
       condition     = contains([for c in data.netbird_reverse_proxy_clusters.mesh[0].clusters : c.address], local.mesh_domain)
       error_message = "The BYOP account cluster ${local.mesh_domain} is not registered: check the netbird-proxy pod (token, NB_PROXY_DOMAIN, management connection)."
+    }
+
+    precondition {
+      condition     = alltrue([for d in data.netbird_peers.service_peer : length(try(d.ids, [])) == 1])
+      error_message = "each admin_services peer must match exactly one NetBird peer: 0 = not enrolled or renamed, >1 = stale duplicate peers from a reinstall (clean the dashboard)."
     }
   }
 }

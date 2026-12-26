@@ -208,6 +208,55 @@ run "t3_worker_ops_only_when_mesh_wide_off" {
   }
 }
 
+# Operator desktop (Mac) T3 worker: a mesh peer, fronted ops-only so the node
+# can link back to it over HTTPS (t3 refuses plain-http links off-loopback).
+run "t3_desktop_is_an_ops_only_peer_service" {
+  command = plan
+
+  variables {
+    enable_mesh       = true
+    netbird_api_token = "test-token"
+    enable_t3_worker  = true
+    enable_t3_desktop = true
+    t3_desktop_peer   = "Windows-8-Phone.local"
+  }
+
+  override_data {
+    target          = module.netbird.data.netbird_peers.service_peer["mac"]
+    override_during = plan
+    values = {
+      ids = ["test-mac-peer"]
+    }
+  }
+
+  assert {
+    condition     = length(module.netbird.service_names) == 8 && contains(module.netbird.service_names, "mac")
+    error_message = "the desktop worker adds one NetBird-Only service to the six admin UIs and the node worker."
+  }
+
+  assert {
+    condition     = local.admin_services.mac.access == "ops" && local.admin_services.mac.peer == "Windows-8-Phone.local"
+    error_message = "the desktop runs code as the operator's user: ops-only, targeted by peer name."
+  }
+
+  assert {
+    condition     = contains(local.mesh_services, "mac.mesh") && contains(local.ingress_hosts_internals, "mac.mesh.kube.test")
+    error_message = "the desktop mesh host needs the proxy cert SAN and the CoreDNS rewrite like every mesh host."
+  }
+}
+
+run "t3_desktop_needs_a_peer_name" {
+  command = plan
+
+  variables {
+    enable_mesh       = true
+    netbird_api_token = "test-token"
+    enable_t3_desktop = true
+  }
+
+  expect_failures = [var.t3_desktop_peer]
+}
+
 run "login_command_joins_the_mesh" {
   command = plan
 

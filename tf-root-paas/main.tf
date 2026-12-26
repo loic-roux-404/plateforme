@@ -46,6 +46,13 @@ locals {
     t3 = { host = var.node_pod_ip, port = 3773, ui_port = 3774 }
   } : {}
 
+  # Operator desktop (Mac) T3 worker: a machine running the NetBird client,
+  # reached through the proxy's embedded client (peer target), not from the
+  # proxy's host stack. ops-only: it runs code as the operator's own user.
+  peer_admin_services = var.enable_mesh && var.enable_t3_desktop ? {
+    mac = { peer = var.t3_desktop_peer, port = 3773 }
+  } : {}
+
   # Catalog only: which app gets which gate (access = all | ops_ci | ops).
   # Group-id resolution and target shaping live in the netbird module.
   admin_services = merge(
@@ -63,6 +70,14 @@ locals {
         port    = s.port
         ui_port = s.ui_port
         access  = var.t3_mesh_wide ? "all" : "ops"
+      }
+    },
+    {
+      for name, s in local.peer_admin_services : name => {
+        peer    = s.peer
+        port    = s.port
+        ui_port = null
+        access  = "ops"
       }
     },
   )

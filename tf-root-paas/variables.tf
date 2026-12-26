@@ -89,6 +89,23 @@ variable "t3_mesh_wide" {
   default     = true
 }
 
+variable "enable_t3_desktop" {
+  description = "Front an operator desktop's T3 Code worker (nixos-darwin/t3code.nix) as the NetBird-Only service mac.<mesh domain>, ops-only. The desktop is a mesh peer, so the proxy targets it by peer, not as a direct upstream. T3 refuses plain-http environment links off-loopback, so this HTTPS front is what lets the node link back to the desktop."
+  type        = bool
+  default     = false
+}
+
+variable "t3_desktop_peer" {
+  description = "NetBird peer name (the machine's hostname, e.g. Windows-8-Phone.local) of the desktop T3 worker. Resolved to a peer id at plan time; must match exactly one peer."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = !var.enable_t3_desktop || length(var.t3_desktop_peer) > 0
+    error_message = "t3_desktop_peer is required when enable_t3_desktop is true."
+  }
+}
+
 variable "node_pod_ip" {
   description = "Node's flannel.1 address: the reverse proxy's direct upstream for node-hosted services"
   type        = string

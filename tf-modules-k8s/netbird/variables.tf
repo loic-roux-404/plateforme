@@ -13,20 +13,29 @@ variable "admin_services" {
     Admin surfaces to front as NetBird-Only reverse-proxy services, keyed by
     subdomain. host/port is the direct upstream (ClusterIP DNS name or the
     node's flannel.1 address); ui_port adds a /pairing/ target with prefix
-    stripping. access picks the gate: "all" = built-in All group (any mesh
-    peer), "ops_ci" = ops + ci groups, "ops" = ops only (node-hosted upstreams).
+    stripping. peer instead targets a machine running the NetBird client (an
+    operator desktop) by peer name, through the proxy's embedded NetBird
+    client; host is then unused. access picks the gate: "all" = built-in All
+    group (any mesh peer), "ops_ci" = ops + ci groups, "ops" = ops only
+    (node-hosted upstreams).
   EOT
   type = map(object({
-    host    = string
+    host    = optional(string)
     port    = number
     ui_port = optional(number)
     access  = optional(string, "ops_ci")
+    peer    = optional(string)
   }))
   default = {}
 
   validation {
     condition     = alltrue([for s in values(var.admin_services) : contains(["all", "ops_ci", "ops"], s.access)])
     error_message = "admin_services access must be one of: all, ops_ci, ops."
+  }
+
+  validation {
+    condition     = alltrue([for s in values(var.admin_services) : s.peer != null || s.host != null])
+    error_message = "each admin_services entry needs either host (direct upstream) or peer (NetBird client machine)."
   }
 }
 

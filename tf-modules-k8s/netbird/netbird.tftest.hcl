@@ -226,6 +226,56 @@ run "ambiguous_peer_name_is_rejected" {
   expect_failures = [netbird_group.ops[0]]
 }
 
+# Operator desktop upstream: a machine running the NetBird client. A Proxy
+# Cluster target with direct_upstream dials the proxy's OWN host stack, which
+# has no route into the mesh, so the desktop must be a peer target instead.
+run "desktop_is_a_peer_target_not_a_direct_upstream" {
+  command = plan
+
+  variables {
+    admin_services = {
+      longhorn = { host = "longhorn-frontend.longhorn-system.svc.cluster.local", port = 80 }
+      mac      = { peer = "test-mac", port = 3773, access = "ops" }
+    }
+  }
+
+  override_data {
+    target          = data.netbird_peers.service_peer["mac"]
+    override_during = plan
+    values = {
+      ids = ["test-mac-peer"]
+    }
+  }
+
+  assert {
+    condition     = length(restful_resource.admin_service) == 2
+    error_message = "the desktop adds one NetBird-Only service to the admin UI."
+  }
+
+  assert {
+    condition = alltrue([
+      for k, s in restful_resource.admin_service :
+      k != "mac" || (
+        length(s.body.targets) == 1 &&
+        s.body.targets[0].target_type == "peer" &&
+        s.body.targets[0].target_id == "test-mac-peer" &&
+        s.body.targets[0].port == 3773 &&
+        s.body.targets[0].options.path_rewrite == "preserve" &&
+        !contains(keys(s.body.targets[0].options), "direct_upstream")
+      )
+    ])
+    error_message = "the desktop must be a peer target resolved to its peer id, routed through the proxy's embedded NetBird client (no direct_upstream)."
+  }
+
+  assert {
+    condition = alltrue([
+      for k, s in restful_resource.admin_service :
+      k != "mac" || length(s.body.access_groups) == 1
+    ])
+    error_message = "the desktop T3 worker runs code as the operator's user: ops-only gate."
+  }
+}
+
 run "disabled_creates_nothing" {
   command = plan
 

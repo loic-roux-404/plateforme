@@ -52,6 +52,7 @@ Same scheme with your Gandi domain (`paas_base_domain`, e.g.
 | LiteLLM gateway | `https://litellm.mesh.<paas_base_domain>/` | any NetBird peer (`All`) + master key |
 | Headlamp (cluster UI) | `https://headlamp.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` + cluster-admin login token |
 | T3 Code worker (node) | `https://t3.mesh.<paas_base_domain>/` | any NetBird peer (`All`) by default + t3 pairing (`enable_t3_worker`, `t3_mesh_wide`) |
+| T3 Code worker (desktop) | `https://mac.mesh.<paas_base_domain>/` | NetBird `ops` only (`enable_t3_desktop`, `t3_desktop_peer`); peer target |
 | n8n webhooks/forms | `https://n8n.<paas_base_domain>/webhook…` | public, n8n's own auth |
 | Supabase API | `https://supabase.<paas_base_domain>/auth/v1…` | public, API keys/JWT |
 | Dex (kube login) | `https://dex.<paas_base_domain>` | public OIDC |
@@ -199,26 +200,41 @@ Both the Mac and the node run a **headless, CLI-only** T3 server (the desktop
 app is stripped; `serve` opens no browser). The operator drives them from the
 node UI (`t3.mesh`) or a paired phone, not a local Mac UI.
 
-- **Mac worker** (`nixos-darwin/t3code.nix`): `t3 serve` binds the Mac's NetBird
-  IP (resolved from `netbird status --json` at start), so the node and other
-  peers can reach it for the reverse link. Claude on the Mac uses the local
+- **Mac worker** (`nixos-darwin/t3code.nix`): `t3 serve` binds `0.0.0.0`. It must
+  not bind only the NetBird IP: NetBird routes the Mac's *own* mesh IP through
+  the tunnel, so a mesh-IP bind is unreachable from the Mac itself and the local
+  `t3` CLI (which reads `server-runtime.json`) cannot reach its own server.
+  Loopback serves the CLI, the mesh IP serves peers. Caveat: with the macOS
+  firewall off this also listens on the LAN. Claude on the Mac uses the local
   litellm gateway via `~/.claude/settings.json` (rtk-proxy).
 - **Node worker** (`nixos/t3code.nix`): binds `flannel.1`, fronted by the
   mesh-wide proxy. Claude uses `litellm.mesh.<domain>` from the unit env.
+- **Mac HTTPS front** (`enable_t3_desktop`, `t3_desktop_peer` in `tf-root-paas`):
+  `mac.mesh.<domain>`, **ops-only**. The Mac is a machine running the NetBird
+  client, so its service uses a **peer target**, routed through the proxy's
+  embedded NetBird client. The `cluster` + `direct_upstream` target every other
+  service uses dials the proxy's *own host network stack* and has no route into
+  the mesh, so it cannot serve a mesh peer. No access policy is needed towards
+  the target: a service reaches it through the proxy's own tunnel. The peer is
+  resolved by machine name at plan time, so a changed mesh IP does not matter.
 - **Provider models as code**: both declare
-  `providerInstances.claudeAgent.config.customModels = [ "auto" <flash> ]`
-  (ids shared from `nixpkgs/claude-code-settings.nix`), so the picker lists the
-  litellm models, not Anthropic's catalog.
-- **Bidirectional links**: `t3 environment link` is directional, so link both
-  ways — Mac→node and node→Mac — with `--access full-access`. Pairing is a
-  **one-time manual step** (no codes in SOPS/nix): run `t3 pair` on the target,
-  then `t3 environment link <url> --pairing-code <code> --access full-access`
-  on the source. The Mac's node URL is built from `paas.mesh.baseDomain`; the
-  node's Mac URL is set in `paas.t3.links` (the Mac's NetBird peer address).
-- **Reconnect daemon**: `paas.t3.autoReconnect` (default on) runs a 5-minute
-  daemon — launchd `t3code-reconnect` on the Mac, a systemd user timer on the
-  node — that re-asserts each `paas.t3.links` entry (idempotent), reconnecting a
-  dropped link to an already-paired peer. Turn it off to stop the daemon.
+  `providerInstances.claudeAgent = { driver, enabled, config.customModels }`
+  (ids shared from `nixpkgs/claude-code-settings.nix`). `driver` and `enabled`
+  are required: with `config` alone t3's strict parser rejects the whole
+  `settings.json` ("Missing key …claudeAgent.driver") and silently uses defaults.
+  This adds the litellm ids; hiding the bundled Anthropic catalog is separate
+  runtime state (`providerModelPreferences.claudeAgent.hiddenModels`), not nix.
+- **Links are paired by hand, both directions**, with `--access full-access`:
+  `t3 pair` on the target, then `t3 environment link <url> --pairing-code <code>
+  --access full-access` on the source. Mac→node uses `https://t3.mesh.<domain>`;
+  node→Mac uses `https://mac.mesh.<domain>` — t3 refuses plain-http links
+  off-loopback, which is why the Mac needs the HTTPS front. No codes are stored
+  in SOPS or nix, and they expire in minutes.
+- **No reconnect daemon.** `t3 environment link` needs a fresh pairing code and
+  t3 has no reconnect command, so a periodic re-link cannot work; t3 keeps the
+  links itself (they carry their own credential and expiry) and tracks
+  reachability per link. Re-pair by hand if `t3 environment list` shows a link
+  `unreachable`, `expired` or missing.
 
 ## What each service is
 
