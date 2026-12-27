@@ -303,10 +303,30 @@ variable "netbird_ci_group" {
 variable "netbird_ci_rotation_hours" {
   type        = number
   default     = 12
-  description = "Rotate the CI setup key on the next apply after this many hours. Must stay below the 24-hour key lifetime."
+  description = "Rotate the CI setup key on the next apply after this many hours. Must stay below netbird_ci_key_lifetime_hours."
 
   validation {
-    condition     = var.netbird_ci_rotation_hours >= 1 && var.netbird_ci_rotation_hours < 24
-    error_message = "netbird_ci_rotation_hours must be between 1 and 23."
+    condition     = var.netbird_ci_rotation_hours >= 1 && var.netbird_ci_rotation_hours < var.netbird_ci_key_lifetime_hours
+    error_message = "netbird_ci_rotation_hours must be at least 1 and below netbird_ci_key_lifetime_hours."
   }
+}
+
+# A CI apply joins the mesh with this key before it can run the paas layer that
+# rotates it: once the key has expired, only a local targeted rotation renews
+# it. With the old 24-hour lifetime that locked CI out after one quiet day.
+variable "netbird_ci_key_lifetime_hours" {
+  type        = number
+  default     = 24
+  description = "Lifetime of the ephemeral CI NetBird setup key (NETBIRD_SETUP_KEY). Give it days: a run must never be blocked on an expired key. Rotated on every apply after netbird_ci_rotation_hours."
+
+  validation {
+    condition     = var.netbird_ci_key_lifetime_hours >= 24
+    error_message = "netbird_ci_key_lifetime_hours must be at least 24 (the shortest lifetime NetBird accepts for a reusable key)."
+  }
+}
+
+variable "netbird_ci_extra_secret_repos" {
+  type        = list(string)
+  default     = []
+  description = "Repositories outside the GitHub organization (\"owner/name\") that also receive the CI secrets Terraform publishes — NETBIRD_SETUP_KEY, the S3 keys, KUBE_CA, the Dex client. Set the repo hosting terraform-apply.yml here: otherwise its NETBIRD_SETUP_KEY is a hand-set copy that goes stale on every rotation."
 }

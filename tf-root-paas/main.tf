@@ -290,16 +290,17 @@ module "netbird" {
   source = "../tf-modules-k8s/netbird"
   # the token-is-set bool gates the module's for_each; the bool itself is
   # not secret (enable_mesh is a public output), only the token is.
-  enabled           = nonsensitive(local.netbird_ci)
-  base_domain       = var.paas_base_domain
-  admin_services    = local.admin_services
-  ops_group         = var.netbird_ops_group
-  ci_group          = var.netbird_ci_group
-  ops_peers         = var.netbird_ops_peers
-  ops_peer_names    = var.netbird_ops_peer_names
-  ci_rotation_hours = var.netbird_ci_rotation_hours
-  node_hostname     = var.node_hostname
-  issuer_name       = module.cert_manager.issuer
+  enabled               = nonsensitive(local.netbird_ci)
+  base_domain           = var.paas_base_domain
+  admin_services        = local.admin_services
+  ops_group             = var.netbird_ops_group
+  ci_group              = var.netbird_ci_group
+  ops_peers             = var.netbird_ops_peers
+  ops_peer_names        = var.netbird_ops_peer_names
+  ci_rotation_hours     = var.netbird_ci_rotation_hours
+  ci_key_lifetime_hours = var.netbird_ci_key_lifetime_hours
+  node_hostname         = var.node_hostname
+  issuer_name           = module.cert_manager.issuer
 }
 
 # Extraction of the NetBird resources into tf-modules-k8s/netbird: keep the
@@ -355,6 +356,7 @@ module "github_org_repos_config" {
   source              = "../tf-modules-github/repos-config"
   github_token        = var.github_token
   github_organization = var.github_organization
+  extra_repositories  = var.netbird_ci_extra_secret_repos
   repo_secrets = merge(
     {
       KUBE_CA           = base64encode(var.k3s_config.cluster_ca_certificate)

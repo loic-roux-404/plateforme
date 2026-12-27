@@ -13,10 +13,15 @@ is written to the org's repos):
 - reusable, **ephemeral** (peers vanish ~10 min after disconnect), group
   `ci` (must exist — Terraform reads it, never creates it; while missing,
   the paas plan stops with `Error: No match` on `data.netbird_group.ci`),
-- rotates every 12 h on apply, expires after 24 h, 100 registrations —
-  **apply paas at least twice a day** to keep it alive,
+- rotates every 12 h on apply, expires after `netbird_ci_key_lifetime_hours`
+  (24 h by default, days in prod), 100 registrations. **An expired key locks CI
+  out**: the paas apply that rotates it needs the mesh join the key enables, so
+  it can only be renewed by a local targeted rotation — see
+  [12. State and CD](12-state-cd.md),
 - published as the repo secret `NETBIRD_SETUP_KEY` when the GitHub
-  integration is on; otherwise publish by hand after every rotation:
+  integration is on, to every org repo *and* every repo in
+  `netbird_ci_extra_secret_repos` (list the user-owned repo that hosts the
+  workflow there); otherwise publish by hand after every rotation:
 
 ```bash
 paas tg paas/local output -raw netbird_ci_setup_key | gh secret set NETBIRD_SETUP_KEY --repo <owner>/<repo>

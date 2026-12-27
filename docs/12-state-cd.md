@@ -117,26 +117,46 @@ from the branch the workflow file runs on. To test module changes in CI,
 bump the wrapper lock first (`make -C secrets update` after a green
 bootstrap), per the distribution contract.
 
-### Required repository secrets (manual, one-time)
+### Repository secrets
 
-Set these on `loic-roux-404/plateforme`. The S3 values are the same Contabo
-credentials cms-hugo already uses (`object_storage` in the wrapper
-`prod.yaml`); secret values are write-only, so copy them by hand:
+Two kinds, on `loic-roux-404/plateforme`:
+
+**Published by Terraform.** `NETBIRD_SETUP_KEY`, `S3_ACCESS_KEY`,
+`S3_SECRET_KEY`, `KUBE_CA` and the Dex client go to every repo in the
+`org-404` organization *and* to every repo listed in
+`netbird_ci_extra_secret_repos`. List this repo there (it is user-owned,
+outside the org): otherwise its `NETBIRD_SETUP_KEY` is a hand-set copy that
+goes stale on every rotation. Each paas apply refreshes them.
+
+**Manual, one-time** — not Terraform-managed inputs, and they do not rotate:
 
 ```sh
-gh secret set S3_ACCESS_KEY --repo loic-roux-404/plateforme   # paste object_storage.access_key
-gh secret set S3_SECRET_KEY --repo loic-roux-404/plateforme   # paste object_storage.secret_key
 gh secret set SOPS_AGE_KEY --repo loic-roux-404/plateforme    # age key that opens prod.yaml
 gh secret set WRAPPER_REPO_TOKEN --repo loic-roux-404/plateforme  # fine-grained PAT, contents:read on org-404/secrets
 # Node deploy: the network layer SSHes to the node (nixos-rebuild) and derives the
 # age recipient from the same key; the cloud layer reads the pubkey. Use the key the
 # node already trusts (operator key for now; a dedicated CI key is the later goal).
 gh secret set DEPLOY_SSH_PRIVATE_KEY --repo loic-roux-404/plateforme < ~/.ssh/id_ed25519
-# Apps: supabase-config calls mesh-only hosts; the runner joins the mesh with the
-# ephemeral CI setup key. Pipe the paas output straight in (never print it).
+```
+
+**If the CI NetBird key expires.** A run fails at "Join NetBird mesh" with
+`couldn't add peer: setup key is invalid`, and CI cannot fix it itself: the
+apply that rotates the key needs the mesh join that the key enables. Its
+lifetime (`netbird_ci_key_lifetime_hours`, days in prod) is what keeps a quiet
+week from locking CI out. To recover, rotate just the key locally — it needs
+no cluster or mesh, only the NetBird API and the S3 backend:
+
+```sh
+(cd secrets && ./paas tg paas/contabo apply \
+  -target=module.netbird.time_rotating.netbird_ci_key \
+  -target=module.netbird.netbird_setup_key.ci)
+# then the next paas apply publishes it; without netbird_ci_extra_secret_repos:
 (cd secrets && ./paas tg paas/contabo output -raw netbird_ci_setup_key) \
   | gh secret set NETBIRD_SETUP_KEY --repo loic-roux-404/plateforme
 ```
+
+Keep `-refresh` on: `time_rotating` only notices a rotation is due during
+refresh, so `-refresh=false` reports "No changes" and renews nothing.
 
 The runner installs the SSH key at `~/.ssh/id_ed25519` (the deploy's default
 `ssh_connection`) and joins NetBird before applying. Public SSH is open

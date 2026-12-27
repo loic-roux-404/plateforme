@@ -70,13 +70,27 @@ variable "ops_peer_names" {
 }
 
 variable "ci_rotation_hours" {
-  description = "Rotate the CI setup key on the next apply after this many hours. Must stay below the 24-hour key lifetime."
+  description = "Rotate the CI setup key on the next apply after this many hours. Must stay below ci_key_lifetime_hours."
   type        = number
   default     = 12
 
   validation {
-    condition     = var.ci_rotation_hours >= 1 && var.ci_rotation_hours < 24
-    error_message = "ci_rotation_hours must be between 1 and 23."
+    condition     = var.ci_rotation_hours >= 1 && var.ci_rotation_hours < var.ci_key_lifetime_hours
+    error_message = "ci_rotation_hours must be at least 1 and below ci_key_lifetime_hours."
+  }
+}
+
+# The CI apply joins the mesh with this key before it can run the paas layer
+# that rotates it, so once the key has expired only a local targeted rotation
+# renews it. With a 24-hour key that locked CI out after one quiet day.
+variable "ci_key_lifetime_hours" {
+  description = "Lifetime of the CI setup key. A CI apply needs the key to join the mesh, so it must outlive ci_rotation_hours by enough that a run is never blocked on an expired key."
+  type        = number
+  default     = 24
+
+  validation {
+    condition     = var.ci_key_lifetime_hours >= 24
+    error_message = "ci_key_lifetime_hours must be at least 24 (the shortest lifetime NetBird accepts for a reusable key)."
   }
 }
 

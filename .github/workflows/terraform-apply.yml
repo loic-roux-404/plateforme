@@ -12,8 +12,11 @@
 #   S3_SECRET_KEY       (object_storage in the wrapper prod.yaml)
 #   DEPLOY_SSH_PRIVATE_KEY  SSH key the node trusts (operator ~/.ssh/id_ed25519
 #                       for now): network deploy SSH + age derivation, cloud pubkey
-#   NETBIRD_SETUP_KEY   ephemeral CI NetBird setup key (paas output
-#                       netbird_ci_setup_key): runner joins the mesh for apps REST
+#   NETBIRD_SETUP_KEY   ephemeral CI NetBird setup key: runner joins the mesh for
+#                       the paas/apps REST calls. Published by Terraform to this
+#                       repo when it is listed in netbird_ci_extra_secret_repos;
+#                       refreshed on every paas apply. If it expires CI cannot
+#                       renew it itself — see docs/12-state-cd.md.
 #
 # cloud/state is operator-only: its state stays local by design (it creates
 # the bucket); the */contabo filter never touches it or the local env.

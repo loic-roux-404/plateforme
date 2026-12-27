@@ -282,10 +282,12 @@ run "github_fanout_survives_sensitive_secrets" {
   command = plan
 
   variables {
-    enable_mesh               = true
-    enable_github_integration = true
-    netbird_api_token         = "test-token"
-    github_token              = "test-gh-token"
+    enable_mesh                   = true
+    enable_github_integration     = true
+    netbird_api_token             = "test-token"
+    github_token                  = "test-gh-token"
+    netbird_ci_key_lifetime_hours = 168
+    netbird_ci_extra_secret_repos = ["loic-roux-404/plateforme"]
   }
 
   override_data {
@@ -302,6 +304,29 @@ run "github_fanout_survives_sensitive_secrets" {
     condition     = contains(module.github_org_repos_config[0].repositories, "cms-hugo")
     error_message = "repo secrets must fan out to cms-hugo with the mesh on (sensitive for_each regression)."
   }
+
+  # The repo hosting terraform-apply.yml is user-owned, outside the org. It
+  # must receive the rotated CI NetBird key from Terraform: a hand-set copy
+  # went stale and locked CI out.
+  assert {
+    condition     = contains(module.github_org_repos_config[0].secret_target_keys, "loic-roux-404/plateforme__NETBIRD_SETUP_KEY")
+    error_message = "NETBIRD_SETUP_KEY must be published to the repo listed in netbird_ci_extra_secret_repos."
+  }
+}
+
+# A CI apply joins the mesh with the CI key before it can run the paas layer
+# that rotates it: the rotation interval must stay below the key lifetime.
+run "ci_key_rotation_must_stay_below_lifetime" {
+  command = plan
+
+  variables {
+    enable_mesh               = true
+    enable_github_integration = false
+    netbird_api_token         = "test-token"
+    netbird_ci_rotation_hours = 24
+  }
+
+  expect_failures = [var.netbird_ci_rotation_hours]
 }
 
 run "ci_key_needs_only_the_mesh_and_the_token" {

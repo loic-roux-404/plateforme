@@ -29,3 +29,18 @@ variable "per_repo_variables" {
 variable "ignored_repos" {
   default = [".github", "plateforme", "secrets"]
 }
+
+variable "extra_repositories" {
+  type        = list(string)
+  default     = []
+  description = <<-EOT
+    Repositories outside the organization that receive the same secrets and
+    variables, as "owner/name" (e.g. the user-owned repo hosting the
+    terraform-apply workflow). github_token must be able to manage them.
+  EOT
+
+  validation {
+    condition     = alltrue([for r in var.extra_repositories : can(regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", r))])
+    error_message = "extra_repositories entries must be full \"owner/name\" references."
+  }
+}

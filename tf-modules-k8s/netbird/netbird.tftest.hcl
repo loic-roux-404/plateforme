@@ -129,6 +129,13 @@ run "reverse_proxy_is_the_only_gate" {
     condition     = length(netbird_setup_key.ci) == 1
     error_message = "the CI setup key must be created when enabled."
   }
+
+  # A CI apply joins the mesh with this key before it can run the layer that
+  # rotates it: the default lifetime must stay what it was (24h).
+  assert {
+    condition     = netbird_setup_key.ci[0].expiry_seconds == 86400
+    error_message = "the CI setup key defaults to a 24-hour lifetime."
+  }
 }
 
 # Node-hosted upstream: the T3 Code worker runs code as the node's admin
@@ -273,6 +280,43 @@ run "desktop_is_a_peer_target_not_a_direct_upstream" {
       k != "mac" || length(s.body.access_groups) == 1
     ])
     error_message = "the desktop T3 worker runs code as the operator's user: ops-only gate."
+  }
+}
+
+run "ci_key_lifetime_must_outlive_rotation" {
+  command = plan
+
+  # lifetime is valid on its own (24 >= the floor); only the rotation rule trips.
+  variables {
+    ci_rotation_hours     = 48
+    ci_key_lifetime_hours = 24
+  }
+
+  expect_failures = [var.ci_rotation_hours]
+}
+
+run "ci_key_lifetime_has_a_floor" {
+  command = plan
+
+  # rotation is valid on its own (1 < lifetime); only the lifetime floor trips.
+  variables {
+    ci_rotation_hours     = 1
+    ci_key_lifetime_hours = 6
+  }
+
+  expect_failures = [var.ci_key_lifetime_hours]
+}
+
+run "ci_key_lifetime_is_configurable" {
+  command = plan
+
+  variables {
+    ci_key_lifetime_hours = 168
+  }
+
+  assert {
+    condition     = netbird_setup_key.ci[0].expiry_seconds == 604800
+    error_message = "ci_key_lifetime_hours must drive the CI setup key lifetime (168h = 604800s)."
   }
 }
 

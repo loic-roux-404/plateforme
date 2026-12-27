@@ -98,8 +98,9 @@ resource "netbird_setup_key" "ci" {
   ephemeral   = true
   revoked     = false
   auto_groups = [data.netbird_group.ci[0].id]
-  # 24 hours is the shortest lifetime NetBird accepts; rotation runs twice in that window.
-  expiry_seconds = 86400
+  # Must outlive the rotation interval by a wide margin: a CI apply joins the
+  # mesh with this key, so an expired key cannot be rotated from CI.
+  expiry_seconds = var.ci_key_lifetime_hours * 3600
   usage_limit    = 100
 }
 
