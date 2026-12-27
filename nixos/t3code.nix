@@ -246,6 +246,12 @@ in
         instanceId = "claudeAgent";
         model = sharedConfig.models.auto;
       };
+      # Titles and commit messages use the text-generation model; unset, T3
+      # falls back to its bundled claude-haiku-5-5, which the gateway rejects.
+      userSettings.textGenerationModelSelection = {
+        instanceId = "claudeAgent";
+        model = sharedConfig.models.flash;
+      };
     };
 
     programs.claude-code = sharedConfig.programs // {

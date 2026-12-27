@@ -46,7 +46,9 @@ resource "kubernetes_deployment_v1" "playwright_mcp" {
             "--no-sandbox",
             "--port", tostring(local.mcp_port),
             "--host", "0.0.0.0",
-            "--allowed-hosts", "${local.dns_name}:${local.mcp_port},localhost:${local.mcp_port}",
+            # 127.0.0.1 is the node loopback tunnel address T3 dials; without it
+            # the server answers 403 and T3 reports "needs a sign-in".
+            "--allowed-hosts", "${local.dns_name}:${local.mcp_port},localhost:${local.mcp_port},127.0.0.1:${local.mcp_port}",
             # Release Chromium memory between calls; the next call relaunches it.
             "--idle-timeout", "60000",
           ]

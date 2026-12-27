@@ -19,6 +19,11 @@ run "cluster_internal_server" {
   }
 
   assert {
+    condition     = strcontains(element(kubernetes_deployment_v1.playwright_mcp.spec[0].template[0].spec[0].container[0].args, index(kubernetes_deployment_v1.playwright_mcp.spec[0].template[0].spec[0].container[0].args, "--allowed-hosts") + 1), "127.0.0.1:8931")
+    error_message = "Allowed hosts must include the node loopback tunnel address T3 dials (403 otherwise)"
+  }
+
+  assert {
     condition     = kubernetes_deployment_v1.playwright_mcp.spec[0].template[0].spec[0].automount_service_account_token == false
     error_message = "Playwright MCP must not receive Kubernetes API credentials"
   }
