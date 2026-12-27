@@ -239,6 +239,13 @@ in
       # catalog (exact slugs; T3 has no "hide bundled" switch).
       userSettings.providerModelPreferences.claudeAgent.hiddenModels =
         sharedConfig.models.bundledAnthropic;
+      # Hiding does not change what a new thread starts on: without this the
+      # provider's bundled default (an Anthropic model the gateway does not
+      # serve) is selected.
+      userSettings.defaultModelSelection = {
+        instanceId = "claudeAgent";
+        model = sharedConfig.models.auto;
+      };
     };
 
     programs.claude-code = sharedConfig.programs // {

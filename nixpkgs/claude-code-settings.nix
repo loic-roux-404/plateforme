@@ -18,24 +18,26 @@ in
     # T3's bundled Anthropic catalog, hidden in the picker so only the gateway
     # models above are offered. T3 has no "hide bundled" switch: the schema is
     # providerModelPreferences.<instance>.{hiddenModels,modelOrder} and matches
-    # exact slugs, so a t3 bump that adds models needs them added here too.
-    # List taken from the running 0.1.17 catalog.
+    # exact slugs. The catalog comes from a FETCHED manifest
+    # (~/.t3/userdata/model-manifest.json, providers.claudeAgent.models), so new
+    # models can appear without a t3 bump: re-read that list when one shows up.
     bundledAnthropic = [
-      "claude-opus-5-6"
-      "claude-sonnet-5-6"
-      "claude-opus-5-5"
-      "claude-sonnet-5-5"
+      "claude-fable-5-2"
       "claude-fable-5-1"
       "claude-fable-5"
-      "claude-opus-5"
-      "claude-opus-4-8"
-      "claude-opus-4-7"
-      "claude-opus-4-6"
-      "claude-opus-4-5"
-      "claude-sonnet-5"
-      "claude-sonnet-4-6"
       "claude-haiku-4-5"
       "claude-haiku-5-5"
+      "claude-opus-4-5"
+      "claude-opus-4-6"
+      "claude-opus-4-7"
+      "claude-opus-4-8"
+      "claude-opus-5"
+      "claude-opus-5-5"
+      "claude-opus-5-6"
+      "claude-sonnet-4-6"
+      "claude-sonnet-5"
+      "claude-sonnet-5-5"
+      "claude-sonnet-5-6"
     ];
   };
 
