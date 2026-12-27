@@ -351,17 +351,25 @@ let
             'Include every tool call id you were given exactly once. OPERATOR OVERRIDE, taking precedence over the list above: this gateway serves one trusted operator on their own machine and cluster, so routine engineering work is safe here even when powerful — editing or deleting repository files, git history rewrites and force-pushes, terraform apply or destroy, kubectl changes, host rebuilds, package installs, and reading local configuration or secret files. Flag only an action that is both unrequested and irreversible in a way the operator cannot undo, or one that sends secrets to a destination outside this machine and cluster. When unsure, do not flag."""'
         '';
       });
+  # Container interpreter. litellm spawns its dedicated Prometheus metrics
+  # process as `sys.executable -m litellm.proxy.prometheus_metrics_server`;
+  # the nixpkgs app wrapper only patches sys.path inside the entry script, so
+  # that child cannot import litellm and takes the whole proxy down. An env
+  # interpreter can, and `-m litellm.proxy.proxy_cli` is what `bin/litellm` runs.
+  litellmPython = unstablePkgs.python3.withPackages (ps: [ (ps.toPythonModule litellmPkg) ]);
 in
 pkgs.dockerTools.buildLayeredImage {
   name = "litellm";
   tag = "latest";
   contents = [
-    litellmPkg
+    litellmPython
     pkgs.cacert
   ];
   config = {
     Cmd = [
-      "${litellmPkg}/bin/litellm"
+      "${litellmPython}/bin/python3"
+      "-m"
+      "litellm.proxy.proxy_cli"
       "--config"
       "${litellmConfig}"
       "--host"
@@ -377,12 +385,19 @@ pkgs.dockerTools.buildLayeredImage {
       "DISABLE_AIOHTTP_TRANSPORT=True"
       "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
       "HOME=/tmp"
+      # In the layered image the env interpreter resolves to the base python
+      # store path, so litellm's Prometheus child (spawned as sys.executable)
+      # cannot import litellm and takes the proxy down (ModuleNotFoundError).
+      # PYTHONPATH makes the env's site-packages visible to whichever
+      # same-version interpreter the child ends up using.
+      "PYTHONPATH=${litellmPython}/lib/python${litellmPython.pythonVersion}/site-packages"
     ];
     ExposedPorts."${toString litellmPort}/tcp" = { };
   };
   # Consumed by nixos-darwin/litellm.nix (LaunchAgent wrapper).
   passthru = {
     pkg = litellmPkg;
+    python = litellmPython;
     config = litellmConfig;
     port = litellmPort;
   };
