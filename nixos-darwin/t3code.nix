@@ -96,6 +96,10 @@ lib.mkIf (osConfig.paas.aiStack.enable or true) {
         sharedConfig.models.flash
       ];
     };
+    # Only the gateway models in the picker: hide T3's bundled Anthropic
+    # catalog (exact slugs; T3 has no "hide bundled" switch).
+    userSettings.providerModelPreferences.claudeAgent.hiddenModels =
+      sharedConfig.models.bundledAnthropic;
   };
 
   launchd.agents.t3code = {
