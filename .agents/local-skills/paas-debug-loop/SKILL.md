@@ -2,7 +2,7 @@
 name: paas-debug-loop
 description: >
   Zero-touch debug loop for the wrapper-driven plateforme deployment (the
-  `paas` script / Makefile targets in the private wrapper repo). Covers
+  `paas` flake app / Makefile targets in the private wrapper repo). Covers
   preflight gates (`paas doctor`), per-layer verification after each apply
   (cloud → network → paas → apps), failure classification and bounded
   retries, and the browser-click fallback. Use when `paas reset` or
@@ -20,6 +20,10 @@ metadata:
   scope: operations
   output-format: code
 ---
+
+`paas <cmd>` below = `nix run github:loic-roux-404/plateforme#paas -- <cmd>`
+from the wrapper dir (or the wrapper Makefile target). No script copy exists
+in the wrapper — never call `./paas`.
 
 ## Preflight — `paas doctor`
 

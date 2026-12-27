@@ -45,7 +45,7 @@ in
       default = true;
       description = ''
         Deploy the local AI dev stack home-manager modules (litellm gateway,
-        claude-code, vscode chat models). Requires the matching keys in the
+        claude-code). Requires the matching keys in the
         darwin sops file (opencode_api_key, zai_api_key). Disable to bootstrap
         without those providers — the example wrapper does (see skeleton/).
       '';
@@ -310,6 +310,7 @@ in
       description = "Manifests to apply";
       default = { };
     };
+
   };
 
   config = with config.paas; {
@@ -353,6 +354,29 @@ in
           valuesContent: |-
             crds:
               enabled: true
+      '';
+    };
+
+    # Ingress controller Prometheus metrics: Service
+    # rke2-ingress-nginx-controller-metrics (label monitoring=true, port
+    # `metrics`) for the monitoring stack. tmpfiles `C` copies a manifest once:
+    # after editing it, delete the node's copy under targetDir first.
+    paas.manifests."rke2-ingress-nginx-config.yaml" = {
+      enable = true;
+      content = ''
+        apiVersion: helm.cattle.io/v1
+        kind: HelmChartConfig
+        metadata:
+          name: rke2-ingress-nginx
+          namespace: kube-system
+        spec:
+          valuesContent: |-
+            controller:
+              metrics:
+                enabled: true
+                service:
+                  labels:
+                    monitoring: "true"
       '';
     };
 

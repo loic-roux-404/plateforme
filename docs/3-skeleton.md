@@ -26,9 +26,9 @@ your-dir/
    darwin.yaml` (dummy values bootstrap fine; the AI stack is disabled by
    default — see the README to re-enable it).
 5. **macOS host**: `make bootstrap` in `secrets/`.
-6. **Deploy from the wrapper**: `./paas doctor`, `./paas build`, then
-   `./paas tg cloud/local` → `network/local` → `paas/local` → `apps/local`,
-   and `./paas login` (kubectl via Dex). See [4-distribution.md](4-distribution.md)
+6. **Deploy from the wrapper**: `nix run github:loic-roux-404/plateforme#paas -- doctor`,
+   `… -- build`, then `… -- tg cloud/local` → `network/local` → `paas/local` → `apps/local`,
+   and `… -- login` (kubectl via Dex). See [4-distribution.md](4-distribution.md)
    for the full `paas` reference and the pin/override contract.
 
 ## Why a wrapper repo

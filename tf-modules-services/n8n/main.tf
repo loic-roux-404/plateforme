@@ -68,6 +68,9 @@ locals {
       extraEnvVars = {
         N8N_WEBHOOK_URL = "https://${var.n8n_hostname}/"
         N8N_PROXY_HOPS  = "1"
+        # Prometheus /metrics on 5678, scraped by the monitoring stack
+        N8N_METRICS                       = "true"
+        N8N_METRICS_INCLUDE_QUEUE_METRICS = "true"
       }
 
       persistence = {

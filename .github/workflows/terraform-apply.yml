@@ -19,7 +19,10 @@
 #                       renew it itself — see docs/12-state-cd.md.
 #
 # cloud/state is operator-only: its state stays local by design (it creates
-# the bucket); the */contabo filter never touches it or the local env.
+# the bucket); the default filter never touches it or the local env. The
+# t3/contabo unit is desktop-only (`paas t3 apply contabo`, run ON the
+# desktop whose own T3 server is one of its environments): the apply step
+# pins a negative filter for it, so no `layers` input can sweep it in.
 name: Terraform apply (contabo)
 
 on:
@@ -30,7 +33,7 @@ on:
         type: boolean
         default: true
       layers:
-        description: 'Terragrunt --filter selecting the units to apply. Default: every contabo layer (network redeploys the node). Use paas/contabo to apply only the paas layer and leave the node untouched.'
+        description: 'Terragrunt --filter selecting the units to apply. Default: every contabo layer (network redeploys the node); the desktop-only t3/contabo unit is always excluded. Use paas/contabo to apply only the paas layer and leave the node untouched.'
         type: string
         default: '*/contabo'
 
@@ -114,6 +117,9 @@ jobs:
           export PLATEFORME_REV="$REV"
           export PLATEFORME_REF="github:loic-roux-404/plateforme/$REV"
           # Filtered-out dependencies are excluded by default, so paas/contabo
-          # alone does not redeploy the node.
-          terragrunt --non-interactive run --all --filter "$FILTER" --working-dir terragrunt \
+          # alone does not redeploy the node. t3/contabo is pinned out: it is
+          # applied from the desktop (`paas t3 apply contabo`), whose own T3
+          # server no runner can reach — whatever `layers` selects.
+          terragrunt --non-interactive run --all --filter "$FILTER" --filter '!./t3/**' \
+            --working-dir terragrunt \
             apply -- -auto-approve -input=false -lock-timeout=120s

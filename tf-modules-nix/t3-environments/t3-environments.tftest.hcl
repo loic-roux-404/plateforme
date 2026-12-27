@@ -1,0 +1,244 @@
+# Plan-level proof of the declarative topology: direction expansion,
+# per-direction access, the schema gates and the inbound ceiling allowlist.
+# No machine is reached (mock provider; preconditions evaluate at plan).
+mock_provider "t3" {}
+
+variables {
+  environments = {
+    contabo-master-0 = {
+      name     = "contabo-master-0"
+      url      = "https://t3.mesh.paas.example.com"
+      exposure = "public"
+    }
+    windows-8-phone = {
+      name     = "Windows 8 Phone"
+      url      = "https://mac.mesh.paas.example.com" # peers reach it through its mesh front
+      exposure = "public"
+      api_url  = "http://127.0.0.1:3773"            # Terraform runs on it: loopback
+    }
+  }
+  tokens = {
+    contabo-master-0 = "test-token-node"
+    windows-8-phone  = "test-token-mac"
+  }
+  inbound_ceilings = {
+    contabo-master-0 = { "Windows 8 Phone" = "full-access" }
+    windows-8-phone  = { "contabo-master-0" = "full-access" }
+  }
+  machine_links = {
+    contabo-phone = {
+      source          = "contabo-master-0"
+      target          = "windows-8-phone"
+      direction       = "bidirectional"
+      outbound_access = "full-access"
+      inbound_access  = "full-access"
+    }
+  }
+}
+
+run "bidirectional_derives_two_independent_edges" {
+  command = plan
+  assert {
+    condition     = length(output.links) == 2
+    error_message = "bidirectional must derive one edge per direction"
+  }
+  assert {
+    condition     = output.links["contabo-phone/outbound"].source == "contabo-master-0" && output.links["contabo-phone/outbound"].target == "windows-8-phone"
+    error_message = "outbound edge must run source -> target"
+  }
+  assert {
+    condition     = output.links["contabo-phone/inbound"].source == "windows-8-phone" && output.links["contabo-phone/inbound"].target == "contabo-master-0"
+    error_message = "inbound edge must run target -> source (the reverse link)"
+  }
+  assert {
+    condition     = output.links["contabo-phone/outbound"].url == "https://mac.mesh.paas.example.com" && output.links["contabo-phone/inbound"].url == "https://t3.mesh.paas.example.com"
+    error_message = "each edge must link to the target's own URL"
+  }
+}
+
+run "per_direction_access_is_independent" {
+  command = plan
+  variables {
+    machine_links = {
+      contabo-phone = {
+        source          = "contabo-master-0"
+        target          = "windows-8-phone"
+        direction       = "bidirectional"
+        outbound_access = "read-only"
+        inbound_access  = "full-access"
+      }
+    }
+  }
+  assert {
+    condition     = output.links["contabo-phone/outbound"].access == "read-only" && output.links["contabo-phone/inbound"].access == "full-access"
+    error_message = "each direction must keep its own access level"
+  }
+}
+
+run "single_direction_derives_one_edge" {
+  command = plan
+  variables {
+    machine_links = {
+      contabo-phone = {
+        source    = "contabo-master-0"
+        target    = "windows-8-phone"
+        direction = "outbound"
+      }
+    }
+  }
+  assert {
+    condition     = length(output.links) == 1 && output.links["contabo-phone/outbound"].source == "contabo-master-0"
+    error_message = "outbound-only must derive exactly the forward edge"
+  }
+}
+
+run "inbound_only_is_the_reverse_link" {
+  command = plan
+  variables {
+    machine_links = {
+      contabo-phone = {
+        source    = "contabo-master-0"
+        target    = "windows-8-phone"
+        direction = "inbound"
+      }
+    }
+  }
+  assert {
+    condition     = length(output.links) == 1 && output.links["contabo-phone/inbound"].source == "windows-8-phone"
+    error_message = "inbound-only must derive exactly the reverse edge"
+  }
+}
+
+run "rejects_unknown_environment" {
+  command = plan
+  variables {
+    machine_links = {
+      bad = {
+        source = "contabo-master-0"
+        target = "no-such-node"
+      }
+    }
+  }
+  expect_failures = [var.machine_links]
+}
+
+run "rejects_self_link" {
+  command = plan
+  variables {
+    machine_links = {
+      bad = {
+        source = "contabo-master-0"
+        target = "contabo-master-0"
+      }
+    }
+  }
+  expect_failures = [var.machine_links]
+}
+
+run "rejects_bad_access" {
+  command = plan
+  variables {
+    machine_links = {
+      bad = {
+        source          = "contabo-master-0"
+        target          = "windows-8-phone"
+        outbound_access = "root"
+      }
+    }
+  }
+  expect_failures = [var.machine_links]
+}
+
+run "rejects_bad_direction" {
+  command = plan
+  variables {
+    machine_links = {
+      bad = {
+        source    = "contabo-master-0"
+        target    = "windows-8-phone"
+        direction = "both"
+      }
+    }
+  }
+  expect_failures = [var.machine_links]
+}
+
+run "rejects_missing_token" {
+  command = plan
+  variables {
+    environments = {
+      node = {
+        name = "node"
+        url  = "https://t3.mesh.paas.example.com"
+      }
+    }
+    tokens        = { node = "" }
+    inbound_ceilings = {}
+    machine_links = {}
+  }
+  expect_failures = [var.tokens]
+}
+
+run "rejects_bad_exposure" {
+  command = plan
+  variables {
+    environments = {
+      node = {
+        name     = "node"
+        url      = "https://t3.mesh.paas.example.com"
+        exposure = "mesh"
+      }
+    }
+    tokens        = { node = "t" }
+    inbound_ceilings = {}
+    machine_links = {}
+  }
+  expect_failures = [var.environments]
+}
+
+run "rejects_exposure_url_mismatch" {
+  command = plan
+  variables {
+    environments = {
+      node = {
+        name     = "node"
+        url      = "http://127.0.0.1:3773"
+        exposure = "public"
+      }
+    }
+    tokens        = { node = "t" }
+    inbound_ceilings = {}
+    machine_links = {}
+  }
+  expect_failures = [var.environments]
+}
+
+run "rejects_unlisted_inbound_peer" {
+  command = plan
+  variables {
+    inbound_ceilings = {
+      contabo-master-0 = { "Windows 8 Phone" = "full-access" }
+      windows-8-phone  = {}
+    }
+  }
+  expect_failures = [t3_peer_link.edge]
+}
+
+run "rejects_access_above_ceiling" {
+  command = plan
+  variables {
+    inbound_ceilings = {
+      contabo-master-0 = { "Windows 8 Phone" = "full-access" }
+      windows-8-phone  = { "contabo-master-0" = "read-only" }
+    }
+  }
+  expect_failures = [t3_peer_link.edge]
+}
+
+run "empty_ceilings_refuse_every_inbound_link" {
+  command = plan
+  variables {
+    inbound_ceilings = {}
+  }
+  expect_failures = [t3_peer_link.edge]
+}

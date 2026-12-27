@@ -109,3 +109,11 @@ output "object_storage" {
   value     = var.object_storage
   sensitive = true
 }
+
+# Node bearer session for the T3 orchestration API (t3-environments tokens).
+# Issued at Nix activation, read back over the deploy SSH; empty without a
+# T3 worker. The Mac's token is operator-issued and lives in wrapper SOPS.
+output "t3_terraform_token" {
+  value     = module.deploy.t3_terraform_token
+  sensitive = true
+}

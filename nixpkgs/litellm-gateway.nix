@@ -72,7 +72,7 @@ let
   mkAlias =
     upstream: alias: (mkEntry zaiCodingBase "ZAI_API_KEY" upstream) // { model_name = alias; };
 
-  # OpenCode Zen catalog (union of vscode-agent.nix + claude-code.nix).
+  # OpenCode Zen catalog (claude-code.nix tiers).
   #
   # Every id here was verified with `curl` against
   # https://opencode.ai/zen/go/v1/chat/completions: chat-completions + tool
@@ -111,7 +111,7 @@ let
   ];
 
   # Claude Code's [1m] suffix is client-side 1M-context accounting. Zen serves
-  # 1M on the plain ids (vscode-agent.nix maxInputTokens) and does not parse
+  # 1M on the plain ids and does not parse
   # that selector, so each alias strips it before the upstream call.
   zenAliases =
     map
@@ -287,6 +287,10 @@ let
       # Don't reserve budget for in-flight requests: single-user gateway,
       # reservation only causes false 403s on concurrent calls.
       disable_budget_reservation = true;
+      # Prometheus /metrics. Mac gateway: route on the main port. Cluster
+      # container: dedicated process on PROMETHEUS_METRICS_PORT
+      # (tf-modules-services/litellm).
+      callbacks = [ "prometheus" ];
     };
     # Auto mode server-side review. litellm reads safeguards_classifier_model
     # from general_settings ONLY (litellm_settings is ignored), and it must name

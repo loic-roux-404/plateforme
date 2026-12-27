@@ -27,7 +27,6 @@ public ingress returns 404 for them: there is no admin Ingress at all.
 | n8n editor | `https://n8n.mesh.kube.test/` | NetBird `ops`/`ci` |
 | Supabase Studio | `https://supabase.mesh.kube.test/` | any NetBird peer (`All`) + Kong basic auth |
 | LiteLLM gateway | `https://litellm.mesh.kube.test/` | any NetBird peer (`All`) + master key |
-| Headlamp (cluster UI) | `https://headlamp.mesh.kube.test/` | NetBird `ops`/`ci` + cluster-admin login token |
 | n8n webhooks/forms | `https://n8n.kube.test/webhook…`, `/form…` | public, n8n's own auth |
 | Supabase API | `https://supabase.kube.test/auth/v1…`, `/rest/v1…` | public, API keys/JWT |
 | Dex (kube login) | `https://dex.kube.test` | public OIDC |
@@ -50,7 +49,6 @@ Same scheme with your Gandi domain (`paas_base_domain`, e.g.
 | n8n editor | `https://n8n.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` |
 | Supabase Studio | `https://supabase.mesh.<paas_base_domain>/` | any NetBird peer (`All`) + Kong basic auth |
 | LiteLLM gateway | `https://litellm.mesh.<paas_base_domain>/` | any NetBird peer (`All`) + master key |
-| Headlamp (cluster UI) | `https://headlamp.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` + cluster-admin login token |
 | T3 Code worker (node) | `https://t3.mesh.<paas_base_domain>/` | any NetBird peer (`All`) by default + t3 pairing (`enable_t3_worker`, `t3_mesh_wide`) |
 | T3 Code worker (desktop) | `https://mac.mesh.<paas_base_domain>/` | NetBird `ops` only (`enable_t3_desktop`, `t3_desktop_peer`); peer target |
 | n8n webhooks/forms | `https://n8n.<paas_base_domain>/webhook…` | public, n8n's own auth |
@@ -153,7 +151,7 @@ sequenceDiagram
 - **Domains and TLS**: built-in account-cluster domains
   `{sub}.{NB_PROXY_DOMAIN}` with `NB_PROXY_DOMAIN=mesh.<paas_base_domain>`
   — no CNAME verification, no public DNS. One multi-SAN cert-manager
-  `Certificate` (all four admin hosts) feeds the proxy in static cert
+  `Certificate` (all admin hosts) feeds the proxy in static cert
   mode; cert-manager's http-01 solver creates transient public challenge
   Ingresses per SAN, so issuance works without any admin public ingress.
   Rotation hot-reloads. The mesh DNS zone and the `ops` group are
@@ -170,7 +168,7 @@ sequenceDiagram
   `wss://windmill-ws.<paas_base_domain>` automatically (windmill module, via a
   generated `SUPERADMIN_SECRET`), so the mesh UI uses it after a reload.
   Multiplayer (`/ws_mp/`) needs Enterprise Edition.
-- **Terraform layout**: the four services are `restful_resource` objects
+- **Terraform layout**: the services are `restful_resource` objects
   (magodo/restful) against the management API — the `netbirdio/netbird`
   provider has no `private`/`access_groups` fields. Zone, ops group, CI
   setup key, proxy token operation and the proxy pod live in
@@ -233,12 +231,17 @@ node UI (`t3.mesh`) or a paired phone, not a local Mac UI.
   --access full-access` on the source. Mac→node uses `https://t3.mesh.<domain>`;
   node→Mac uses `https://mac.mesh.<domain>` — t3 refuses plain-http links
   off-loopback, which is why the Mac needs the HTTPS front. No codes are stored
-  in SOPS or nix, and they expire in minutes.
+  in SOPS or nix, and they expire in minutes. The declarative path
+  (`tf-modules-nix/t3-environments` + `terraform-provider-t3`, inbound
+  allowlist `inbound_ceilings`) reconciles both directions from one config
+  entry over the orchestration API — see
+  [9. AI environment](9-ai-environment.md#declarative-topology-terraform--nix).
 - **No reconnect daemon.** `t3 environment link` needs a fresh pairing code and
   t3 has no reconnect command, so a periodic re-link cannot work; t3 keeps the
   links itself (they carry their own credential and expiry) and tracks
   reachability per link. Re-pair by hand if `t3 environment list` shows a link
-  `unreachable`, `expired` or missing.
+  `unreachable`, `expired` or missing — or apply the t3-environments module
+  (`force_relink = true`), which re-mints and re-links on demand, not on a timer.
 
 ## What each service is
 
@@ -248,17 +251,18 @@ node UI (`t3.mesh`) or a paired phone, not a local Mac UI.
 | **Longhorn UI** | Storage dashboard for the cluster's persistent volumes: replicas, snapshots, S3 backups. | No application login — the NetBird group check is the only gate. |
 | **n8n editor** | Workflow automation builder. The editor is mesh-only; webhooks and forms stay public with n8n's own auth. | Owner account created on first visit; credentials live in the n8n database. |
 | **Supabase Studio** | Postgres dashboard + API management for the Supabase stack. The REST/Auth/Storage APIs stay public with keys/JWT. | Kong basic auth in front of Studio; username/password are generated Terraform outputs (below). |
-| **Headlamp** | Cluster UI: workload/node CPU+memory (metrics-server), pod logs, events, plus write actions (scale, restart, delete). No metric history or log aggregation. | Paste the login token (paas-layer output `headlamp_viewer_token`, bound to `cluster-admin` — anyone holding the token has full cluster read/write; the NetBird `ops`/`ci` gate is the access control). |
+
+Cluster inspection (workloads, logs, events, metrics) has no web UI: it runs
+from VS Code over the same kubectl path — see [11. Monitoring](11-monitoring.md).
 
 Generated credentials are never hardcoded. After an apps apply, retrieve
-them from the layer's outputs (wrapper `paas` script shown; the in-repo
-Makefile equivalent is `make terragrunt/apps/<env> 1='output -json <key>'`):
+them from the layer's outputs via the `paas` flake app (run from the wrapper;
+the Makefile equivalent is `make tg LAYER=apps/<env> ARGS='output -json <key>'`):
 
 ```bash
-paas tg apps/local output -json supabase_dashboard_username
-paas tg apps/local output -json supabase_dashboard_password
-paas tg apps/local output -json n8n_encryption_key   # needed to restore imported credentials
-paas tg paas/contabo output -json headlamp_viewer_token   # Headlamp login (paas layer)
+nix run github:loic-roux-404/plateforme#paas -- tg apps/local output -json supabase_dashboard_username
+nix run github:loic-roux-404/plateforme#paas -- tg apps/local output -json supabase_dashboard_password
+nix run github:loic-roux-404/plateforme#paas -- tg apps/local output -json n8n_encryption_key   # needed to restore imported credentials
 ```
 
 ## Accessing the mesh with NetBird

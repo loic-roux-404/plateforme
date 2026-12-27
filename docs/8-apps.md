@@ -40,7 +40,7 @@ then retrieve credentials (below).
 The local VM has ~6 GiB RAM and a 24 GiB disk:
 
 - Enable **one** app per run; `destroy` it before testing the next.
-- Check headroom first: `./paas ssh local free -m` and `df -h /`. Under ~2 GiB
+- Check headroom first: `nix run github:loic-roux-404/plateforme#paas -- ssh local free -m` and `df -h /`. Under ~2 GiB
   free RAM or ~3 GiB free disk, prune: delete non-Running pods
   (`kubectl delete pods -A --field-selector=status.phase!=Running`), then on
   the node `crictl rmi --prune`

@@ -19,7 +19,7 @@ The stack uses:
 
 Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and operate the PaaS is also configured in this repo:
 - **home-manager** environment config (shells, git, editors, tools)
-- **AI development stack** (Claude Code, VS Code chat) — all routed through the local LiteLLM gateway at `http://127.0.0.1:4000` (`nixos-darwin/litellm.nix`), which fronts OpenCode Zen and the Z.ai GLM coding plan behind OpenAI- and Anthropic-compatible endpoints
+- **AI development stack** (Claude Code) — all routed through the local LiteLLM gateway at `http://127.0.0.1:4000` (`nixos-darwin/litellm.nix`), which fronts OpenCode Zen and the Z.ai GLM coding plan behind OpenAI- and Anthropic-compatible endpoints
 
 ## Repository Structure
 
@@ -40,7 +40,6 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 │   ├── configuration-x86.nix # x86_64 linux-builder config
 │   ├── home-manager.nix      # Home-manager env config (shells, git, editors, tools)
 │   ├── litellm.nix           # Local LiteLLM LLM gateway LaunchAgent (OpenCode Zen + Z.ai GLM)
-│   ├── vscode-agent.nix      # VS Code chat language models (via local litellm proxy)
 │   └── user-default.nix      # Default user settings (homebrew, shell)
 ├── nixos-options/            # Custom NixOS option definitions (paas.*)
 ├── tests/                    # Shell tests for the node scripts
@@ -70,7 +69,8 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 │   ├── metrics-server/       # Metrics server
 │   └── pinniped/             # (empty, placeholder)
 ├── tf-modules-nix/           # Terraform modules for Nix deployment
-│   └── deploy/               # NixOS deployment via SOPS + SSH
+│   ├── deploy/               # NixOS deployment via SOPS + SSH
+│   └── t3-environments/      # T3 Code environment topology + bidirectional links (terraform-provider-t3, orchestration API)
 ├── tf-modules-services/      # Terraform modules for applications
 │   ├── litellm/              # Shared LLM gateway (mesh-only, nix-built image, GHCR latest)
 │   ├── listmonk/             # Newsletter/mailing list
@@ -83,6 +83,7 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 │   ├── supabase-config/      # Supabase runtime settings via REST (Dex OIDC, buckets, pgvector)
 │   ├── valkey/               # Valkey (Redis fork) cache
 │   └── windmill/             # Windmill code-first workflows and apps
+├── tf-providers/t3/          # terraform-provider-t3: peer links over HTTP mint + WS RPC (Go, nix-built, dev_overrides)
 ├── tf-modules-github/        # Terraform modules for GitHub
 │   ├── repos-config/         # Repository secrets/variables
 │   └── team/                 # Team management
@@ -95,8 +96,8 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 │   ├── tf-root-paas/         # PaaS layer composition
 │   └── tf-root-apps/         # Apps layer composition
 ├── skeleton/                  # GOLDEN SOURCE of the private wrapper repo:
-│                              #   `paas` script + terragrunt/ unit templates
-│                              #   (cloud/network/paas/apps × local/contabo).
+│                              #   `paas` flake-app source + terragrunt/ unit templates
+│                              #   (cloud/network/paas/apps × local/contabo, t3/contabo).
 │                              #   `paas init` installs it; wrapper `make
 │                              #   update` re-syncs it from the locked pin
 │                              #   (env.hcl preserved — operator data)
@@ -190,12 +191,23 @@ terraform -chdir=/tmp/paas-tf-root/tf-root-paas init -backend=false && terraform
 # Same scratch-copy rule; the module nests netbird-proxy.
 mkdir -p /tmp/paas-netbird-mod && cp -R tf-modules-k8s/netbird tf-modules-k8s/netbird-proxy /tmp/paas-netbird-mod/
 terraform -chdir=/tmp/paas-netbird-mod/netbird init -backend=false && terraform -chdir=/tmp/paas-netbird-mod/netbird test
+
+# T3 provider + environments module. Unit tests: nix build .#t3-provider
+# (fake-server Go suite). Integration: tests/t3-provider.sh (two throwaway
+# t3 serve instances, real apply/idempotent plan/destroy; needs nix+t3+terraform).
+# Node bearer-session activation (fake t3/runuser, no root):
+tests/t3-terraform-session.sh
+# Module plan-level tests (mock provider; dev_overrides from the devShell):
+mkdir -p /tmp/paas-t3-env/tf-modules-nix && cp -R tf-modules-nix/t3-environments /tmp/paas-t3-env/tf-modules-nix/
+terraform -chdir=/tmp/paas-t3-env/tf-modules-nix/t3-environments init -backend=false && terraform -chdir=/tmp/paas-t3-env/tf-modules-nix/t3-environments test
 ```
 
 ### Terragrunt (4-layer apply sequence)
 
 > **Wrapper-only (2026-12)**: ALL deployment runs from the **private wrapper
-> repo** (`./secrets`) via its `paas` script, pinned by the wrapper `flake.lock`.
+> repo** (`./secrets`) via the `paas` flake app
+> (`nix run github:loic-roux-404/plateforme#paas -- <cmd>`; no script copy in
+> the wrapper), pinned by the wrapper `flake.lock`.
 > Unit templates live in `skeleton/terragrunt/` (golden source, local + contabo);
 > `paas init` installs them and wrapper `make update` re-syncs them from the
 > locked pin (structure refreshed, operator `env.hcl` preserved, state never
@@ -205,19 +217,20 @@ terraform -chdir=/tmp/paas-netbird-mod/netbird init -backend=false && terraform 
 > `docs/4-distribution.md`. The in-repo `terragrunt/` tree is removed — the wrapper owns all units and state.
 
 ```bash
-# From the wrapper (cd secrets, or make -C secrets tg LAYER=... ARGS=...):
-./paas tg cloud/local apply      # Layer 1: local libvirt VM
-./paas tg cloud/contabo apply    # Layer 1: Contabo VPS
-./paas tg network/contabo apply  # Layer 2: DNS, Nix deploy, k3s config fetch
-./paas tg paas/contabo apply     # Layer 3: cert-manager, dex, longhorn, mesh
-./paas tg apps/contabo apply     # Layer 4: windmill, litellm, etc.
+# From the wrapper (cd secrets; or make -C secrets tg LAYER=... ARGS=...):
+nix run github:loic-roux-404/plateforme#paas -- tg cloud/local apply      # Layer 1: local libvirt VM
+nix run github:loic-roux-404/plateforme#paas -- tg cloud/contabo apply    # Layer 1: Contabo VPS
+nix run github:loic-roux-404/plateforme#paas -- tg network/contabo apply  # Layer 2: DNS, Nix deploy, k3s config fetch
+nix run github:loic-roux-404/plateforme#paas -- tg paas/contabo apply     # Layer 3: cert-manager, dex, longhorn, mesh
+nix run github:loic-roux-404/plateforme#paas -- tg apps/contabo apply     # Layer 4: windmill, litellm, etc.
+nix run github:loic-roux-404/plateforme#paas -- t3 apply contabo           # T3 topology (desktop <-> node): desktop-only, never CI
 
 # Get outputs (e.g., kubeconfig)
-./paas tg network/contabo output -json k3s_config | yq -p json -o yaml
+nix run github:loic-roux-404/plateforme#paas -- tg network/contabo output -json k3s_config | yq -p json -o yaml
 
 # Login to the cluster (kubectl) — from the plateforme repo:
 make login                 # local env (default)
-make login ENV=contabo     # production (delegates to ./secrets/paas login contabo)
+make login ENV=contabo     # production (delegates to make -C secrets login ENV=contabo)
 ```
 
 > **kubectl access**: `make login` delegates to the wrapper's `paas login [env]`, which evals the Terraform-generated kubectl setup command from `tf-root-paas`. Dex is the only kube login method: `oidc_login_setup_command_ops` wires the `oidc` user (kubectl oidc-login exec plugin against `https://dex.<paas_base_domain>`) and the `plateforme` cluster at `k3s_endpoint` (the `kube.mesh.<paas_base_domain>` hostname when set) + CA, then activates the `plateforme` context. With the mesh on, the command first joins the machine to NetBird: it runs `sudo netbird up` (browser login) when the machine is not a connected peer. Run it before any `kubectl` command; it requires the paas layer to be applied (state present). There is no certificate or ServiceAccount fallback; `enable_dex` must stay true.
@@ -253,7 +266,7 @@ The macOS host runs several `launchd` daemons (configured in `nixos-darwin/confi
 - **dnsmasq**: Resolves `*.${dns.name}` to the kube IP (`kube.addr`), giving stable hostnames for local ingress hosts.
 - **minio**: Local S3-compatible server on `127.0.0.1:9000` (console `:9001`, creds `minioadmin`/`minioadmin`). Used as the Longhorn backup target in the local environment: `tf-root-paas` passes it as `object_storage` → `tf-modules-k8s/longhorn` creates the `longhorn-s3-credentials` secret and sets `backupTarget = s3://...`.
 - **pebble**: Local ACME server used as the cert-manager issuer in the `local` Let's Encrypt environment. Its root CA is imported into the macOS system keychain on activation.
-- **litellm**: Local LLM gateway on `127.0.0.1:4000` exposing OpenCode Zen and the Z.ai GLM coding plan behind both OpenAI (`/v1/chat/completions`) and Anthropic-compatible (`/v1/messages`) endpoints. It is the **only** proxy for provider endpoints — no other adapter or translator sits in front of a provider. Unlike the daemons above it is a **user LaunchAgent managed by home-manager** (`launchd.agents.litellm` in `nixos-darwin/litellm.nix`, label `org.nix-community.home.litellm`), because it needs to read the user-scoped SOPS secrets; logs go to `~/Library/Logs/Litellm/`. No auth on the proxy (localhost trust); restart with `launchctl kickstart -k gui/$(id -u)/org.nix-community.home.litellm`. Claude Code and VS Code chat both use it instead of direct provider APIs. Only chat-completions-capable model ids can be served: litellm forwards that protocol upstream, so Responses-only ids (`muse-*`, `grok-4.x`, `gpt-*-luna`, `claude-haiku-5-5`, …) are not available at all.
+- **litellm**: Local LLM gateway on `127.0.0.1:4000` exposing OpenCode Zen and the Z.ai GLM coding plan behind both OpenAI (`/v1/chat/completions`) and Anthropic-compatible (`/v1/messages`) endpoints. It is the **only** proxy for provider endpoints — no other adapter or translator sits in front of a provider. Unlike the daemons above it is a **user LaunchAgent managed by home-manager** (`launchd.agents.litellm` in `nixos-darwin/litellm.nix`, label `org.nix-community.home.litellm`), because it needs to read the user-scoped SOPS secrets; logs go to `~/Library/Logs/Litellm/`. No auth on the proxy (localhost trust); restart with `launchctl kickstart -k gui/$(id -u)/org.nix-community.home.litellm`. Claude Code uses it instead of direct provider APIs. Only chat-completions-capable model ids can be served: litellm forwards that protocol upstream, so Responses-only ids (`muse-*`, `grok-4.x`, `gpt-*-luna`, `claude-haiku-5-5`, …) are not available at all.
 - **rtk-proxy**: rtk LLM proxy (BUSL-1.1, separate release archive from the Apache-2.0 `rtk` CLI; packaged in `nixpkgs/rtk-proxy.nix`, wired by `nixos-darwin/rtk-proxy.nix`) as a **user LaunchAgent** (`org.nix-community.home.rtk-proxy`) on `127.0.0.1:8080`. Claude Code points at it (`claude-code.nix` `ANTHROPIC_BASE_URL`); it normalises tool output / cache-aligns and forwards to litellm (`RTK_PROXY_ANTHROPIC_UPSTREAM = http://127.0.0.1:4000`), so litellm stays the only provider-facing proxy. Logs `~/Library/Logs/RtkProxy/`; restart `launchctl kickstart -k gui/$(id -u)/org.nix-community.home.rtk-proxy`; usage stats `rtk llm-proxy stats`. Do not run `rtk llm-proxy service`/`start` self-management — the agent owns the daemon (KeepAlive wins anyway).
 - **netbird**: the NetBird client is a nix-darwin launchd daemon (`services.netbird.enable`, `org.nixos.netbird`), with the peer CLI also installed by home-manager. `make login` starts it with `sudo netbird up` when the machine is not a connected peer. `make bootstrap` does not log into NetBird. Pair after deployment with `paas t3 pair` (which checks NetBird and runs the login when needed), or use the worker's ops-only `/pairing/` page for phones. An expired SSO session still requires the browser login.
 
@@ -279,7 +292,7 @@ Full recipes (diagnosis commands, reload table, plugin-shadowing incident): trai
 ### Terraform / Terragrunt
 
 - **4-layer architecture**: cloud → network → paas → apps
-- **State backends**: prod (contabo) units use the Contabo S3 bucket `plateforme-tfstate` (key `<env>/<path>/terraform.tfstate`), bootstrapped by the local-backend `cloud/state` unit; local-env units stay on the local backend (wrapper `terragrunt/.terragrunt/<env>/<path>/terraform.tfstate`). CI applies all prod layers via `.github/workflows/terraform-apply.yml` (`terragrunt run --all --filter '*/contabo'`) against the wrapper locked pin — runbook + required repo secrets in `docs/12-state-cd.md`
+- **State backends**: prod (contabo) units use the Contabo S3 bucket `plateforme-tfstate` (key `<env>/<path>/terraform.tfstate`), bootstrapped by the local-backend `cloud/state` unit; local-env units stay on the local backend (wrapper `terragrunt/.terragrunt/<env>/<path>/terraform.tfstate`). CI applies all prod layers via `.github/workflows/terraform-apply.yml` (`terragrunt run --all --filter '*/contabo' --filter '!./t3/**'` — the desktop-only `t3/contabo` unit is pinned out; apply it from the desktop with `paas t3 apply contabo`) against the wrapper locked pin — runbook + required repo secrets in `docs/12-state-cd.md`
 - **SOPS integration**: `sops_decrypt_file()` in `env.hcl` injects secrets as Terraform variables
 - **Module composition**: `tf-root-*` modules compose `tf-modules-*` into deployable stacks
 - **Helm releases**: Kubernetes apps deployed via `helm_release` with `atomic = true` and `take_ownership = true`
@@ -335,7 +348,7 @@ The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps ch
 - **RKE2**: Single-node cluster with Canal CNI
 - **Ingress**: NGINX ingress controller
 - **TLS**: cert-manager with Let's Encrypt (staging/prod) or internal CA (local)
-- **Auth**: Dex OIDC for kube login (GitHub org/team based) and Windmill SSO (Dex static client id `windmill`, apps layer `oauths` entry keyed `dex`; Dex admits org members of the ops/apps teams, windmill creates each SSO user at first login; on Community Edition the `admins` workspace is superadmin-only, so SSO users land in the team workspace `apps` (auto-add, developer role) — group-to-role mapping is Enterprise Edition). Admin UIs have one gate: NetBird identity — NetBird Reverse Proxy (BYOP pod `tf-modules-k8s/netbird-proxy`, paas layer) with NetBird-Only Access (groups `ops`/`ci`; windmill, supabase and litellm use the built-in `All` group — any connected mesh peer, app login or the LiteLLM master key is the account gate), direct-upstream targets on the admin ClusterIP Services. No admin ingress, no operator routing peer; the six services (incl. the Headlamp cluster UI with a cluster-admin login token, `tf-modules-k8s/headlamp`) are `restful_resource` objects (the netbird provider lacks `private`/`access_groups`). The node's T3 Code worker (`nixos/t3code.nix`, bound to the node's `flannel.1` address) is fronted the same way as `t3.mesh.<paas_base_domain>`, `ops`-only, when `enable_t3_worker` is set; `/pairing/` on that host is a small one-time-token mint page, and `paas t3 pair` links a desktop after deployment. `node.mesh.<paas_base_domain>` is the node's generic mesh name. See `docs/5-mesh-access.md`. Public routes rely on the app's own auth (n8n webhook auth, Supabase API keys and JWT).
+- **Auth**: Dex OIDC for kube login (GitHub org/team based) and Windmill SSO (Dex static client id `windmill`, apps layer `oauths` entry keyed `dex`; Dex admits org members of the ops/apps teams, windmill creates each SSO user at first login; on Community Edition the `admins` workspace is superadmin-only, so SSO users land in the team workspace `apps` (auto-add, developer role) — group-to-role mapping is Enterprise Edition). Admin UIs have one gate: NetBird identity — NetBird Reverse Proxy (BYOP pod `tf-modules-k8s/netbird-proxy`, paas layer) with NetBird-Only Access (groups `ops`/`ci`; windmill, supabase and litellm use the built-in `All` group — any connected mesh peer, app login or the LiteLLM master key is the account gate), direct-upstream targets on the admin ClusterIP Services. No admin ingress, no operator routing peer; the five services are `restful_resource` objects (the netbird provider lacks `private`/`access_groups`). Cluster inspection runs from VS Code over the kubectl path (Kubernetes extension + read-only `kubernetes` MCP server, `.vscode/`), not a web UI. The node's T3 Code worker (`nixos/t3code.nix`, bound to the node's `flannel.1` address) is fronted the same way as `t3.mesh.<paas_base_domain>`, `ops`-only, when `enable_t3_worker` is set; `/pairing/` on that host is a small one-time-token mint page, and `paas t3 pair` links a desktop after deployment. `node.mesh.<paas_base_domain>` is the node's generic mesh name. See `docs/5-mesh-access.md`. Public routes rely on the app's own auth (n8n webhook auth, Supabase API keys and JWT).
 - **Storage**: Longhorn with S3 backup target
 - **DNS**: CoreDNS wildcard for internal hosts (local), Gandi for production
 
@@ -351,7 +364,7 @@ Debug recipes live in **trail learnings** (`.trail/learnings/`): run `trail ask 
 
 7. **`darwin-rebuild switch` fails with "path … does not exist" for a new `.nix` file**: the flake only sees git-tracked files. `git add` the new module before switching.
 
-8. **Local paas apply must never manage the GitHub org**: `tf-root-paas` has `enable_github_integration` (default `true` for contabo). `paas/local/env.hcl` sets it `false` — the wrapper points at the same real org as prod, and `repo_secrets`/`repo_variables` have no env prefix, so a local apply would overwrite prod repo secrets with local values (kube.test CA, local dex client, minioadmin S3). If a local wrapper's state still tracks `github_actions_*` resources from a pre-gate run, the next gate-off apply DESTROYS them on GitHub. Forget them first: strip the resources from `secrets/terragrunt/.terragrunt/local/paas/local/terraform.tfstate` (or `terragrunt state rm` each) before switching the gate off. Restore prod values with the contabo state: `(cd secrets && ./paas tg paas/contabo apply -auto-approve -replace=<each github_actions_secret address>)` (secrets are write-only; a plain apply sees no drift).
+8. **Local paas apply must never manage the GitHub org**: `tf-root-paas` has `enable_github_integration` (default `true` for contabo). `paas/local/env.hcl` sets it `false` — the wrapper points at the same real org as prod, and `repo_secrets`/`repo_variables` have no env prefix, so a local apply would overwrite prod repo secrets with local values (kube.test CA, local dex client, minioadmin S3). If a local wrapper's state still tracks `github_actions_*` resources from a pre-gate run, the next gate-off apply DESTROYS them on GitHub. Forget them first: strip the resources from `secrets/terragrunt/.terragrunt/local/paas/local/terraform.tfstate` (or `terragrunt state rm` each) before switching the gate off. Restore prod values with the contabo state: `(cd secrets && nix run github:loic-roux-404/plateforme#paas -- tg paas/contabo apply -auto-approve -replace=<each github_actions_secret address>)` (secrets are write-only; a plain apply sees no drift).
 
 9. **Fresh local cluster: phase the apiserver OIDC authn** — enabling `paas.kube.apiserverOidcAuthn` before dex exists rejects ALL pod service-account tokens (node NotReady). `paas reset` phases it: `deploy-bootstrap` attr → paas apply → `deploy`. Phasing + pebble CA refresh recipe in the "Local cluster debugging" learning.
 

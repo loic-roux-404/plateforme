@@ -48,31 +48,33 @@ tooling), libvirt + dnsmasq + minio launchd daemons, and the dev shells.
 Dummy secret values are fine for the first bootstrap — every consumer
 tolerates empty strings. Real credentials: see
 [Terraform project secrets](#terraform-project-secrets) below (Contabo,
-Gandi, GitHub, cert-manager). `paas init` only refreshes `paas` +
-`terragrunt/` — an existing wrapper never loses its values.
+Gandi, GitHub, cert-manager). `paas init` only refreshes `terragrunt/` +
+the template — an existing wrapper never loses its values.
 
 ## Spin up, then manage your platform
 
-Same `./paas` entrypoint for the whole life cycle. One pin — your
-`flake.lock` `plateforme` input — selects the revision for the darwin
+Same entrypoint for the whole life cycle: the `paas` flake app,
+`nix run github:loic-roux-404/plateforme#paas -- <cmd>` (no script copy in
+the wrapper; the wrapper Makefile wraps it with the locked pin). One pin —
+your `flake.lock` `plateforme` input — selects the revision for the darwin
 bootstrap, the NixOS image builds and the terragrunt module tree:
 
 ```bash
-./paas doctor                                # OK/FAIL gates: pin, sops key, image, libvirt, minio, pebble
-./paas reset                                 # one-shot: destroy → build image → cloud → network
+nix run github:loic-roux-404/plateforme#paas -- doctor    # OK/FAIL gates: pin, sops key, image, libvirt, minio, pebble
+nix run github:loic-roux-404/plateforme#paas -- reset     # one-shot: destroy → build image → cloud → network
 # or step by step:
-./paas build                                 # NixOS qcow2 → result/nixos.qcow2
-./paas tg cloud/local apply -auto-approve    # provision the local libvirt VM
-./paas tg network/local apply -auto-approve  # DNS, NixOS deploy, fetch kubeconfig
+nix run github:loic-roux-404/plateforme#paas -- build     # NixOS qcow2 → result/nixos.qcow2
+nix run github:loic-roux-404/plateforme#paas -- tg cloud/local apply -auto-approve    # provision the local libvirt VM
+nix run github:loic-roux-404/plateforme#paas -- tg network/local apply -auto-approve  # DNS, NixOS deploy, fetch kubeconfig
 ```
 
 Day-2 management:
 
 ```bash
-./paas tg network/local output -json k3s_config    # any terragrunt subcommand, any layer
+nix run github:loic-roux-404/plateforme#paas -- tg network/local output -json k3s_config  # any terragrunt subcommand, any layer
 make bootstrap                                     # re-switch the control host after edits
 make update                                        # bump the plateforme pin (only after green bootstrap)
-./paas login                                       # kubectl (Dex OIDC, the only login method; needs the paas layer)
+nix run github:loic-roux-404/plateforme#paas -- login    # kubectl (Dex OIDC, the only login method; needs the paas layer)
 ```
 
 Failures land per-step in `.agent/logs/` — see the `paas-debug-loop` skill.
@@ -264,15 +266,13 @@ The job needs `id-token: write` and `contents: read`. The action writes the kube
 
 ## AI customisation
 
-The macOS control host runs a local AI stack. Every client — Claude Code, VS
-Code chat — talks to **one** gateway on `http://127.0.0.1:4000`, never to a provider
-directly:
+The macOS control host runs a local AI stack. Every client — Claude Code — talks
+to **one** gateway on `http://127.0.0.1:4000`, never to a provider directly:
 
 | Piece | File | What it does |
 | --- | --- | --- |
 | LiteLLM gateway | [litellm.nix](nixos-darwin/litellm.nix) | Fronts OpenCode Zen + the Z.ai GLM coding plan behind OpenAI (`/v1/chat/completions`) and Anthropic (`/v1/messages`) endpoints. The **only** proxy for provider endpoints. No auth (localhost trust). |
 | Claude Code models | [claude-code.nix](nixos-darwin/claude-code.nix) | Maps the three Claude tiers onto Zen models. |
-| VS Code chat models | [vscode-agent.nix](nixos-darwin/vscode-agent.nix) | Same models, `chatLanguageModels.json` format. |
 
 The gateway is a **user LaunchAgent** (it needs the user-scoped SOPS secrets), so it
 survives reboots without a login shell. Logs go to `~/Library/Logs/Litellm/`.

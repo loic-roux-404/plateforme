@@ -187,7 +187,6 @@
             ./nixos-darwin/litellm.nix
             ./nixos-darwin/rtk-proxy.nix
             ./nixos-darwin/claude-code.nix
-            ./nixos-darwin/vscode-agent.nix
             ./nixos-darwin/trail-code.nix
             ./nixos-darwin/t3code.nix
           ];
@@ -220,6 +219,16 @@
         # T3 pairing page (nixos/t3code.nix user service). `nix build
         # .#t3-pairing-ui` also runs its unit tests in checkPhase.
         packages.t3-pairing-ui = pkgs.callPackage ./nixpkgs/t3-pairing-ui.nix { };
+
+        # Terraform provider for T3 peer links (tf-providers/t3): HTTP mint +
+        # WebSocket RPC, no SSH. Consumed via dev_overrides (devShell
+        # TF_CLI_CONFIG_FILE); `nix build .#t3-provider` runs its unit tests.
+        packages.t3-provider = pkgs.callPackage ./nixpkgs/t3-provider.nix { };
+
+        # Node activation helper: issues the Terraform bearer session and
+        # keeps its token file. `nix build .#t3-terraform-session` shellchecks
+        # it; tests/t3-terraform-session.sh exercises it with a fake t3.
+        packages.t3-terraform-session = pkgs.callPackage ./nixpkgs/t3-terraform-session.nix { };
 
         # Cluster LiteLLM gateway image — same gateway as the macOS LaunchAgent
         # (nixos-darwin/litellm.nix). CI (.github/workflows/litellm-image.yml,
@@ -313,6 +322,7 @@
             system = baseSystem;
             pkgs = import inputs.nixpkgs-srvos (nixpkgsDefaults // { inherit system; });
             agentLspPkg = pkgs.callPackage ./nixpkgs/agent-lsp.nix { };
+            t3ProviderPkg = pkgs.callPackage ./nixpkgs/t3-provider.nix { };
           in
           {
             default = pkgs.mkShell {
@@ -331,14 +341,28 @@
                   sops
                   ssh-to-age
                   nodejs # supabase auth-keys.js external data source (ES256 key generator)
+                  go # terraform-provider-t3 development (tf-providers/t3)
                   ;
-                inherit agentLspPkg;
+                inherit agentLspPkg t3ProviderPkg;
               };
               shellHook = ''
                 # SOPS age env from the operator SSH key (ex-platforme-secrets/init-sops;
                 # ssh-to-age is a package of this shell).
                 export SOPS_AGE_KEY=$(ssh-to-age -private-key < ~/.ssh/id_ed25519)
                 export SOPS_AGE_RECIPIENTS=$(ssh-to-age < ~/.ssh/id_ed25519.pub)
+
+                # terraform-provider-t3 via dev_overrides: no registry, the
+                # nix-built binary is the only source. Wrapper applies inherit
+                # this env (paas runs inside this shell).
+                export TF_CLI_CONFIG_FILE="$(mktemp -t tf-cli-config.XXXXXX)"
+                cat > "$TF_CLI_CONFIG_FILE" <<EOF
+                provider_installation {
+                  dev_overrides {
+                    "loic-roux-404/t3" = "${t3ProviderPkg}/bin"
+                  }
+                  direct {}
+                }
+                EOF
               '';
             };
 

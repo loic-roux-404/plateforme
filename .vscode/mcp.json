@@ -5,9 +5,7 @@
       "args": [
         "-y",
         "kubernetes-mcp-server@latest",
-        "--read-only",
-        "--kubeconfig",
-        "${env:KUBECONFIG}"
+        "--read-only"
       ]
     },
     "chrome-devtools": {
@@ -62,6 +60,6 @@
         "javascript:vscode-eslint-language-server,--stdio",
         "javascriptreact:vscode-eslint-language-server,--stdio"
       ]
-    },
+    }
   }
 }

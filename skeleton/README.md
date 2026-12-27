@@ -16,6 +16,7 @@ with real values.
 ├── Makefile                # bootstrap / update / doctor
 ├── paas                    # deployment entrypoint: fetch / build / tg / doctor / reset / init
 ├── terragrunt/             # {cloud,network,paas,apps} × {local,contabo} units
+                            #   + t3/contabo (T3 topology, applied from the desktop)
 ├── .sops.yaml              # creation rules — YOUR age recipient
 ├── secrets-skeleton/       # plaintext skeletons; you encrypt copies of these
 │   ├── darwin.yaml         # macOS home-manager secrets
@@ -91,7 +92,10 @@ make update                                  # bump pin + sync templates (after 
 
 ## 6. Deploy from the wrapper — no plateforme checkout needed
 
-The wrapper drives everything through `./paas` (or the Makefile). One pin
+The wrapper drives everything through the paas flake app —
+`nix run github:loic-roux-404/plateforme#paas -- <cmd>` — or the Makefile,
+which wraps it with the locked pin. No `paas` script copy lives in the
+wrapper. One pin
 (your `flake.lock` `plateforme` input) selects the plateforme revision for
 the nix builds and the terragrunt module tree:
 
@@ -109,6 +113,7 @@ nix run ../#paas -- tg network/local apply -auto-approve   # DNS, Nix deploy, fe
 nix run ../#paas -- tg paas/local apply -auto-approve      # platform: cert-manager, dex, longhorn, mesh
 nix run ../#paas -- tg apps/local apply -auto-approve      # apps (enable flags in the unit's env.hcl)
 nix run ../#paas -- login                   # kubectl via Dex OIDC (needs the paas layer)
+nix run ../#paas -- t3 apply contabo        # T3 topology desktop <-> node (contabo; run ON the desktop)
 nix run ../#paas -- reset                   # one-shot: destroy → build → cloud → network → paas (logs in .agent/logs/)
 nix run ../#paas -- down                    # full teardown: destroy apps → paas → network → cloud,
                                             # drop result/ + terragrunt caches, nix store gc
@@ -119,15 +124,16 @@ make tg LAYER=cloud/local ARGS='apply -auto-approve'
 
 The paas/apps layers and `paas login` (kubectl via Dex OIDC) use the same
 `paas tg <layer>` shape. Any terragrunt subcommand works:
-`./paas tg network/local output -json k3s_config`.
+`nix run github:loic-roux-404/plateforme#paas -- tg network/local output -json k3s_config`.
 
-Existing wrapper repo predating the template? `./paas init <dest>` copies
-`paas` + `terragrunt/` into it.
+Existing wrapper repo predating the template?
+`nix run github:loic-roux-404/plateforme#paas -- init <dest>` installs
+`terragrunt/` + the template and removes any legacy `./paas` copy.
 
 ## 8. Re-enable the AI stack (optional)
 
 The template flake sets `paas.aiStack.enable = false` — the litellm gateway,
-claude-code and VS Code chat models otherwise need `opencode_api_key` /
+claude-code otherwise needs `opencode_api_key` /
 `zai_api_key` in darwin.yaml. To enable: delete that line in `flake.nix`,
 uncomment the two keys in the skeleton, re-encrypt, `make bootstrap`.
 

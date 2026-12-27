@@ -1,0 +1,72 @@
+# Bidirectional T3 Code topology: the operator's desktop client environment
+# ("Windows 8 Phone") and the Contabo node worker ("contabo-master-0").
+# Replace paas.example.com with your paas_base_domain. Prerequisites (paas
+# layer): enable_t3_worker = true for t3.mesh.<domain>, enable_t3_desktop =
+# true for mac.mesh.<domain>, and the node in netbird_ops_peer_names so it can
+# reach the ops-only mac.mesh front.
+#
+# Links are managed over the T3 orchestration API (terraform-provider-t3):
+# HTTP pairing-token mint on the target + WebSocket peerLinks.link on the
+# source. No SSH and no remote CLI. Each machine needs a bearer session,
+# issued ON it once and stored in the wrapper SOPS file (rotate by re-issuing
+# and revoking the old session):
+#   t3 auth session issue --scope access:read --scope access:write --scope orchestration:read \
+#     --ttl 720h --label terraform --token-only
+#
+# Each receiving side must also list the peer in inbound_ceilings (by
+# environment NAME) with its access ceiling — a peer absent from it is
+# refused at plan time, never auto-approved.
+#
+# Primary path: the wrapper unit terragrunt/t3/contabo (skeleton/terragrunt),
+# applied from the desktop with `paas t3 apply contabo`. This file is for
+# running the module by hand from a checkout (nix develop provides the
+# provider via dev_overrides):
+#   cp terraform.tfvars.example terraform.tfvars   # then move tokens to SOPS
+#   terraform init && terraform apply
+# Re-apply is a no-op while links are unexpired and unchanged; set
+# force_relink = true (or -replace='t3_peer_link.edge["..."]') to renew.
+
+environments = {
+  contabo-master-0 = {
+    name = "contabo-master-0"
+    url  = "https://t3.mesh.paas.example.com"
+    # Public DNS name, so T3's client classifies it "public" (Reachable from
+    # anywhere). The NetBird reverse proxy + ops group is the actual gate.
+    exposure = "public"
+  }
+  windows-8-phone = {
+    name     = "Windows 8 Phone"
+    url      = "https://mac.mesh.paas.example.com" # the node links back through this front
+    exposure = "public"
+    api_url  = "http://127.0.0.1:3773" # Terraform runs on this machine: talk to its own server on loopback
+  }
+}
+
+# Bearer sessions (sensitive). Node: the network layer output
+# t3_terraform_token (issued by the node's Nix activation, read back over the
+# deploy SSH) — wire it through the terragrunt dependency, not SOPS.
+# Mac: issue ON the Mac once, keep in wrapper SOPS (t3_tokens.mac).
+# Never commit real tokens here.
+tokens = {
+  contabo-master-0 = "REPLACE-with-network-layer-t3_terraform_token-output"
+  windows-8-phone  = "REPLACE-with-mac-bearer-session"
+}
+
+# Inbound acceptance allowlist (replaces paas.t3.acceptInbound): which peers
+# may link INTO each environment, and the highest access each is granted.
+inbound_ceilings = {
+  contabo-master-0 = { "Windows 8 Phone" = "full-access" }
+  windows-8-phone  = { "contabo-master-0" = "full-access" }
+}
+
+machine_links = {
+  contabo-phone = {
+    source          = "contabo-master-0"
+    target          = "windows-8-phone"
+    direction       = "bidirectional"
+    outbound_access = "full-access" # node agents work on the Mac
+    inbound_access  = "full-access" # Mac agents work on the node (reverse link)
+  }
+}
+
+force_relink = false

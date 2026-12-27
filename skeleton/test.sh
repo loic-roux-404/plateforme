@@ -33,6 +33,14 @@ git -C "$WORK/secrets" add -A
 # 3. prove the file decrypts for the throwaway key
 sops -d "$WORK/secrets/darwin.yaml" >/dev/null
 
+# 3b. init installs no paas script copy, and removes legacy ones
+mkdir "$WORK/fresh"
+"$ROOT/skeleton/paas" init "$WORK/fresh"
+test ! -e "$WORK/fresh/paas"
+touch "$WORK/fresh/paas"   # legacy copy from an older init
+"$ROOT/skeleton/paas" init "$WORK/fresh"
+test ! -e "$WORK/fresh/paas"
+
 # 4. build the darwin closure from this checkout (PLATFORM_DIR equivalent)
 $NIX build --override-input plateforme "path:$ROOT" \
   "$WORK/secrets#darwinConfigurations.builder.system" --no-link \

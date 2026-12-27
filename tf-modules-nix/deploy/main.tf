@@ -230,3 +230,24 @@ output "config" {
     node_id      = var.node_id
   })
 }
+
+# Node's Terraform bearer session for the T3 orchestration API: issued by the
+# t3TerraformSession activation script, read back over the deploy SSH. Empty
+# on nodes without a T3 worker. Consumed by tf-modules-nix/t3-environments
+# (tokens) through the network layer output.
+data "external" "t3_token" {
+  depends_on = [terraform_data.deploy]
+  program = ["bash", "${path.module}/retrieve-t3-token.sh"]
+  query = {
+    user          = var.ssh_connection.user
+    host          = var.node_address
+    ssh_options   = var.nix_ssh_options
+    identity_file = pathexpand(var.ssh_connection.private_key)
+    token_path    = "/home/${var.ssh_connection.user}/.config/t3-terraform-token"
+  }
+}
+
+output "t3_terraform_token" {
+  value     = data.external.t3_token.result.token
+  sensitive = true
+}

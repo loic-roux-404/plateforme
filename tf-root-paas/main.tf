@@ -34,7 +34,6 @@ locals {
     n8n      = { service = "n8n", namespace = "n8n", port = 5678, mesh_wide = false }
     supabase = { service = "supabase-supabase-kong", namespace = "supabase", port = 8000, mesh_wide = true }
     litellm  = { service = "litellm", namespace = "litellm", port = 4000, mesh_wide = true }
-    headlamp = { service = "headlamp", namespace = "headlamp", port = 80, mesh_wide = false }
   } : {}
 
   # Node-hosted upstreams (no cluster Service): the proxy dials the node's
@@ -276,12 +275,6 @@ module "contabo_s3" {
   bucket_name = each.value
 }
 
-# Headlamp: cluster UI (metrics + logs, cluster-admin token), mesh-fronted
-# like the other admin surfaces. Login token: output headlamp_viewer_token.
-module "headlamp" {
-  source = "../tf-modules-k8s/headlamp"
-}
-
 # NetBird account config + BYOP proxy pod, one module. The token guard
 # (local.netbird_ci) keeps the resources out of the plan when the
 # enable_mesh validation is about to reject a missing token. The issuer
@@ -433,12 +426,6 @@ output "github_ops_team" {
 
 output "enable_mesh" {
   value = var.enable_mesh
-}
-
-output "headlamp_viewer_token" {
-  sensitive   = true
-  description = "Headlamp login token (cluster-admin — full read/write). Open https://headlamp.mesh.<paas_base_domain>/ over NetBird and paste it. Retrieve: make -C secrets tg LAYER=paas/contabo ARGS='output -json headlamp_viewer_token'"
-  value       = module.headlamp.viewer_token
 }
 
 locals {

@@ -64,6 +64,7 @@ let
     # switch to a loopback+mesh dual bind when T3 supports more than one host.
     exec ${t3code-cli}/bin/t3 serve --host 0.0.0.0 --port 3773
   '';
+
 in
 # paas.aiStack.enable gate — see litellm.nix. t3 drives the claude CLI
 # against the local gateway, so it belongs behind the same switch.
@@ -83,6 +84,10 @@ lib.mkIf (osConfig.paas.aiStack.enable or true) {
     enable = true;
     package = t3code-cli;
     mutableUserSettings = true;
+    # environmentName stays operator-owned on the Mac (e.g. "Windows 8 Phone",
+    # set in the T3 UI): the t3-environments module verifies links against the
+    # declared name (expected_label), it does not set it. The node's name is
+    # its hostname (nixos/t3code.nix).
     userSettings.linkedEnvironmentsEnabled = true;
     # litellm models in the picker (T3 ignores gateway-discovered models).
     # driver + enabled are required on an instance: with only `config`,

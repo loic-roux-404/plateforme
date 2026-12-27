@@ -3,8 +3,9 @@
 plateforme is the product: nix flake, terraform modules, docs, agent
 definitions, and the `skeleton/` template. All deployment orchestration lives
 in a **private wrapper repo** (values + secrets only) initialized from
-[skeleton/](../skeleton/). The wrapper drives everything through one script:
-`paas`.
+[skeleton/](../skeleton/). The wrapper drives everything through the `paas`
+flake app: `nix run github:loic-roux-404/plateforme#paas -- <cmd>` — no script
+copy is installed into the wrapper.
 
 ## Initialize a wrapper
 
@@ -13,11 +14,12 @@ mkdir my-wrapper && cd my-wrapper && git init
 nix run github:loic-roux-404/plateforme#paas -- init .
 ```
 
-`paas init` installs the packaged `skeleton/` template: the `paas` script and
-terragrunt **structure** (terragrunt.hcl, dependencies.hcl, root.hcl) are
-refreshed on every run; `env.hcl` is operator data — installed only when
-absent, drift reported but never clobbered; everything else (flake.nix,
-Makefile, .sops.yaml, skeletons) only when absent. Terraform state
+`paas init` installs the packaged `skeleton/` template: the terragrunt
+**structure** (terragrunt.hcl, dependencies.hcl, root.hcl) is refreshed on
+every run; `env.hcl` is operator data — installed only when absent, drift
+reported but never clobbered; everything else (flake.nix, Makefile,
+.sops.yaml, skeletons) only when absent. Any legacy `./paas` script copy is
+removed — the flake app is the only entrypoint. Terraform state
 (`terragrunt/.terragrunt/`) is never touched.
 Then follow [skeleton/README.md](../skeleton/README.md) steps 2-5 (age
 recipient, identity, encrypted `darwin.yaml`/`local.yaml`, `make bootstrap`).
@@ -26,9 +28,9 @@ Wrapper layout after init:
 
 ```
 ├── flake.nix / flake.lock   # pin: the `plateforme` input drives EVERYTHING
-├── Makefile                 # bootstrap / update / doctor + paas delegation (build, reset, tg)
-├── paas                     # deployment entrypoint
+├── Makefile                 # bootstrap / update / doctor + nix-run paas delegation (build, reset, tg, login)
 ├── terragrunt/              # units: {cloud,network,paas,apps}/{local,contabo}
+                            #   + t3/contabo (T3 topology, desktop-only)
 ├── local.yaml / prod.yaml / darwin.yaml    # SOPS secrets (authored here)
 ├── result/                  # generated: built qcow2
 └── .terragrunt/             # generated: state + module cache
@@ -50,9 +52,8 @@ tree. Terraform fetches the modules itself — no local clone step.
 (the header comment in `root.hcl` shows the jq one-liner).
 
 `make update` bumps the pin **and then syncs the golden-source templates**
-(`make sync`): it builds `paasCli` from the newly locked plateforme rev and
-runs its `paas init` against the wrapper, so the `paas` script and terragrunt
-structure always match the pin. Existing `env.hcl` files are preserved
+(`make sync`): it runs `nix run github:loic-roux-404/plateforme/<new rev>#paas -- init`
+against the wrapper, so the terragrunt structure always matches the pin. Existing `env.hcl` files are preserved
 (drift is printed for a hand merge); state is never touched. With
 `PLATFORM_DIR` set, `make sync` uses that checkout's `skeleton/` working tree
 instead. Bump only after a green `make bootstrap` + `paas reset`. `path:`
@@ -60,6 +61,9 @@ flakes see only **git-tracked** files — `git add` new plateforme files before
 pointing `PLATFORM_DIR` at a working tree.
 
 ## `paas` reference
+
+Run every command as `nix run github:loic-roux-404/plateforme#paas -- <cmd>`
+from the wrapper dir (the Makefile wraps this with the locked rev):
 
 ```
 paas build [TARGET]     # NixOS qcow2 → result/nixos.qcow2
@@ -75,15 +79,23 @@ paas reset              # destroy cloud → build initial → cloud → network 
 paas login [env]        # kubectl OIDC setup from the paas layer output (Dex only;
                         #   env ∈ local|contabo, default local)
 paas ssh [env] [args]   # ssh admin@<node_ip> from the cloud/<env> state
-paas down [env] [--yes] # destroy apps → paas → network → cloud, drop the built
+paas t3 apply [env]     # reconcile the T3 topology (desktop <-> node) from
+                        #   terragrunt/t3/<env>; run ON the desktop (env: contabo)
+paas down [env] [--yes] # destroy t3 → apps → paas → network → cloud, drop the built
                         #   image + terragrunt caches, nix store gc (non-local needs --yes)
-paas init <dest>        # copy paas + terragrunt/ into an existing wrapper repo
+paas init <dest>        # install/refresh terragrunt/ + template (removes legacy ./paas)
 ```
 
 Makefile equivalents (same pin contract): `make build`, `make reset`,
 `make doctor`, `make tg LAYER=cloud/local ARGS='apply -auto-approve'`.
 
-All four layers are wired for both environments (`local`, `contabo`).
+All four layers are wired for both environments (`local`, `contabo`). One
+more unit exists for `contabo` only: `t3/contabo` (T3 Code topology,
+desktop-only). CI pins it out of every apply — its two environments are the
+node worker and the desktop's own server — so it is applied from the
+desktop with `paas t3 apply contabo`. It needs two wrapper SOPS keys
+(`prod.yaml`): `t3_desktop_token` and `t3_desktop_name`; the node's session
+is issued by the node's Nix activation and read from the network layer.
 
 ## Deploy loop
 
@@ -108,7 +120,7 @@ networking"). Prod state lives in the Contabo S3 bucket `plateforme-tfstate`
 runbook and CI secret contract: [State & CD](12-state-cd.md).
 
 ```bash
-./paas tg apps/contabo apply -auto-approve
-./paas tg apps/contabo output -json litellm_master_key
-./paas login contabo
+nix run github:loic-roux-404/plateforme#paas -- tg apps/contabo apply -auto-approve
+nix run github:loic-roux-404/plateforme#paas -- tg apps/contabo output -json litellm_master_key
+nix run github:loic-roux-404/plateforme#paas -- login contabo
 ```

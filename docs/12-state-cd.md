@@ -15,6 +15,7 @@ and the `cloud/state` bootstrap unit.
 | `network/contabo` | s3 | `plateforme-tfstate/prod/network/contabo/terraform.tfstate` |
 | `paas/contabo` | s3 | `plateforme-tfstate/prod/paas/contabo/terraform.tfstate` |
 | `apps/contabo` | s3 | `plateforme-tfstate/prod/apps/contabo/terraform.tfstate` |
+| `t3/contabo` (desktop-only) | s3 | `plateforme-tfstate/prod/t3/contabo/terraform.tfstate` |
 | every `*/local` unit | local | unchanged |
 
 `cloud/state` creates the bucket through the existing
@@ -46,22 +47,22 @@ read state through terragrunt, not from the file).
 PLATFORM_DIR="$PWD" make -C secrets sync
 
 # 2. Create the state bucket (bootstrap unit, local state)
-(cd secrets && ./paas tg cloud/state apply -auto-approve)
+(cd secrets && nix run github:loic-roux-404/plateforme#paas -- tg cloud/state apply -auto-approve)
 
 # 3. Migrate each prod unit, dependency order
 for layer in cloud/contabo network/contabo paas/contabo apps/contabo; do
-  (cd secrets && ./paas tg "$layer" init -migrate-state -force-copy)
+  (cd secrets && nix run github:loic-roux-404/plateforme#paas -- tg "$layer" init -migrate-state -force-copy)
 done
 ```
 
 `init -migrate-state` only copies when the unit's terragrunt cache dir still
 records the old local backend. If terragrunt resolved a fresh cache dir (the
 source mode changed, e.g. `PLATFORM_DIR` vs git pin), init succeeds but copies
-nothing — verify with `./paas tg <layer> state list`, and when it reports no
+nothing — verify with `nix run github:loic-roux-404/plateforme#paas -- tg <layer> state list`, and when it reports no
 state, push the local file explicitly:
 
 ```sh
-(cd secrets && ./paas tg <layer> state push \
+(cd secrets && nix run github:loic-roux-404/plateforme#paas -- tg <layer> state push \
   "$PWD/terragrunt/.terragrunt/prod/<layer>/terraform.tfstate")
 ```
 
@@ -71,12 +72,12 @@ Then continue:
 
 # 4. Prove the migration changed nothing: every plan must be empty
 for layer in cloud/contabo network/contabo paas/contabo apps/contabo; do
-  (cd secrets && ./paas tg "$layer" plan -detailed-exitcode)
+  (cd secrets && nix run github:loic-roux-404/plateforme#paas -- tg "$layer" plan -detailed-exitcode)
 done
 ```
 
 Rollback: re-sync a pre-migration `root.hcl` (backend `local`) and run
-`./paas tg <layer> init -migrate-state -force-copy` again — the state is
+`nix run github:loic-roux-404/plateforme#paas -- tg <layer> init -migrate-state -force-copy` again — the state is
 copied back from S3 to disk. Do this before deleting the bucket, and never
 delete the local backup copies until the S3 state has proven itself.
 
@@ -88,12 +89,18 @@ private wrapper repo, installs terraform/terragrunt/sops with
 with one command:
 
 ```sh
-terragrunt --non-interactive run --all --filter '*/contabo' --working-dir terragrunt \
+terragrunt --non-interactive run --all --filter '*/contabo' --filter '!./t3/**' --working-dir terragrunt \
   apply -- -auto-approve -input=false -lock-timeout=120s
 ```
 
-The `*/contabo` filter matches exactly the four prod units — never
-`cloud/state` (operator-only bootstrap) and never the local env. The `layers`
+The `*/contabo` filter matches exactly the four prod units plus one more
+that the pinned negative filter removes: `t3/contabo` is desktop-only — its
+topology includes the desktop's own T3 server, so it is applied from the
+desktop with `paas t3 apply contabo`
+([9. AI environment](9-ai-environment.md#declarative-topology-terraform-provider)),
+never by a runner. The step always passes `--filter '!./t3/**'`, so no
+`layers` value can sweep it in. Never matched either: `cloud/state`
+(operator-only bootstrap) and the local env. The `layers`
 dispatch input overrides that filter: `layers=paas/contabo` applies only the
 paas layer (a NetBird/proxy change) and leaves the node alone, since
 filtered-out dependencies are excluded by default. The default run also
@@ -112,7 +119,7 @@ here: the outputs are consumed through `read_terragrunt_config` indirection,
 which discovery does not inject mocks into.
 
 The workflow resolves modules and the `nix_flake` input from the wrapper's
-**locked** plateforme pin (`flake.lock`), exactly like `./paas` does — not
+**locked** plateforme pin (`flake.lock`), exactly like the `paas` flake app does — not
 from the branch the workflow file runs on. To test module changes in CI,
 bump the wrapper lock first (`make -C secrets update` after a green
 bootstrap), per the distribution contract.
@@ -149,11 +156,11 @@ week from locking CI out. To recover, rotate just the key locally — it needs
 no cluster or mesh, only the NetBird API and the S3 backend:
 
 ```sh
-(cd secrets && ./paas tg paas/contabo apply \
+(cd secrets && nix run github:loic-roux-404/plateforme#paas -- tg paas/contabo apply \
   -target=module.netbird.time_rotating.netbird_ci_key \
   -target=module.netbird.netbird_setup_key.ci)
 # then the next paas apply publishes it; without netbird_ci_extra_secret_repos:
-(cd secrets && ./paas tg paas/contabo output -raw netbird_ci_setup_key) \
+(cd secrets && nix run github:loic-roux-404/plateforme#paas -- tg paas/contabo output -raw netbird_ci_setup_key) \
   | gh secret set NETBIRD_SETUP_KEY --repo loic-roux-404/plateforme
 ```
 

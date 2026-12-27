@@ -14,10 +14,11 @@ cert-manager TLS, Longhorn storage.
 1. Bootstrap the macOS control host and your private wrapper repo:
    [README quick start](https://github.com/loic-roux-404/plateforme/blob/main/README.md)
    (one `nix run` command), then [3. Example wrapper](3-example.md).
-2. Deploy from the wrapper: `./paas doctor` → `./paas build` →
-   `./paas tg cloud/local` → `network/local` → `paas/local` → `apps/local`.
+2. Deploy from the wrapper: `nix run github:loic-roux-404/plateforme#paas -- doctor`
+   → `… -- build` → `… -- tg cloud/local` → `network/local` → `paas/local` → `apps/local`.
    Full contract: [4. Distribution](4-distribution.md).
-3. Log in: `./paas login` — Dex OIDC, the only kube login method.
+3. Log in: `nix run github:loic-roux-404/plateforme#paas -- login` — Dex OIDC,
+   the only kube login method.
 
 SSH to the node uses the `admin` user and your operator key; public SSH can be
 narrowed by the SSH gate ([6. Nix options](6-nix-options.md)).

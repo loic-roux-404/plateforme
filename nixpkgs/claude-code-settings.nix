@@ -62,11 +62,23 @@ in
 
   programs = {
     settings = {
-      # "opusplan" maps both model classes to the gateway's auto router.
+      # opusplan: plan mode runs the frontier "opus" model (kimi-k3.1-pro, the
+      # Zen planning/reasoning model), execution runs the auto router ("sonnet").
+      # The /model picker dropped its built-in Opus Plan row for everyone
+      # (claude-code#89690, >=2.1.243); modelPicker.options re-adds it in append
+      # mode (fixed 2.1.345). Read from user settings only — this merged file is.
       model = "opusplan";
 
+      modelPicker.options = [
+        {
+          model = "opusplan";
+          label = "Opus Plan Mode";
+          description = "Use Opus in plan mode, Sonnet otherwise";
+        }
+      ];
+
       env = {
-        ANTHROPIC_DEFAULT_OPUS_MODEL = "auto";
+        ANTHROPIC_DEFAULT_OPUS_MODEL = "kimi-k3.1-pro";
         ANTHROPIC_DEFAULT_SONNET_MODEL = "auto";
         ANTHROPIC_DEFAULT_HAIKU_MODEL = flash;
         CLAUDE_CODE_SUBAGENT_MODEL = flash;
@@ -74,11 +86,7 @@ in
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
         CLAUDE_CODE_MAX_RETRIES = "2";
         CLAUDE_CODE_AUTO_MODE_MODEL = flash;
-        # Auto mode server review stays ON: the litellm gateway generates the
-        # safeguard_results verdicts itself (general_settings.safeguards_classifier_model
-        # in litellm-gateway.nix), so no Anthropic server is needed. Do NOT set
-        # CLAUDE_CODE_AUTO_MODE_SERVER=0 — it forces the client-side classifier
-        # fallback, which ends 2027-02-16.
+
         API_TIMEOUT_MS = "3000000";
       };
 
@@ -235,6 +243,8 @@ in
       architecture-and-design = "${inputs.frontend-skills}/skills/architecture-and-design";
       react = "${inputs.frontend-skills}/skills/react";
       implementation-functional-patterns = "${inputs.dot-skills}/skills/.curated/implementation-functional-patterns";
+      # Sibling: ../implementation-design-patterns links in the functional skill resolve only when both are installed.
+      implementation-design-patterns = "${inputs.dot-skills}/skills/.curated/implementation-design-patterns";
     };
 
     context = ''

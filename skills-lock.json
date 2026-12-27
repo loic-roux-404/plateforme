@@ -1,104 +1,117 @@
 {
-  "version": 1,
   "skills": {
     "agent-designer": {
+      "computedHash": "ca3ad29c89ab2f8009b5c3ed58363a39326d900455f7ef1f58cb527403d8048f",
       "source": "./.agents/local-skills",
-      "sourceType": "local",
-      "computedHash": "b70380d38715c9154c5b714d7b060e43d84b10142d4a23700681b4e825d04dc2"
+      "sourceType": "local"
     },
     "cavecrew": {
-      "source": "juliusbrussee/caveman",
-      "sourceType": "github",
+      "commit": "95227c7c981aa64e97c2398cb3d704e2612fe4b7",
+      "computedHash": "55bbb33aeafb1281bb668a9f1372823ab04713b57de4a1f27e39cb84c8cfac63",
       "skillPath": "skills/cavecrew/SKILL.md",
-      "computedHash": "2e122d819a812bef0e4958706f306e4346e78ecb5a4893997b99cbc19866f514"
+      "source": "juliusbrussee/caveman",
+      "sourceType": "github"
     },
     "caveman": {
-      "source": "juliusbrussee/caveman",
-      "sourceType": "github",
+      "commit": "95227c7c981aa64e97c2398cb3d704e2612fe4b7",
+      "computedHash": "b51af74aacdadbc3c2d6bb79f05db58dc521854b87f7ffabd48faf286a81ed31",
       "skillPath": "skills/caveman/SKILL.md",
-      "computedHash": "71b600c88c8d1d36f18c4875db23b53c5d6cb9ba3195e19451d6b1bb67db07c4"
+      "source": "juliusbrussee/caveman",
+      "sourceType": "github"
     },
     "caveman-commit": {
-      "source": "juliusbrussee/caveman",
-      "sourceType": "github",
+      "commit": "95227c7c981aa64e97c2398cb3d704e2612fe4b7",
+      "computedHash": "2c1472fb59eedd3cfba0b6512dc470a00287343ade421db55c21a6fb52afbe86",
       "skillPath": "skills/caveman-commit/SKILL.md",
-      "computedHash": "b416cf134b0f33ddadeca7977aebdbb2d3db79a166d0fce2e1aabeec98132766"
+      "source": "juliusbrussee/caveman",
+      "sourceType": "github"
     },
     "caveman-compress": {
-      "source": "juliusbrussee/caveman",
-      "sourceType": "github",
+      "commit": "95227c7c981aa64e97c2398cb3d704e2612fe4b7",
+      "computedHash": "fe66a5fe14b80da85b027dcefccf5618aa5cf84ec2c21b7b1e454c489618c259",
       "skillPath": "skills/caveman-compress/SKILL.md",
-      "computedHash": "9c8d35882a93e387a584cc4efaacb74433d379a2bd02e3e6f6ad4f7c30ff55ed"
+      "source": "juliusbrussee/caveman",
+      "sourceType": "github"
     },
     "caveman-help": {
-      "source": "juliusbrussee/caveman",
-      "sourceType": "github",
+      "commit": "95227c7c981aa64e97c2398cb3d704e2612fe4b7",
+      "computedHash": "6a3e3d37fa03b4aa0622a6aec14446a243619c1539ad419e065dc8b1cd70aacd",
       "skillPath": "skills/caveman-help/SKILL.md",
-      "computedHash": "c7a73a8c6afb6f871690666449209106aba847b4a9b0698686648960ece80012"
+      "source": "juliusbrussee/caveman",
+      "sourceType": "github"
     },
     "caveman-review": {
-      "source": "juliusbrussee/caveman",
-      "sourceType": "github",
+      "commit": "95227c7c981aa64e97c2398cb3d704e2612fe4b7",
+      "computedHash": "c55908f8ee0dca0e59690e939dfd4a877bd9361897ae5fced096274a77509154",
       "skillPath": "skills/caveman-review/SKILL.md",
-      "computedHash": "36a4007c5c0c6b90b5accfee1cd769a86e4963b651dece2ce5f17a223a0abb4b"
+      "source": "juliusbrussee/caveman",
+      "sourceType": "github"
     },
     "caveman-stats": {
-      "source": "juliusbrussee/caveman",
-      "sourceType": "github",
+      "commit": "95227c7c981aa64e97c2398cb3d704e2612fe4b7",
+      "computedHash": "d251db3bb634d4359fd378ff0e09df17681cf304929bcc3b88d3a25553c32ba2",
       "skillPath": "skills/caveman-stats/SKILL.md",
-      "computedHash": "cc9fcd21f2a30cff5596b3cbb197fe0f4b1b30b58084a864350853c217ad301a"
+      "source": "juliusbrussee/caveman",
+      "sourceType": "github"
     },
     "gemini-interactions-api": {
-      "source": "google-gemini/gemini-skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/gemini-interactions-api/SKILL.md",
-      "computedHash": "c1cfc541b446af2fb7db0ea0ed01e7f8670c848eaa9516233cd0ed47d4dc4e68"
+      "source": "google-gemini/gemini-skills",
+      "sourceType": "github"
     },
     "karpathy-guidelines": {
-      "source": "multica-ai/andrej-karpathy-skills",
-      "sourceType": "github",
+      "commit": "2c606141936f1eeef17fa3043a72095b4765b9c2",
+      "computedHash": "e64131803b0a34b8c39afc11338a74f8305cf8f69f750620bdf6cb38f6865c52",
       "skillPath": "skills/karpathy-guidelines/SKILL.md",
-      "computedHash": "41e8ca055bbde13d240776a14a076a59614057200340c243130a76ba4e64cac8"
+      "source": "multica-ai/andrej-karpathy-skills",
+      "sourceType": "github"
     },
     "libvirt-0.9-migration": {
+      "computedHash": "7c32b0fdebe990b4db2054304e05234db2eb3be8a5aaed6ab11aa01f763a2ff2",
       "source": "./.agents/local-skills",
-      "sourceType": "local",
-      "computedHash": "632d5a8d8f0ae858f126f9d9bacc92c5a1a36646147f4e665ca880ccad174f43"
+      "sourceType": "local"
     },
     "nix-platform": {
+      "computedHash": "b8294cbca5f8a6aa9b7b93cad744c6b5f9ef95100be0bab30e26703a43cd3fe9",
       "source": "./.agents/local-skills",
-      "sourceType": "local",
-      "computedHash": "3a4e66378a04ed87881c60e6a4a4d02be8b37d8df5ba84e6f4f220b7afc6b33b"
+      "sourceType": "local"
+    },
+    "paas-debug-loop": {
+      "computedHash": "50f1ade0d2bc46b0cee886ea18d9934b3d6977297cc4e6c0cdae724757ab626f",
+      "source": "./.agents/local-skills",
+      "sourceType": "local"
     },
     "sops-secrets-platform": {
+      "computedHash": "6e958e01792a40694b96e8e35988edbe79405ee70ad4350a3b770fd35bc2ae7b",
       "source": "./.agents/local-skills",
-      "sourceType": "local",
-      "computedHash": "960fae68603eaeb8d25bf09819be6f212e9d0fcecb11f43e6397789af5a83e25"
+      "sourceType": "local"
     },
     "terraform-engineer": {
+      "computedHash": "71c682fec8b6510ff5aa975fb391a24ddd3c105233f685c4d578abbcba4fc80a",
       "source": "./.agents/local-skills",
-      "sourceType": "local",
-      "computedHash": "efedca24d93cc6e394cf3d81e392eba7116db96ac501dc8b8a69ee2d4fc7dce1"
+      "sourceType": "local"
     },
     "terraform-libvirt-specialist": {
+      "computedHash": "8f27ca1749e4482350f155333a0d455fd4c0566a89de6a9557c4274f061d97e4",
       "source": "./.agents/local-skills",
-      "sourceType": "local",
-      "computedHash": "56ba9b2e7b290eb5f44bbaec5352c4feece5b7457b2a0ff1cc882759aa9030d2"
+      "sourceType": "local"
     },
     "terraform-style-guide": {
+      "computedHash": "3c2e3f88a17861033132590fecb5e1fb2f2b75803f5830eccb76c59c2cb86fcc",
       "source": "./.agents/local-skills",
-      "sourceType": "local",
-      "computedHash": "e7776668ff288f856a8f9bb8bb3301dd2c78c70102d81fb1027c059b01f6b07b"
+      "sourceType": "local"
     },
     "terragrunt-platform": {
+      "computedHash": "37f783a1c2a710fa4a25b30c54781b0ca9ccd581c781640605a2d4abd6a1fd06",
       "source": "./.agents/local-skills",
-      "sourceType": "local",
-      "computedHash": "d5255e54b465afb51158f1003fde1788b08716164c6c96e385cc27fd75ffa0d0"
+      "sourceType": "local"
     },
     "zen-model-onboarding": {
+      "computedHash": "481d0ea1e041e24394db4ed50668a38544a955d675bf95c8f922af0d73a18d22",
       "source": "./.agents/local-skills",
-      "sourceType": "local",
-      "computedHash": "5346b75d4b73c2e365aeee7e54da93b5cce9a8486e22696ccd1b5a438fc6405c"
+      "sourceType": "local"
     }
-  }
+  },
+  "version": 2
 }

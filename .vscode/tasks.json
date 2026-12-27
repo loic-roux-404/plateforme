@@ -1,0 +1,17 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "kube: login (contabo)",
+      "type": "shell",
+      "command": "make login ENV=contabo",
+      "problemMatcher": []
+    },
+    {
+      "label": "kube: login (local)",
+      "type": "shell",
+      "command": "make login",
+      "problemMatcher": []
+    }
+  ]
+}

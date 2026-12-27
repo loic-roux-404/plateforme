@@ -123,8 +123,8 @@ run "reverse_proxy_is_the_only_gate" {
   # DNS records) live in tf-modules-k8s/netbird/netbird.tftest.hcl; here the
   # catalog wiring and the module boundary are the subject.
   assert {
-    condition     = length(module.netbird.service_names) == 6
-    error_message = "one NetBird-Only service per admin surface (longhorn, windmill, n8n, supabase, litellm, headlamp)."
+    condition     = length(module.netbird.service_names) == 5
+    error_message = "one NetBird-Only service per admin surface (longhorn, windmill, n8n, supabase, litellm)."
   }
 
   assert {
@@ -180,8 +180,8 @@ run "t3_worker_is_mesh_wide_behind_the_proxy" {
   }
 
   assert {
-    condition     = length(module.netbird.service_names) == 7 && contains(module.netbird.service_names, "t3")
-    error_message = "the t3 worker adds one NetBird-Only service to the six admin UIs."
+    condition     = length(module.netbird.service_names) == 6 && contains(module.netbird.service_names, "t3")
+    error_message = "the t3 worker adds one NetBird-Only service to the five admin UIs."
   }
 
   assert {
@@ -234,8 +234,8 @@ run "t3_desktop_is_an_ops_only_peer_service" {
   }
 
   assert {
-    condition     = length(module.netbird.service_names) == 8 && contains(module.netbird.service_names, "mac")
-    error_message = "the desktop worker adds one NetBird-Only service to the six admin UIs and the node worker."
+    condition     = length(module.netbird.service_names) == 7 && contains(module.netbird.service_names, "mac")
+    error_message = "the desktop worker adds one NetBird-Only service to the five admin UIs and the node worker."
   }
 
   assert {

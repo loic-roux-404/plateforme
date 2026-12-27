@@ -12,7 +12,7 @@ let
   # Local LiteLLM gateway: OpenCode Zen + Z.ai GLM coding plan behind one
   # OpenAI- (/v1/chat/completions) and Anthropic-compatible (/v1/messages)
   # endpoint on 127.0.0.1:4000. No auth (localhost trust, same model as the
-  # minio daemon). Clients: claude-code.nix, vscode-agent.nix.
+  # minio daemon). Client: claude-code.nix.
   # Model catalog, routing and the litellm package live in the shared
   # nixpkgs/litellm-gateway.nix — the cluster container (flake package
   # litellm-image) is built from the exact same gateway.
@@ -59,7 +59,7 @@ in
 # wrapper bootstrap without opencode/zai provider keys — no gateway, no
 # sops keys required. `or true` keeps standalone HM evals working.
 lib.mkIf (osConfig.paas.aiStack.enable or true) {
-  # Consumed by litellm-start (moved here from vscode-agent.nix). Only
+  # Consumed by litellm-start. Only
   # enabled providers declare their key: a cancelled subscription's key may
   # be absent from darwin.yaml without breaking sops-nix rendering.
   sops.secrets.zai_api_key = lib.mkIf (enabled "zai") { };

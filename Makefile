@@ -28,12 +28,13 @@ pull-testing-x86:
 	@wget -q --show-progress -O result/nixos.qcow2 $(TESTING_X86_URL)
 
 # Terragrunt deployment lives in the wrapper: make -C secrets tg LAYER=... ARGS=...
-# (or cd secrets && ./paas tg <layer>/<env> ...). Unit templates: skeleton/.
+# (or cd secrets && nix run github:loic-roux-404/plateforme#paas -- tg <layer>/<env> ...).
+# Unit templates: skeleton/.
 
 ENV?=local
 
 login:
-	@./secrets/paas login $(ENV)
+	@$(MAKE) -C secrets login ENV=$(ENV)
 
 cntb-login:
 	@eval "$$(sops -d secrets/prod.yaml | yq -o shell '.contabo_credentials')" && \

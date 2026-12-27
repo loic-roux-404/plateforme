@@ -109,6 +109,13 @@ resource "kubernetes_deployment_v1" "litellm" {
             }
           }
 
+          # the prometheus callback (litellm_settings in nixpkgs/litellm-gateway.nix)
+          # serves metrics from a dedicated process on this port
+          env {
+            name  = "PROMETHEUS_METRICS_PORT"
+            value = "4001"
+          }
+
           resources {
             requests = {
               cpu    = "100m"
@@ -148,13 +155,21 @@ resource "kubernetes_service_v1" "litellm" {
   metadata {
     name      = "litellm"
     namespace = kubernetes_namespace_v1.litellm.metadata[0].name
+    # monitoring-stack scrape convention: label + port named `metrics`
+    labels = { monitoring = "true" }
   }
 
   spec {
     selector = { app = "litellm" }
     port {
+      name        = "http"
       port        = 4000
       target_port = 4000
+    }
+    port {
+      name        = "metrics"
+      port        = 4001
+      target_port = 4001
     }
   }
 }

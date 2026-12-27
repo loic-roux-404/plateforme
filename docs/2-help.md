@@ -20,7 +20,7 @@ Log in first — Dex OIDC is the only kube login method. Never copy the node's
 admin kubeconfig (`/etc/rancher/rke2/rke2.yaml`): it bypasses Dex.
 
 ```sh
-make login                 # or: ./paas login
+make login                 # or, from the wrapper: nix run github:loic-roux-404/plateforme#paas -- login
 eval "$(make login)"       # applies the printed kubectl setup command
 ```
 
@@ -71,7 +71,7 @@ You've just initialized your nix darwin environment and `result/` folder is owne
   recreates it), clear stale PVC finalizers, `helm uninstall` any
   `pending-install` release, then re-apply.
 - **Local VM is small (~6 GiB RAM, 24 GiB disk)**: check headroom before an
-  apps apply (`./paas ssh local free -m`, `df -h /`). Prune when low: delete
+  apps apply (`nix run github:loic-roux-404/plateforme#paas -- ssh local free -m`, `df -h /`). Prune when low: delete
   non-Running pods, `crictl rmi --prune` on the node
   (`--runtime-endpoint unix:///run/k3s/containerd/containerd.sock`), then
   `sudo fstrim -a`. Never grow the VM disk. See [8. Apps](8-apps.md).

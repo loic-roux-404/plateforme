@@ -30,16 +30,16 @@ flowchart TD
   end
   subgraph layer_network["Layer 2 - network"]
     n19["tf-modules-nix/deploy"]
-    n20["tf-root-network"]
+    n20["tf-modules-nix/t3-environments"]
+    n21["tf-root-network"]
   end
   subgraph layer_paas["Layer 3 - paas"]
-    n21["tf-modules-github/repos-config"]
-    n22["tf-modules-github/team"]
-    n23["tf-modules-k8s/cert-manager"]
-    n24["tf-modules-k8s/ci-rbac"]
-    n25["tf-modules-k8s/cluster-infos"]
-    n26["tf-modules-k8s/dex"]
-    n27["tf-modules-k8s/headlamp"]
+    n22["tf-modules-github/repos-config"]
+    n23["tf-modules-github/team"]
+    n24["tf-modules-k8s/cert-manager"]
+    n25["tf-modules-k8s/ci-rbac"]
+    n26["tf-modules-k8s/cluster-infos"]
+    n27["tf-modules-k8s/dex"]
     n28["tf-modules-k8s/internal-ca"]
     n29["tf-modules-k8s/longhorn"]
     n30["tf-modules-k8s/metrics-server"]
@@ -66,19 +66,18 @@ flowchart TD
   n3 -->|n8n_postgres| n5
   n3 -->|valkey| n9
   n10 -->|windmill_postgres| n5
-  n20 -->|deploy| n19
-  n20 -->|gandi_domain| n14
-  n20 -->|k3s_get_config| n15
-  n33 -->|cert_manager| n23
-  n33 -->|ci_rbac| n24
-  n33 -->|cluster_infos| n25
+  n21 -->|deploy| n19
+  n21 -->|gandi_domain| n14
+  n21 -->|k3s_get_config| n15
+  n33 -->|cert_manager| n24
+  n33 -->|ci_rbac| n25
+  n33 -->|cluster_infos| n26
   n33 -->|contabo_s3| n13
   n33 -->|contabo_s3_longhorn| n13
-  n33 -->|dex| n26
-  n33 -->|github_apps| n22
-  n33 -->|github_ops| n22
-  n33 -->|github_org_repos_config| n21
-  n33 -->|headlamp| n27
+  n33 -->|dex| n27
+  n33 -->|github_apps| n23
+  n33 -->|github_ops| n23
+  n33 -->|github_org_repos_config| n22
   n33 -->|internal_ca| n28
   n33 -->|longhorn| n29
   n33 -->|netbird| n31
@@ -286,14 +285,6 @@ Declared inputs: **11**.
 | <code>k8s_ingress_class</code> | ingress class | <code>string</code> | No | <code>"nginx"</code> | No |
 | <code>static_clients</code> | _No description provided._ | <code>list(object({<br>    id           = string<br>    redirectURIs = list(string)<br>    name         = string<br>    secret       = string<br>    public       = bool<br>  }))</code> | No | <code>[]</code> | Yes |
 
-#### `tf-modules-k8s/headlamp`
-
-Declared inputs: **1**.
-
-| Name | Description | Type | Required | Default | Sensitive |
-|---|---|---|---|---|---|
-| <code>chart_version</code> | Headlamp helm chart version (https://kubernetes-sigs.github.io/headlamp/). | <code>string</code> | No | <code>"0.47.0"</code> | No |
-
 #### `tf-modules-k8s/internal-ca`
 
 Declared inputs: **2**.
@@ -327,14 +318,15 @@ Declared inputs: **2**.
 
 #### `tf-modules-k8s/netbird`
 
-Declared inputs: **10**.
+Declared inputs: **11**.
 
 | Name | Description | Type | Required | Default | Sensitive |
 |---|---|---|---|---|---|
-| <code>admin_services</code> | Admin surfaces to front as NetBird-Only reverse-proxy services, keyed by<br>subdomain. host/port is the direct upstream (ClusterIP DNS name or the<br>node's flannel.1 address); ui_port adds a /pairing/ target with prefix<br>stripping. access picks the gate: "all" = built-in All group (any mesh<br>peer), "ops_ci" = ops + ci groups, "ops" = ops only (node-hosted upstreams). | <code>map(object({<br>    host    = string<br>    port    = number<br>    ui_port = optional(number)<br>    access  = optional(string, "ops_ci")<br>  }))</code> | No | <code>{}</code> | No |
+| <code>admin_services</code> | Admin surfaces to front as NetBird-Only reverse-proxy services, keyed by<br>subdomain. host/port is the direct upstream (ClusterIP DNS name or the<br>node's flannel.1 address); ui_port adds a /pairing/ target with prefix<br>stripping. peer instead targets a machine running the NetBird client (an<br>operator desktop) by peer name, through the proxy's embedded NetBird<br>client; host is then unused. access picks the gate: "all" = built-in All<br>group (any mesh peer), "ops_ci" = ops + ci groups, "ops" = ops only<br>(node-hosted upstreams). | <code>map(object({<br>    host    = optional(string)<br>    port    = number<br>    ui_port = optional(number)<br>    access  = optional(string, "ops_ci")<br>    peer    = optional(string)<br>  }))</code> | No | <code>{}</code> | No |
 | <code>base_domain</code> | PaaS base domain: the mesh zone is mesh.&lt;base_domain&gt;, the proxy token is named byop-&lt;base_domain&gt;. | <code>string</code> | Yes | &mdash; | No |
 | <code>ci_group</code> | Existing NetBird group assigned to peers created by the CI setup key. | <code>string</code> | No | <code>"ci"</code> | No |
-| <code>ci_rotation_hours</code> | Rotate the CI setup key on the next apply after this many hours. Must stay below the 24-hour key lifetime. | <code>number</code> | No | <code>12</code> | No |
+| <code>ci_key_lifetime_hours</code> | Lifetime of the CI setup key. A CI apply needs the key to join the mesh, so it must outlive ci_rotation_hours by enough that a run is never blocked on an expired key. | <code>number</code> | No | <code>24</code> | No |
+| <code>ci_rotation_hours</code> | Rotate the CI setup key on the next apply after this many hours. Must stay below ci_key_lifetime_hours. | <code>number</code> | No | <code>12</code> | No |
 | <code>enabled</code> | Create the NetBird account resources and the BYOP proxy pod. The caller keeps the enable_mesh gate and the API-token validation; the netbird/restful providers are configured at the root. | <code>bool</code> | Yes | &mdash; | No |
 | <code>issuer_name</code> | cert-manager ClusterIssuer that issues the proxy certificate. Passing the cert-manager module output also orders the certificate behind the issuer install. | <code>string</code> | Yes | &mdash; | No |
 | <code>node_hostname</code> | OS hostname of the node = its NetBird peer name (kube.mesh A record lookup). | <code>string</code> | Yes | &mdash; | No |
@@ -386,6 +378,18 @@ Declared inputs: **10**.
   "--sudo"
 ]
 ```
+
+#### `tf-modules-nix/t3-environments`
+
+Declared inputs: **5**.
+
+| Name | Description | Type | Required | Default | Sensitive |
+|---|---|---|---|---|---|
+| <code>environments</code> | T3 Code environments keyed by a short slug. Each entry is one running<br>`t3 serve` worker reached over its orchestration API (HTTP mint + WebSocket<br>RPC) — no SSH. `name` is the environment name shown on every device (Nix<br>owns it via programs.t3code.userSettings.environmentName; the link verifies<br>the target reports it). `url` is the address peers and clients use.<br>`exposure` declares how the client reaches it: `public` (a public hostname,<br>e.g. the NetBird reverse-proxy name t3.mesh.&lt;domain&gt; — T3 classifies any<br>public DNS name as public even though the mesh gate is the access control)<br>or `private` (loopback, LAN or CGNAT mesh IP). The module refuses a<br>declaration that contradicts the URL; it does not open a firewall or enable<br>T3 Connect. Bearer sessions live in var.tokens (sensitive), keyed by the<br>same slugs. `api_url` (optional) is where Terraform talks to that<br>server's API when it differs from `url`: set a loopback address for the<br>machine Terraform runs on (http://127.0.0.1:3773), while `url` stays the<br>address PEERS use — the one a link to it points at. | <code>map(object({<br>    name     = string<br>    url      = string<br>    exposure = optional(string, "public")<br>    api_url  = optional(string)<br>  }))</code> | Yes | &mdash; | No |
+| <code>force_relink</code> | Re-mint and re-link every edge even when an unexpired link with the same access already exists. Use after a peer revoked the session or to renew before the 30-day inactivity expiry. | <code>bool</code> | No | <code>false</code> | No |
+| <code>inbound_ceilings</code> | Inbound acceptance allowlist, keyed by environment slug: which peers may<br>link INTO it (by environment NAME, as shown on every device) and the<br>highest access each is granted. Replaces the old paas.t3.acceptInbound<br>Nix allowlist: the mint now runs over the target's API, so the ceiling is<br>enforced here at plan time. The empty default refuses every inbound link. | <code>map(map(string))</code> | No | <code>{}</code> | No |
+| <code>machine_links</code> | Environment-to-machine links keyed by a short slug. `source` holds the<br>outbound link; `target` is linked to. `direction` selects which edges are<br>created: `outbound` (source -&gt; target only), `inbound` (target -&gt; source<br>only, the reverse link) or `bidirectional` (both, two independent links).<br>Access is per direction: `outbound_access` is what the source's agents may<br>do on the target, `inbound_access` what the target's agents may do on the<br>source. Each receiving side grants exactly that level through the pairing<br>code minted on it, capped by var.inbound_ceilings — a peer absent from that<br>map is refused, never auto-approved. Levels: read-only, approval-required,<br>auto-accept-edits, auto, full-access. | <code>map(object({<br>    source          = string<br>    target          = string<br>    direction       = optional(string, "bidirectional")<br>    outbound_access = optional(string, "full-access")<br>    inbound_access  = optional(string, "full-access")<br>  }))</code> | No | <code>{}</code> | No |
+| <code>tokens</code> | Bearer session per environment slug (scopes access:read, access:write,<br>orchestration:read) — long-lived, unlike one-time pairing codes. Node:<br>the network layer output t3_terraform_token, issued by the node's Nix<br>activation and read back over the deploy SSH. Mac: issued ON the Mac<br>(t3 auth session issue ... --label terraform --token-only), wrapper SOPS. | <code>map(string)</code> | Yes | &mdash; | Yes |
 
 ### `tf-modules-services`
 
@@ -668,10 +672,11 @@ Declared inputs: **14**.
 
 #### `tf-modules-github/repos-config`
 
-Declared inputs: **6**.
+Declared inputs: **7**.
 
 | Name | Description | Type | Required | Default | Sensitive |
 |---|---|---|---|---|---|
+| <code>extra_repositories</code> | Bare repository names under the OTHER owner (the github.ci_extra provider<br>the root passes) that receive the same secrets and variables — e.g. the<br>user-owned repo hosting the terraform-apply workflow. The owner comes from<br>that provider's configuration, never from these names. github_token must<br>be able to manage them. | <code>list(string)</code> | No | <code>[]</code> | No |
 | <code>github_organization</code> | _No description provided._ | <code>string</code> | No | <code>"org-404"</code> | No |
 | <code>github_token</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | Yes |
 | <code>ignored_repos</code> | _No description provided._ | <code>list</code> | No | [Structured value](#tf-modules-github-repos-config-ignored_repos-default) | No |
@@ -759,7 +764,7 @@ Declared inputs: **16**.
 
 #### `tf-root-paas`
 
-Declared inputs: **39**.
+Declared inputs: **44**.
 
 | Name | Description | Type | Required | Default | Sensitive |
 |---|---|---|---|---|---|
@@ -773,6 +778,7 @@ Declared inputs: **39**.
 | <code>enable_dex</code> | Dex is the only kube login method, for people (GitHub teams) and CI (token<br>exchange). It must stay enabled; the ServiceAccount token and<br>admin-certificate login paths were removed on purpose. It does not gate the<br>admin UIs: they rely on the NetBird reverse proxy (enable_mesh). | <code>bool</code> | No | <code>true</code> | No |
 | <code>enable_github_integration</code> | Manage the GitHub org (teams, repo variables/secrets, per-repo buckets,<br>dex github connector). Prod (contabo) keeps it on. Local must disable it:<br>the wrapper points at the same real org, and an unprefixed local apply<br>would clobber prod repo secrets/variables. github_* inputs are ignored<br>when false (dex serves static clients only). | <code>bool</code> | No | <code>true</code> | No |
 | <code>enable_mesh</code> | Admin UIs (longhorn here, n8n/supabase/windmill in the apps layer) live on<br>&lt;app&gt;.mesh.&lt;paas_base_domain&gt;, served by the NetBird reverse proxy (BYOP<br>pod) with NetBird-Only Access (access groups ops/ci; windmill/supabase<br>use the built-in All group — any connected mesh peer). No admin ingress<br>exists. It must be true: no environment may run with public admin UIs<br>(oauth2-proxy, the source-IP allowlist and the internal ingress were all<br>removed). Local env: true. | <code>bool</code> | No | <code>false</code> | No |
+| <code>enable_t3_desktop</code> | Front an operator desktop's T3 Code worker (nixos-darwin/t3code.nix) as the NetBird-Only service mac.&lt;mesh domain&gt;, ops-only. The desktop is a mesh peer, so the proxy targets it by peer, not as a direct upstream. T3 refuses plain-http environment links off-loopback, so this HTTPS front is what lets the node link back to the desktop. | <code>bool</code> | No | <code>false</code> | No |
 | <code>enable_t3_worker</code> | Front the node's T3 Code worker (nixos/t3code.nix) as the NetBird-Only service t3.&lt;mesh domain&gt;. Leave off where no worker is deployed. | <code>bool</code> | No | <code>false</code> | No |
 | <code>github_action_client_id</code> | _No description provided._ | <code>string</code> | No | <code>"apps-github-actions-staging"</code> | No |
 | <code>github_apps_team</code> | _No description provided._ | <code>string</code> | No | <code>"apps-team-staging"</code> | No |
@@ -789,8 +795,11 @@ Declared inputs: **39**.
 | <code>letsencrypt_envs</code> | Letsencrypt Envs for staging and production | <code>object({<br>    staging = string<br>    prod    = string<br>  })</code> | No | [Structured value](#tf-root-paas-letsencrypt_envs-default) | No |
 | <code>letsencrypt_envs_ca_certs</code> | Letsencrypt Envs CA Certs for staging and production | <code>object({<br>    staging = string<br>    prod    = string<br>  })</code> | No | [Structured value](#tf-root-paas-letsencrypt_envs_ca_certs-default) | No |
 | <code>netbird_api_token</code> | NetBird Management API personal access token: mesh DNS zone, ops group, reverse-proxy services and the ephemeral CI setup key. Required whenever enable_mesh is true; the GitHub integration only decides whether the CI key is written to the org's repos. | <code>string</code> | No | <code>""</code> | Yes |
+| <code>netbird_ci_extra_secret_owner</code> | Owner of netbird_ci_extra_secret_repos (a user account, e.g. loic-roux-404). Configures the aliased github provider; empty falls back to github_organization. | <code>string</code> | No | <code>""</code> | No |
+| <code>netbird_ci_extra_secret_repos</code> | Bare repository names under netbird_ci_extra_secret_owner that also receive the CI secrets Terraform publishes — NETBIRD_SETUP_KEY, the S3 keys, KUBE_CA, the Dex client. List the repo hosting terraform-apply.yml here: otherwise its NETBIRD_SETUP_KEY is a hand-set copy that goes stale on every rotation. | <code>list(string)</code> | No | <code>[]</code> | No |
 | <code>netbird_ci_group</code> | Existing NetBird group assigned to peers created by the CI setup key. | <code>string</code> | No | <code>"ci"</code> | No |
-| <code>netbird_ci_rotation_hours</code> | Rotate the CI setup key on the next apply after this many hours. Must stay below the 24-hour key lifetime. | <code>number</code> | No | <code>12</code> | No |
+| <code>netbird_ci_key_lifetime_hours</code> | Lifetime of the ephemeral CI NetBird setup key (NETBIRD_SETUP_KEY). Give it days: a run must never be blocked on an expired key. Rotated on every apply after netbird_ci_rotation_hours. | <code>number</code> | No | <code>24</code> | No |
+| <code>netbird_ci_rotation_hours</code> | Rotate the CI setup key on the next apply after this many hours. Must stay below netbird_ci_key_lifetime_hours. | <code>number</code> | No | <code>12</code> | No |
 | <code>netbird_management_url</code> | NetBird management REST API base URL (restful provider) | <code>string</code> | No | <code>"https://api.netbird.io"</code> | No |
 | <code>netbird_ops_group</code> | NetBird group of operator peers: mesh-zone distribution and reverse-proxy access group. | <code>string</code> | No | <code>"ops"</code> | No |
 | <code>netbird_ops_peer_names</code> | Operator machine names (NetBird peer name = OS hostname by default)<br>resolved to peer ids at plan time and managed into the ops group. Each<br>name must match exactly one peer: 0 = device not enrolled or renamed,<br>&gt;1 = stale duplicate peers from a reinstall (clean the dashboard). A<br>hostname change breaks the lookup — update the list. | <code>list(string)</code> | No | <code>[]</code> | No |
@@ -801,6 +810,7 @@ Declared inputs: **39**.
 | <code>paas_base_domain</code> | _No description provided._ | <code>string</code> | No | <code>"kube.test"</code> | No |
 | <code>repo_variables_prefix</code> | _No description provided._ | <code>string</code> | No | <code>"staging_"</code> | No |
 | <code>services_subdomains</code> | _No description provided._ | <code>list</code> | No | [Structured value](#tf-root-paas-services_subdomains-default) | No |
+| <code>t3_desktop_peer</code> | NetBird peer name (the machine's hostname, e.g. Windows-8-Phone.local) of the desktop T3 worker. Resolved to a peer id at plan time; must match exactly one peer. | <code>string</code> | No | <code>""</code> | No |
 | <code>t3_mesh_wide</code> | Gate the node T3 worker (and its /pairing/ page) with the built-in All group (any connected mesh peer) instead of ops-only. On: every peer can reach the UI, pair, and share claude sessions; NetBird identity is the only gate. Off: ops-only. | <code>bool</code> | No | <code>true</code> | No |
 
 ##### Structured and multiline defaults
@@ -958,8 +968,8 @@ Declared inputs: **38**.
 - Non-empty leaf modules: **31**.
 - Composition roots: **3**.
 - Empty placeholders: **3**.
-- Documented inputs: **305**.
-- Local module source edges: **28**.
+- Documented inputs: **316**.
+- Local module source edges: **27**.
 
 The generator compares source `variable` and local `module` declarations with
 `terraform-docs` before writing. It fails on missing, duplicate, or unresolved entries.

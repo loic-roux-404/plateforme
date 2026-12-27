@@ -16,10 +16,20 @@ $(error PLATFORM_DIR="$(PLATFORM_DIR)" has no flake.nix — not a plateforme che
 endif
 PAAS_OVERRIDE:=--override-input plateforme path:$(PLATFORM_DIR)
 endif
-# propagate to ./paas (terragrunt sources + nix refs)
+# propagate to the paas script (terragrunt sources + nix refs)
 export PLATFORM_DIR
 
-.PHONY: bootstrap update sync doctor build reset down tg
+# paas runs from the plateforme flake app — the wrapper keeps no script copy.
+# Pin: the locked rev (flake.lock) once initialized; default branch before the
+# first lock exists. PLATFORM_DIR = that checkout's working tree instead.
+ifeq ($(strip $(PLATFORM_DIR)),)
+PAAS_REF = $(shell test -f flake.lock && jq -r '"github:loic-roux-404/plateforme/" + .nodes.plateforme.locked.rev' flake.lock || echo github:loic-roux-404/plateforme)
+else
+PAAS_REF = git+file://$(PLATFORM_DIR)
+endif
+PAAS = nix --extra-experimental-features "nix-command flakes" run $(PAAS_REF)\#paas --
+
+.PHONY: bootstrap update sync doctor build reset down tg login
 
 bootstrap:
 	@nix --extra-experimental-features "nix-command flakes" \
@@ -34,29 +44,26 @@ update:
 	@$(MAKE) sync
 
 # Refresh deployment assets from the LOCKED plateforme's skeleton/ template:
-# paas script + terragrunt structure always; env.hcl only when absent (yours
-# is operator data — drift is reported, never clobbered); state never touched.
+# terragrunt structure always; env.hcl only when absent (yours is operator
+# data — drift is reported, never clobbered); state never touched. Also
+# removes any legacy ./paas script copy (the flake app is the entrypoint).
 # PLATFORM_DIR set = sync from that checkout's working tree instead.
 sync:
-ifneq ($(strip $(PLATFORM_DIR)),)
-	@$(PLATFORM_DIR)/skeleton/paas init "$$PWD"
-else
-	@rev=$$(jq -r .nodes.plateforme.locked.rev flake.lock); \
-	tpl=$$(nix --extra-experimental-features "nix-command flakes" build --no-link --print-out-paths \
-	  "github:loic-roux-404/plateforme/$$rev#paasCli"); \
-	"$$tpl/paas" init "$$PWD"
-endif
+	@$(PAAS) init "$$PWD"
 
-# Deploy-side delegation into ./paas (same pin contract):
-#   make build / make reset / make doctor
+# Deploy-side delegation into the paas flake app (same pin contract):
+#   make build / make reset / make doctor / make login
 #   make tg LAYER=cloud/local ARGS='apply -auto-approve'
 build reset down:
-	@./paas $@
+	@$(PAAS) $@
 
 tg:
-	@./paas tg $(LAYER) $(ARGS)
+	@$(PAAS) tg $(LAYER) $(ARGS)
+
+login:
+	@$(PAAS) login $(ENV)
 
 # Your sops key + the deploy gates
 doctor:
 	@sops filestatus darwin.yaml
-	@./paas doctor
+	@$(PAAS) doctor

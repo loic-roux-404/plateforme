@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   pkgs,
   inputs,
   ...
@@ -87,6 +88,7 @@ let
   '';
 
   t3PairingUi = pkgs.callPackage ../nixpkgs/t3-pairing-ui.nix { };
+  t3TerraformSession = pkgs.callPackage ../nixpkgs/t3-terraform-session.nix { };
   pairingStart = pkgs.writeShellScript "t3-pairing-ui-start" ''
     set -euo pipefail
     addr="$(${pkgs.iproute2}/bin/ip -4 -o addr show dev flannel.1 | ${pkgs.gawk}/bin/awk '{print $4}' | ${pkgs.coreutils}/bin/cut -d/ -f1)"
@@ -103,6 +105,17 @@ in
   # User manager must survive the deploy SSH session, or the unit dies on
   # logout. Activation runs loginctl enable-linger; no reboot needed.
   users.users.${user.name}.linger = true;
+
+  # Terraform bearer session for the orchestration API (t3-environments
+  # module): issued here at activation, kept in ~/.config/t3-terraform-token
+  # (0600). tf-modules-nix/deploy reads it back over its existing SSH as the
+  # sensitive t3_terraform_token output — no operator SSH step. Idempotent:
+  # a live labelled session plus the file is kept; otherwise revoke + reissue.
+  # The token never reaches stdout or the rebuild log.
+  system.activationScripts.t3TerraformSession = lib.stringAfter [ "users" ] ''
+    ${t3TerraformSession}/bin/t3-terraform-session \
+      ${t3code-cli}/bin/t3 ${user.name} /home/${user.name}
+  '';
 
   environment.systemPackages = [
     t3code-cli # t3 CLI on the non-interactive SSH PATH
@@ -221,6 +234,9 @@ in
       enable = true;
       package = t3code-cli;
       mutableUserSettings = true;
+      # Nix owns the environment name (the old t3-topology name path): the
+      # t3-environments module verifies links against it (expected_label).
+      userSettings.environmentName = config.networking.hostName;
       userSettings.linkedEnvironmentsEnabled = true;
       userSettings.mcpServers.playwright.url = "http://127.0.0.1:8931/mcp";
       # litellm models in the picker (T3 ignores gateway-discovered models).

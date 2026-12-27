@@ -76,8 +76,13 @@ no `sops-install-secrets.service`). Re-applied at every boot and switch.
 |---|---|---|---|
 | `paas.autoRebootOnKernelChange` | bool | `true` | Reboot after activation when the generation boots a different kernel (stale kernels break kubelet subPath mounts cluster-wide). Detached systemd unit, never interrupts activation. NixOS only. |
 | `paas.certs` | list path | pebble cert | Extra CA certs to trust (impure fetch). |
-| `paas.aiStack.enable` | bool | `true` | Darwin only: deploy the local AI dev stack home-manager modules (litellm, claude-code, VS Code models). Needs `opencode_api_key`/`zai_api_key` in the darwin SOPS file; the example wrapper disables it. |
+| `paas.aiStack.enable` | bool | `true` | Darwin only: deploy the local AI dev stack home-manager modules (litellm, claude-code). Needs `opencode_api_key`/`zai_api_key` in the darwin SOPS file; the example wrapper disables it. |
 | `paas.aiStack.providerOrder` | list of `opencode`/`zai`/`alibaba` | `[ "alibaba" "opencode" "zai" ]` | Darwin only: litellm provider priority **and** enablement. First provider serves every `auto` complexity tier; the others back it via generated fallback chains in list order (rotate on weekly quota resets — demote an exhausted provider, don't remove it). An absent provider is disabled: its models, aliases and fallback edges disappear and its SOPS key is no longer required (cancelled subscription; re-add to restore). Non-empty, each provider at most once. Set in the wrapper, then `make bootstrap`. The cluster image keeps the default. |
+
+## T3 Code
+
+| Option | Type | Default | Purpose |
+|---|---|---|---|
 
 ## Firewall notes (Contabo)
 

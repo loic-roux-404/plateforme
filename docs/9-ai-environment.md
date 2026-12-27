@@ -187,7 +187,7 @@ node-provisioned secret, or calls the worker. After cloud, network and paas are
 applied and the local T3 server is running, run this from the private wrapper:
 
 ```bash
-./paas t3 pair contabo --label desktop --ttl 5m --access approval-required
+nix run github:loic-roux-404/plateforme#paas -- t3 pair contabo --label desktop --ttl 5m --access approval-required
 t3 environment list --json
 ```
 
@@ -230,6 +230,93 @@ environment's **Settings → Connections** to end its session there too.
 
 Plain HTTP links are accepted only for loopback and supported tailnet
 addresses. Use the NetBird reverse-proxy HTTPS URL for this stack.
+
+### Declarative topology (Terraform provider)
+
+Hand pairing is the quick path for one link. The whole topology —
+environments, client exposure and bidirectional machine links with
+per-direction access — is declared in `tf-modules-nix/t3-environments` and
+managed by `terraform-provider-t3` (`tf-providers/t3`, built by
+`nix build .#t3-provider`, wired through the devShell's
+`TF_CLI_CONFIG_FILE` dev_overrides). Links are native Terraform resources:
+create mints a one-time pairing code on the target over HTTP
+(`POST /api/auth/pairing-token`) and links from the source over the
+WebSocket orchestration RPC (`peerLinks.link`); read refreshes via
+`peerLinks.list`; destroy unlinks and ends the session at the peer. No SSH
+and no remote CLI — both calls use the mesh URLs.
+
+The topology is the wrapper unit `terragrunt/t3/contabo` (installed by
+`paas init` / `make update`), applied from the desktop:
+
+```bash
+# 1. Desktop secret, once a year. Issue ON the desktop; the clipboard keeps
+#    the token out of shell history and argv.
+t3 environment name                            # the desktop's T3 environment name
+t3 auth session issue --scope access:read --scope access:write \
+  --scope orchestration:read --ttl 8760h --label terraform --token-only | pbcopy
+sops secrets/prod.yaml   # add: t3_desktop_token: "<paste>"
+                         #      t3_desktop_name:  "<t3 environment name>"
+
+# 2. Node session: nothing to do. The network layer's Nix activation
+#    (t3TerraformSession) issues it; the deploy reads it back over its SSH
+#    as the sensitive t3_terraform_token output, wired through the unit's
+#    network dependency.
+
+# 3. Apply (needs the network layer applied and the mesh up on the desktop).
+paas t3 apply contabo
+paas tg t3/contabo output -json links          # desired edges + live records
+```
+
+CI never applies `t3/contabo`: the desktop's own server is one of the two
+environments and runners cannot reach it. The node→desktop edge needs the
+desktop's mesh front (`mac.mesh.<domain>`, paas layer `enable_t3_desktop`).
+
+- `environments` declares each `t3 serve` worker: `name`, the `url` peers
+  use and `exposure` (`public` = a public hostname such as
+  `t3.mesh.<domain>`, which T3's client labels "Reachable from anywhere";
+  `private` = loopback, LAN or mesh IP). The module verifies the declared
+  exposure against the URL and refuses a mismatch. It opens no firewall and
+  never enables T3 Connect — the NetBird gate stays the access control.
+  `api_url` (optional) is where Terraform talks to a server when it differs
+  from `url`: the desktop unit sets loopback (`http://127.0.0.1:3773`) since
+  it runs on that machine, while `url` stays the address peers use.
+  `tokens` (sensitive) carries the per-machine bearer sessions: the node's
+  from the network layer output `t3_terraform_token` (issued at activation,
+  rotated by re-running the network apply after expiry), the desktop's from
+  wrapper SOPS (`t3_desktop_token`).
+- Environment names are Nix-owned on the node
+  (`userSettings.environmentName = networking.hostName`) and operator-owned
+  on the Mac (set in the T3 UI); the module verifies each link against the
+  declared target name (`expected_label`) instead of setting it.
+- `machine_links` declares links: `source`, `target`, `direction`
+  (`outbound` | `inbound` | `bidirectional`) and independent `outbound_access`
+  / `inbound_access`. Bidirectional is two one-way links (T3 links do not
+  chain), each a separate resource.
+- Reverse-link acceptance is an explicit allowlist, not auto-approval:
+  `inbound_ceilings` maps each receiving environment to the peers (by
+  environment NAME) it accepts and their access ceiling. A peer absent from
+  it, or a grant above the ceiling, fails at plan time. The empty default
+  refuses every inbound link. (Replaces the old `paas.t3.acceptInbound` Nix
+  allowlist: the mint now runs over the target's API, which reads no
+  allowlist of its own.)
+- Idempotent: an unexpired link with the same access is adopted untouched (no
+  code minted); access changes and `force_relink = true` replace the link
+  (unlink + fresh pairing); removing a `machine_links` entry unlinks it and
+  revokes the session on the peer. Re-apply is a no-op. Renew before the
+  30-day inactivity expiry with `force_relink = true`.
+- Pairing codes are minted inside one apply, consumed immediately, and never
+  stored in SOPS, nix, the Terraform state or the logs. Bearer sessions ARE
+  long-lived secrets: the Mac's in wrapper SOPS (rotate by re-issuing and
+  revoking the old session, `t3 auth session revoke`); the node's in the
+  network layer state (sensitive output) and a 0600 file on the node —
+  activation reissues automatically when it expires or the file is lost.
+- The wire protocol is internal to T3 (verified against 0.1.17): re-run
+  `tests/t3-provider.sh` after every t3 pin bump.
+
+Tests: `tests/t3-provider.sh` (two throwaway `t3 serve` instances, real
+apply / idempotent plan / destroy), the provider's Go unit tests
+(`nix build .#t3-provider` runs them) and the module's
+`t3-environments.tftest.hcl` (plan-level, no machine reached).
 
 ## CLI cheat sheet
 
