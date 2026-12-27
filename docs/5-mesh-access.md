@@ -217,6 +217,10 @@ node UI (`t3.mesh`) or a paired phone, not a local Mac UI.
   the mesh, so it cannot serve a mesh peer. No access policy is needed towards
   the target: a service reaches it through the proxy's own tunnel. The peer is
   resolved by machine name at plan time, so a changed mesh IP does not matter.
+  The **node must be in the ops group** (`netbird_ops_peer_names`) to use it: an
+  ops-only service publishes its mesh DNS record and proxy access to its access
+  groups only, so from a peer outside them `mac.mesh` resolves to the public
+  ingress and the proxy answers 403.
 - **Provider models as code**: both declare
   `providerInstances.claudeAgent = { driver, enabled, config.customModels }`
   (ids shared from `nixpkgs/claude-code-settings.nix`). `driver` and `enabled`
