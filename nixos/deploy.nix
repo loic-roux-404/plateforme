@@ -1,5 +1,13 @@
-{ lib, config, pkgs, ... } :
+{ lib, config, pkgs, inputs, ... } :
 
+# NetBird client from nixpkgs-unstable, the release the operator Mac runs.
+# Observed with the 26.11 default (0.82.0, kernel WireGuard) on this node: it
+# never initiated a peer connection on its own outbound traffic (wake-ups
+# reached its lazy-connection socket and nothing happened, across a restart)
+# and it did not apply NetBird DNS, so litellm.mesh resolved to the public
+# ingress. The node only answered peers that connected first.
+let unstablePkgs = import inputs.nixpkgs-unstable { inherit (pkgs) config system; };
+in
 with config.paas;
 {
   # Pebble root CA (local env, public cert, tracked at nixos/pebble-root-ca.pem):
@@ -53,6 +61,7 @@ with config.paas;
   # not exist here (sops.useSystemdActivation = false) and secrets are already
   # installed by the activation script before units start.
   services.netbird = lib.mkIf mesh.enable {
+    package = unstablePkgs.netbird;
     clients.wt0 = {
       interface = "wt0";
       port = 51820;
