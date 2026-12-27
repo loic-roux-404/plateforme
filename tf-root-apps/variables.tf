@@ -84,6 +84,31 @@ variable "enable_mesh" {
   }
 }
 
+variable "github_ops_team" {
+  description = "Ops team name (paas layer output). Dex sends <org>:<team name> as the groups claim; the credential view admits only that group."
+  type        = string
+  default     = "ops-team-staging"
+}
+
+# Paas layer output `openbao`: how to reach the credential view and the
+# entries only that layer knows. null = the view is off (no server, no
+# contents). Sensitive: it carries the bootstrap admin password.
+variable "openbao" {
+  description = "OpenBao connection + paas-layer entries (paas layer output). null when enable_openbao is off there."
+  type = object({
+    address  = string
+    username = string
+    password = string
+    entries  = map(map(string))
+    # internal ACME root (local only): the OpenBao server validates Dex's
+    # discovery URL when the OIDC method is written. Optional so a paas state
+    # predating it still validates.
+    discovery_ca_pem = optional(string)
+  })
+  sensitive = true
+  default   = null
+}
+
 variable "n8n_public_paths" {
   description = "n8n paths kept on the public host (webhooks and forms carry n8n's own auth)."
   type        = list(string)

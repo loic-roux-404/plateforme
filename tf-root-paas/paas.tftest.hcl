@@ -123,8 +123,18 @@ run "reverse_proxy_is_the_only_gate" {
   # DNS records) live in tf-modules-k8s/netbird/netbird.tftest.hcl; here the
   # catalog wiring and the module boundary are the subject.
   assert {
-    condition     = length(module.netbird.service_names) == 5
-    error_message = "one NetBird-Only service per admin surface (longhorn, windmill, n8n, supabase, litellm)."
+    condition     = length(module.netbird.service_names) == 6
+    error_message = "one NetBird-Only service per admin surface (longhorn, windmill, n8n, supabase, litellm, openbao)."
+  }
+
+  assert {
+    condition     = local.admin_services.openbao.access == "ops_ci" && local.admin_services.openbao.port == 8200
+    error_message = "the credential view holds every operator credential: ops/ci only, never mesh-wide."
+  }
+
+  assert {
+    condition     = contains(local.mesh_services, "openbao.mesh") && contains(local.ingress_hosts_internals, "openbao.mesh.kube.test")
+    error_message = "the openbao mesh host needs the proxy cert SAN and the CoreDNS rewrite like every admin host."
   }
 
   assert {
@@ -148,8 +158,15 @@ run "reverse_proxy_is_the_only_gate" {
   }
 
   assert {
-    condition     = length(module.dex[0].dex_clients) == 4
-    error_message = "Dex must keep the ops, GitHub Actions, windmill and supabase clients."
+    condition     = length(module.dex[0].dex_clients) == 5
+    error_message = "Dex must keep the ops, GitHub Actions, windmill, supabase and openbao clients."
+  }
+
+  assert {
+    condition = contains([
+      for c in module.dex[0].dex_clients : c.redirectURIs[0] if c.id == "openbao"
+    ], "https://openbao.mesh.kube.test/ui/vault/auth/oidc/oidc/callback")
+    error_message = "the openbao Dex client must redirect to the UI's OIDC callback on the mesh host."
   }
 
   assert {
@@ -180,8 +197,8 @@ run "t3_worker_is_mesh_wide_behind_the_proxy" {
   }
 
   assert {
-    condition     = length(module.netbird.service_names) == 6 && contains(module.netbird.service_names, "t3")
-    error_message = "the t3 worker adds one NetBird-Only service to the five admin UIs."
+    condition     = length(module.netbird.service_names) == 7 && contains(module.netbird.service_names, "t3")
+    error_message = "the t3 worker adds one NetBird-Only service to the six admin UIs."
   }
 
   assert {
@@ -234,8 +251,8 @@ run "t3_desktop_is_an_ops_only_peer_service" {
   }
 
   assert {
-    condition     = length(module.netbird.service_names) == 7 && contains(module.netbird.service_names, "mac")
-    error_message = "the desktop worker adds one NetBird-Only service to the five admin UIs and the node worker."
+    condition     = length(module.netbird.service_names) == 8 && contains(module.netbird.service_names, "mac")
+    error_message = "the desktop worker adds one NetBird-Only service to the six admin UIs and the node worker."
   }
 
   assert {
@@ -364,5 +381,34 @@ run "ci_key_needs_only_the_mesh_and_the_token" {
   assert {
     condition     = length(module.github_org_repos_config) == 0
     error_message = "no repo secret may be written without the GitHub integration."
+  }
+}
+
+# Rollback path: turning the credential view off drops the server, its mesh
+# service, its certificate SAN and its Dex client together. Contents already
+# in the apps state need `state rm module.openbao_config[0]` first — the vault
+# provider cannot authenticate to a server that is gone (docs/5-mesh-access.md).
+run "openbao_off_removes_the_view" {
+  command = plan
+
+  variables {
+    enable_mesh       = true
+    netbird_api_token = "test-token"
+    enable_openbao    = false
+  }
+
+  assert {
+    condition     = length(module.openbao) == 0 && output.openbao == null
+    error_message = "no server and no connection output when the credential view is off."
+  }
+
+  assert {
+    condition     = length(module.netbird.service_names) == 5 && !contains(local.mesh_services, "openbao.mesh")
+    error_message = "the mesh service and the certificate SAN must go with the server."
+  }
+
+  assert {
+    condition     = length(module.dex[0].dex_clients) == 4
+    error_message = "the openbao Dex client must go with the server."
   }
 }

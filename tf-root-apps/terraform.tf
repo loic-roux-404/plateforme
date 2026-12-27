@@ -28,6 +28,25 @@ terraform {
       source  = "hashicorp/tls"
       version = "4.4.2"
     }
+    vault = {
+      source  = "hashicorp/vault"
+      version = "5.14.0"
+    }
+  }
+}
+
+# OpenBao credential view, mesh-only (no public ingress). Logs in as the
+# bootstrap userpass admin the paas layer's self-init created, so the contents
+# are writable on the very first apply, before any UI login. Applies need the
+# runner on the mesh. With var.openbao null the module has no resources and
+# this provider is never configured — but resources already in state cannot
+# be destroyed without a reachable server (state rm first, see docs).
+provider "vault" {
+  address = try(var.openbao.address, "https://127.0.0.1:8200")
+
+  auth_login_userpass {
+    username = try(var.openbao.username, "admin")
+    password = try(var.openbao.password, "")
   }
 }
 

@@ -27,6 +27,7 @@ public ingress returns 404 for them: there is no admin Ingress at all.
 | n8n editor | `https://n8n.mesh.kube.test/` | NetBird `ops`/`ci` |
 | Supabase Studio | `https://supabase.mesh.kube.test/` | any NetBird peer (`All`) + Kong basic auth |
 | LiteLLM gateway | `https://litellm.mesh.kube.test/` | any NetBird peer (`All`) + master key |
+| OpenBao (credentials) | `https://openbao.mesh.kube.test/ui/` | NetBird `ops`/`ci` + Dex OIDC (ops team), read-only |
 | n8n webhooks/forms | `https://n8n.kube.test/webhook…`, `/form…` | public, n8n's own auth |
 | Supabase API | `https://supabase.kube.test/auth/v1…`, `/rest/v1…` | public, API keys/JWT |
 | Dex (kube login) | `https://dex.kube.test` | public OIDC |
@@ -49,6 +50,7 @@ Same scheme with your Gandi domain (`paas_base_domain`, e.g.
 | n8n editor | `https://n8n.mesh.<paas_base_domain>/` | NetBird `ops`/`ci` |
 | Supabase Studio | `https://supabase.mesh.<paas_base_domain>/` | any NetBird peer (`All`) + Kong basic auth |
 | LiteLLM gateway | `https://litellm.mesh.<paas_base_domain>/` | any NetBird peer (`All`) + master key |
+| OpenBao (credentials) | `https://openbao.mesh.<paas_base_domain>/ui/` | NetBird `ops`/`ci` + Dex OIDC (ops team), read-only |
 | T3 Code worker (node) | `https://t3.mesh.<paas_base_domain>/` | any NetBird peer (`All`) by default + t3 pairing (`enable_t3_worker`, `t3_mesh_wide`) |
 | T3 Code worker (desktop) | `https://mac.mesh.<paas_base_domain>/` | NetBird `ops` only (`enable_t3_desktop`, `t3_desktop_peer`); peer target |
 | n8n webhooks/forms | `https://n8n.<paas_base_domain>/webhook…` | public, n8n's own auth |
@@ -251,6 +253,7 @@ node UI (`t3.mesh`) or a paired phone, not a local Mac UI.
 | **Longhorn UI** | Storage dashboard for the cluster's persistent volumes: replicas, snapshots, S3 backups. | No application login — the NetBird group check is the only gate. |
 | **n8n editor** | Workflow automation builder. The editor is mesh-only; webhooks and forms stay public with n8n's own auth. | Owner account created on first visit; credentials live in the n8n database. |
 | **Supabase Studio** | Postgres dashboard + API management for the Supabase stack. The REST/Auth/Storage APIs stay public with keys/JWT. | Kong basic auth in front of Studio; username/password are generated Terraform outputs (below). |
+| **OpenBao** | Credential view: one read-only KV entry per service under `platform/`, values masked with a copy button. | OIDC role `ops` through Dex — GitHub org, ops team only. Break-glass userpass `admin` for Terraform (below). |
 
 Cluster inspection (workloads, logs, events, metrics) has no web UI: it runs
 from VS Code over the same kubectl path — see [11. Monitoring](11-monitoring.md).
@@ -264,6 +267,54 @@ nix run github:loic-roux-404/plateforme#paas -- tg apps/local output -json supab
 nix run github:loic-roux-404/plateforme#paas -- tg apps/local output -json supabase_dashboard_password
 nix run github:loic-roux-404/plateforme#paas -- tg apps/local output -json n8n_encryption_key   # needed to restore imported credentials
 ```
+
+## Credential view (OpenBao)
+
+`https://openbao.mesh.<paas_base_domain>/ui/` holds one KV entry per service
+under `platform/`: `github-actions` (the CI repo secrets), `dex-clients` (the
+static client secrets), `node-admin` (the node's SSH login), `supabase`,
+`litellm`, `windmill`. Values are masked, with a copy button per field.
+
+- **Sign in with OIDC**, role `ops`: Dex, GitHub org, ops team only (the
+  `<org>:<github_team>` groups claim). An account outside that team gets no
+  token. The policy grants read and list — editing an entry is refused.
+- **The contents are Terraform's**: the apps layer
+  (`tf-modules-services/openbao-config`) writes them from layer outputs.
+  Nothing is typed into the UI, and a wiped volume is restored by re-applying
+  that layer.
+- **Break-glass admin**: userpass `admin`, created by self-init on the first
+  start with the root policy. It is also what the apps layer authenticates
+  with. Retrieve the connection (sensitive) from the paas layer:
+
+  ```bash
+  nix run github:loic-roux-404/plateforme#paas -- tg paas/contabo output -json openbao
+  ```
+
+- **Trust model**: the static unseal key and that password live in the
+  `openbao-bootstrap` Secret and in Terraform state. Whoever can read either
+  can unseal or administer the store — the same trust domain as every other
+  credential here, not a separate root of trust
+  ([OpenBao's advice](https://openbao.org/docs/configuration/seal/static/)).
+
+`enable_openbao` (paas layer, on by default) gates the server, its mesh
+service, its certificate SAN and its Dex client together. Adding that client
+upgrades the Dex release, so expect a brief kube-login and SSO gap while its
+pod restarts.
+
+Locally the GitHub connector is off (`enable_github_integration = false`), so
+there is no human OIDC login and no groups claim: the view is reachable with
+the userpass admin only. The paas layer passes the internal ACME root down as
+`discovery_ca_pem` so writing the OIDC method still succeeds against pebble.
+
+**Turning it off after the apps layer applied**: set `enable_openbao = false`
+in the wrapper's `terragrunt/paas/<env>/env.hcl`, then make Terraform forget
+the contents — `paas tg apps/<env> run -- state rm 'module.openbao_config[0]'`
+— before applying paas, then apps. Destroying them while the server is gone
+fails with `no vault token set on Client`.
+
+**Lost or broken volume**: delete the PVC and the pod, wait for Ready, re-apply
+the apps layer. Self-init runs on an empty volume only, so the same reset is
+needed after any change to the bootstrap config.
 
 ## Accessing the mesh with NetBird
 

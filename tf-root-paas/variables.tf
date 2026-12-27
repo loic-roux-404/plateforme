@@ -248,6 +248,27 @@ variable "enable_mesh" {
   }
 }
 
+variable "enable_openbao" {
+  type        = bool
+  default     = true
+  description = <<-EOT
+    Credential view: OpenBao on openbao.mesh.<paas_base_domain>, NetBird
+    ops/ci only, GitHub login through Dex, read-only for the ops team. The
+    paas layer runs the server, the apps layer writes the entries. On by
+    default; needs enable_mesh and enable_dex (both must stay true anyway).
+    Turning it off after the apps layer applied needs a state rm of
+    module.openbao_config[0] first — see docs/5-mesh-access.md.
+  EOT
+}
+
+# Network layer output `password`: the node's admin (SSH) login, shown in the
+# credential view's node-admin entry. Empty when the network output is absent.
+variable "password" {
+  type      = string
+  sensitive = true
+  default   = ""
+}
+
 variable "netbird_api_token" {
   type        = string
   sensitive   = true

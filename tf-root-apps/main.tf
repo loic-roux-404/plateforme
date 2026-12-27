@@ -194,3 +194,64 @@ output "supabase_s3" {
   value       = var.enable_supabase ? module.supabase[0].supabase_s3 : null
   sensitive   = true
 }
+
+# Credential view contents. The server is the paas layer's openbao module;
+# its output carries the connection and the entries only that layer knows
+# (CI credentials, Dex client secrets, node admin). The service credentials
+# come from this layer's own modules.
+locals {
+  openbao_oidc_client = try([
+    for client in var.dex_clients : client if client.id == "openbao"
+  ][0], null)
+
+  openbao_service_entries = merge(
+    var.enable_supabase ? {
+      supabase = {
+        url      = "https://supabase.mesh.${var.paas_base_domain}"
+        username = module.supabase[0].supabase_dashboard_username
+        password = module.supabase[0].supabase_dashboard_password
+      }
+    } : {},
+    var.enable_litellm ? {
+      litellm = {
+        url        = module.litellm[0].litellm_url
+        master_key = module.litellm[0].litellm_master_key
+      }
+    } : {},
+    var.enable_windmill ? {
+      windmill = {
+        url               = "https://windmill.mesh.${var.paas_base_domain}"
+        superadmin_secret = random_password.windmill_superadmin[0].result
+      }
+    } : {},
+  )
+}
+
+module "openbao_config" {
+  source = "../tf-modules-services/openbao-config"
+  # the presence bool is not secret (only the connection inside is): a
+  # sensitive count would mark every module output sensitive, ui_url included
+  count = nonsensitive(var.openbao != null) ? 1 : 0
+
+  mesh_host       = "openbao.mesh.${var.paas_base_domain}"
+  ops_group_claim = "${var.github_organization}:${var.github_ops_team}"
+
+  oidc_client = local.openbao_oidc_client != null ? {
+    client_id     = local.openbao_oidc_client.id
+    client_secret = local.openbao_oidc_client.secret
+    issuer        = "https://${var.dex_hostname}"
+  } : null
+
+  # local only: Dex's pebble certificate is not in the OpenBao image's roots,
+  # and the discovery document is fetched when the OIDC method is written
+  oidc_discovery_ca_pem = try(var.openbao.discovery_ca_pem, null)
+
+  entries = merge(try(var.openbao.entries, {}), local.openbao_service_entries)
+}
+
+output "openbao_ui_url" {
+  description = "Credential view (mesh only): sign in with OIDC as an ops team member, read-only"
+  # length(), not var.openbao != null: a sensitive condition would mark the
+  # whole result sensitive and hide the URL from the operator
+  value = length(module.openbao_config) > 0 ? module.openbao_config[0].ui_url : null
+}

@@ -22,19 +22,29 @@ locals {
 
   dex_hostname = "dex.${var.paas_base_domain}"
 
+  # Credential view (OpenBao): mesh-only, ops/ci gate, GitHub login through
+  # Dex. Needs the mesh (the only path to the UI) and Dex (the only IdP).
+  openbao = var.enable_openbao && var.enable_mesh && var.enable_dex
+
   # Admin UIs: NetBird reverse proxy (BYOP pod, NetBird-Only access). One
   # entry per admin Service; the proxy dials it directly over cluster DNS
   # (target_type cluster + direct_upstream). No ingress in the admin path.
   # mesh_wide: any connected mesh peer (built-in All group), no ops/ci
   # membership needed. The app's own login or LiteLLM master key remains the
   # account gate.
-  cluster_admin_services = var.enable_mesh ? {
-    longhorn = { service = "longhorn-frontend", namespace = "longhorn-system", port = 80, mesh_wide = false }
-    windmill = { service = "windmill-app", namespace = "windmill", port = 8000, mesh_wide = true }
-    n8n      = { service = "n8n", namespace = "n8n", port = 5678, mesh_wide = false }
-    supabase = { service = "supabase-supabase-kong", namespace = "supabase", port = 8000, mesh_wide = true }
-    litellm  = { service = "litellm", namespace = "litellm", port = 4000, mesh_wide = true }
-  } : {}
+  cluster_admin_services = var.enable_mesh ? merge(
+    {
+      longhorn = { service = "longhorn-frontend", namespace = "longhorn-system", port = 80, mesh_wide = false }
+      windmill = { service = "windmill-app", namespace = "windmill", port = 8000, mesh_wide = true }
+      n8n      = { service = "n8n", namespace = "n8n", port = 5678, mesh_wide = false }
+      supabase = { service = "supabase-supabase-kong", namespace = "supabase", port = 8000, mesh_wide = true }
+      litellm  = { service = "litellm", namespace = "litellm", port = 4000, mesh_wide = true }
+    },
+    # the credential view holds every operator credential: ops/ci only
+    local.openbao ? {
+      openbao = { service = "openbao", namespace = "openbao", port = 8200, mesh_wide = false }
+    } : {},
+  ) : {}
 
   # Node-hosted upstreams (no cluster Service): the proxy dials the node's
   # flannel.1 address directly — Calico accepts workload->host traffic and
@@ -207,7 +217,7 @@ module "dex" {
   cert_manager_cluster_issuer = module.cert_manager.issuer
   dex_extra_volume_mounts     = module.cert_manager.root_ca_config_map_volume_mounts
   dex_extra_volumes           = module.cert_manager.root_ca_config_map_volume
-  static_clients = [{
+  static_clients = concat([{
     id   = local.ops_team_name
     name = local.ops_team_name
     redirectURIs = [
@@ -246,7 +256,29 @@ module "dex" {
     ]
     secret = random_password.github_apps_client_secret.result
     public = false
-  }]
+    }], local.openbao ? [{
+    # OpenBao credential view: the ops team signs in through Dex (OIDC).
+    # Callback is the UI's OIDC path on the mesh host; localhost:8250 serves
+    # `bao login -method=oidc`. Secret reuses the apps-team password, same as
+    # windmill and supabase.
+    id   = "openbao"
+    name = "openbao"
+    redirectURIs = [
+      "https://openbao.mesh.${var.paas_base_domain}/ui/vault/auth/oidc/oidc/callback",
+      "http://localhost:8250/oidc/callback"
+    ]
+    secret = random_password.github_apps_client_secret.result
+    public = false
+  }] : [])
+}
+
+# Credential view server. The apps layer (openbao-config) fills it: KV mount,
+# read-only policy, OIDC login, one entry per service. The catalog entry above
+# fronts it ops/ci-only; the proxy certificate gains its SAN from the catalog.
+module "openbao" {
+  count     = local.openbao ? 1 : 0
+  source    = "../tf-modules-k8s/openbao"
+  mesh_host = "openbao.${local.mesh_domain}"
 }
 
 resource "kubernetes_cluster_role_binding_v1" "dex_github_cluster_admin" {
@@ -344,17 +376,10 @@ moved {
   to   = module.netbird.module.netbird_proxy
 }
 
-module "github_org_repos_config" {
-  count  = local.github ? 1 : 0
-  source = "../tf-modules-github/repos-config"
-  providers = {
-    github          = github
-    github.ci_extra = github.ci_extra
-  }
-  github_token        = var.github_token
-  github_organization = var.github_organization
-  extra_repositories  = var.netbird_ci_extra_secret_repos
-  repo_secrets = merge(
+# CI credentials published to the org repos, and the github-actions entry of
+# the credential view: one source of truth for both.
+locals {
+  ci_repo_secrets = merge(
     {
       KUBE_CA           = base64encode(var.k3s_config.cluster_ca_certificate)
       S3_ACCESS_KEY     = var.object_storage.access_key
@@ -366,6 +391,19 @@ module "github_org_repos_config" {
       NETBIRD_SETUP_KEY = module.netbird.ci_setup_key
     } : {},
   )
+}
+
+module "github_org_repos_config" {
+  count  = local.github ? 1 : 0
+  source = "../tf-modules-github/repos-config"
+  providers = {
+    github          = github
+    github.ci_extra = github.ci_extra
+  }
+  github_token        = var.github_token
+  github_organization = var.github_organization
+  extra_repositories  = var.netbird_ci_extra_secret_repos
+  repo_secrets        = local.ci_repo_secrets
 
   repo_variables = {
     "${var.repo_variables_prefix}k8s_api_url" = "https://${var.k3s_endpoint}:${var.k3s_port}"
@@ -426,6 +464,27 @@ output "github_ops_team" {
 
 output "enable_mesh" {
   value = var.enable_mesh
+}
+
+# What the apps layer needs to fill the credential view: how to reach the
+# server, plus the entries only this layer knows (CI credentials, Dex client
+# secrets, node admin). null when the view is off — the apps module then has
+# no resources.
+output "openbao" {
+  sensitive = true
+  value = local.openbao ? {
+    address  = module.openbao[0].connection.address
+    username = module.openbao[0].connection.username
+    password = module.openbao[0].connection.password
+    # internal ACME root, local only: OpenBao validates Dex's discovery URL
+    # when the apps layer writes the OIDC method. null on prod (Let's Encrypt).
+    discovery_ca_pem = length(data.http.paas_internal_acme_ca) > 0 ? data.http.paas_internal_acme_ca[0].response_body : null
+    entries = {
+      github-actions = local.ci_repo_secrets
+      dex-clients    = { for c in module.dex[0].dex_clients : c.id => c.secret }
+      node-admin     = { host = var.k3s_endpoint, username = "admin", password = var.password }
+    }
+  } : null
 }
 
 locals {
