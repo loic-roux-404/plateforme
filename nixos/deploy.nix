@@ -68,6 +68,14 @@ with config.paas;
       # NetBird private DNS resolves the mesh-hosted LiteLLM gateway for the
       # node T3 worker; the public resolvers remain upstream.
       config.DisableDNS = false;
+      # Opt THIS device out of lazy connections (NB_LAZY_CONN overrides the
+      # account setting per peer). With lazy mode on, this kernel-WireGuard
+      # peer only ever answered: outbound traffic reached NetBird's lazy
+      # activity socket and no connection was started, so the node reached
+      # neither the mesh proxy nor another peer unless they dialled it first.
+      # A non-lazy peer holds permanent connections to everything its policies
+      # allow, and lazy peers accept them.
+      environment.NB_LAZY_CONN = "off";
       # NetBird's local DNS forwarder needs its internal wt0 ports.
       openInternalFirewall = true;
       # openFirewall (default true) opens UDP 51820 for direct WireGuard peers
@@ -77,6 +85,15 @@ with config.paas;
       };
     };
   };
+
+  # The hardened NetBird client runs as the netbird-wt0 system user and
+  # configures systemd-resolved through polkit (the nixpkgs netbird module
+  # ships that rule when services.resolved is enabled). Without polkit every
+  # attempt was denied: "failed to apply DNS host manager update: set
+  # interface DNS server ...: Permission denied", so mesh names resolved to
+  # the public ingress instead of the proxy and the node's T3 worker could not
+  # reach litellm.mesh.
+  security.polkit.enable = lib.mkIf mesh.enable true;
 
   # the apiserver answers on the mesh (the public list drops 6443 in phase 3)
   networking.firewall.interfaces.wt0.allowedTCPPorts = lib.mkIf mesh.enable [ 6443 ];

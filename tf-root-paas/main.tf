@@ -352,8 +352,12 @@ moved {
 }
 
 module "github_org_repos_config" {
-  count               = local.github ? 1 : 0
-  source              = "../tf-modules-github/repos-config"
+  count  = local.github ? 1 : 0
+  source = "../tf-modules-github/repos-config"
+  providers = {
+    github          = github
+    github.ci_extra = github.ci_extra
+  }
   github_token        = var.github_token
   github_organization = var.github_organization
   extra_repositories  = var.netbird_ci_extra_secret_repos

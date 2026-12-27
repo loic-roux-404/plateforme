@@ -325,8 +325,19 @@ variable "netbird_ci_key_lifetime_hours" {
   }
 }
 
+variable "netbird_ci_extra_secret_owner" {
+  type        = string
+  default     = ""
+  description = "Owner of netbird_ci_extra_secret_repos (a user account, e.g. loic-roux-404). Configures the aliased github provider; empty falls back to github_organization."
+}
+
 variable "netbird_ci_extra_secret_repos" {
   type        = list(string)
   default     = []
-  description = "Repositories outside the GitHub organization (\"owner/name\") that also receive the CI secrets Terraform publishes — NETBIRD_SETUP_KEY, the S3 keys, KUBE_CA, the Dex client. Set the repo hosting terraform-apply.yml here: otherwise its NETBIRD_SETUP_KEY is a hand-set copy that goes stale on every rotation."
+  description = "Bare repository names under netbird_ci_extra_secret_owner that also receive the CI secrets Terraform publishes — NETBIRD_SETUP_KEY, the S3 keys, KUBE_CA, the Dex client. List the repo hosting terraform-apply.yml here: otherwise its NETBIRD_SETUP_KEY is a hand-set copy that goes stale on every rotation."
+
+  validation {
+    condition     = length(var.netbird_ci_extra_secret_repos) == 0 || var.netbird_ci_extra_secret_owner != ""
+    error_message = "netbird_ci_extra_secret_owner is required when netbird_ci_extra_secret_repos is set."
+  }
 }

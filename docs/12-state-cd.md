@@ -123,10 +123,12 @@ Two kinds, on `loic-roux-404/plateforme`:
 
 **Published by Terraform.** `NETBIRD_SETUP_KEY`, `S3_ACCESS_KEY`,
 `S3_SECRET_KEY`, `KUBE_CA` and the Dex client go to every repo in the
-`org-404` organization *and* to every repo listed in
-`netbird_ci_extra_secret_repos`. List this repo there (it is user-owned,
-outside the org): otherwise its `NETBIRD_SETUP_KEY` is a hand-set copy that
-goes stale on every rotation. Each paas apply refreshes them.
+`org-404` organization *and* to the repos in `netbird_ci_extra_secret_repos`
+(bare names) under `netbird_ci_extra_secret_owner`. List this repo there: it
+is user-owned, outside the org, and the github provider takes the owner from
+its configuration, so it is addressed through an aliased provider. Without
+that, its `NETBIRD_SETUP_KEY` is a hand-set copy that goes stale on every
+rotation. Each paas apply refreshes them.
 
 **Manual, one-time** — not Terraform-managed inputs, and they do not rotate:
 

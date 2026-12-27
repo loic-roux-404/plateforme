@@ -48,6 +48,17 @@ provider "github" {
   token = var.github_token != "" ? var.github_token : null
 }
 
+# The repo hosting terraform-apply.yml is user-owned, outside the org. The
+# github provider takes the owner from its configuration ("owner/name" in a
+# repository argument becomes "<owner>/owner/name" and 404s), so publishing
+# the CI secrets there needs this second, aliased provider. Falls back to the
+# org owner when unset, so an unused alias is still a valid configuration.
+provider "github" {
+  alias = "ci_extra"
+  owner = var.netbird_ci_extra_secret_owner != "" ? var.netbird_ci_extra_secret_owner : var.github_organization
+  token = var.github_token != "" ? var.github_token : null
+}
+
 # NetBird CI setup keys. With the mesh on, the token alone creates the key;
 # the GitHub integration only decides whether it is written to the org's repos.
 provider "netbird" {

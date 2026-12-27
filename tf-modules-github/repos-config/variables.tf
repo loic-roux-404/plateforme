@@ -34,13 +34,15 @@ variable "extra_repositories" {
   type        = list(string)
   default     = []
   description = <<-EOT
-    Repositories outside the organization that receive the same secrets and
-    variables, as "owner/name" (e.g. the user-owned repo hosting the
-    terraform-apply workflow). github_token must be able to manage them.
+    Bare repository names under the OTHER owner (the github.ci_extra provider
+    the root passes) that receive the same secrets and variables — e.g. the
+    user-owned repo hosting the terraform-apply workflow. The owner comes from
+    that provider's configuration, never from these names. github_token must
+    be able to manage them.
   EOT
 
   validation {
-    condition     = alltrue([for r in var.extra_repositories : can(regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", r))])
-    error_message = "extra_repositories entries must be full \"owner/name\" references."
+    condition     = alltrue([for r in var.extra_repositories : can(regex("^[A-Za-z0-9_.-]+$", r))])
+    error_message = "extra_repositories entries must be bare repository names (the owner comes from the github.ci_extra provider)."
   }
 }

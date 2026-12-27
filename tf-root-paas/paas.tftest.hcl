@@ -6,6 +6,10 @@ mock_provider "kubernetes" {}
 mock_provider "helm" {}
 mock_provider "random" {}
 mock_provider "github" {}
+# The aliased provider that publishes to the user-owned workflow repo.
+mock_provider "github" {
+  alias = "ci_extra"
+}
 mock_provider "aws" {}
 mock_provider "time" {}
 mock_provider "netbird" {}
@@ -287,7 +291,8 @@ run "github_fanout_survives_sensitive_secrets" {
     netbird_api_token             = "test-token"
     github_token                  = "test-gh-token"
     netbird_ci_key_lifetime_hours = 168
-    netbird_ci_extra_secret_repos = ["loic-roux-404/plateforme"]
+    netbird_ci_extra_secret_owner = "loic-roux-404"
+    netbird_ci_extra_secret_repos = ["plateforme"]
   }
 
   override_data {
@@ -305,13 +310,26 @@ run "github_fanout_survives_sensitive_secrets" {
     error_message = "repo secrets must fan out to cms-hugo with the mesh on (sensitive for_each regression)."
   }
 
-  # The repo hosting terraform-apply.yml is user-owned, outside the org. It
-  # must receive the rotated CI NetBird key from Terraform: a hand-set copy
-  # went stale and locked CI out.
+  # The repo hosting terraform-apply.yml is user-owned, outside the org, so it
+  # is addressed through the aliased provider. It must receive the rotated CI
+  # NetBird key from Terraform: a hand-set copy went stale and locked CI out.
   assert {
-    condition     = contains(module.github_org_repos_config[0].secret_target_keys, "loic-roux-404/plateforme__NETBIRD_SETUP_KEY")
+    condition     = contains(module.github_org_repos_config[0].secret_target_keys, "plateforme__NETBIRD_SETUP_KEY")
     error_message = "NETBIRD_SETUP_KEY must be published to the repo listed in netbird_ci_extra_secret_repos."
   }
+}
+
+run "ci_extra_secret_repos_need_an_owner" {
+  command = plan
+
+  variables {
+    enable_mesh                   = true
+    enable_github_integration     = false
+    netbird_api_token             = "test-token"
+    netbird_ci_extra_secret_repos = ["plateforme"]
+  }
+
+  expect_failures = [var.netbird_ci_extra_secret_repos]
 }
 
 # A CI apply joins the mesh with the CI key before it can run the paas layer
