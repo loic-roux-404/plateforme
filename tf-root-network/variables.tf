@@ -84,6 +84,37 @@ variable "netbird_setup_key" {
   default     = ""
 }
 
+# MCP credentials + git email for the node (nixos/deploy.nix renders them to
+# ~/.config/sops-nix/*.env). Empty default keeps older wrapper env.hcl files
+# working; the node then gets empty values, not a failed sops activation.
+variable "gh_token" {
+  description = "GitHub PAT for the node MCP/gh auth."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "parrallel_api_key" {
+  description = "Parallel API key for the parallel-search MCP (key spelling matches the wrapper yaml)."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "context7_api_key" {
+  description = "Context7 API key for the context7 MCP."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "email" {
+  description = "Git user email rendered into the node git config."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
 variable "enable_mesh" {
   description = "Create a code-managed reusable NetBird setup key for the node (overrides the SOPS netbird_setup_key, which can expire silently)"
   type        = bool

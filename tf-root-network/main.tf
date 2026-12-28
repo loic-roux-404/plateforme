@@ -65,6 +65,12 @@ module "deploy" {
     # the value is the body of an nft set (sops.templates."sshgate.nft", loaded
     # by `nft -f`, which rejects a list that is not comma-separated or is empty)
     sshAllowlist = join(", ", var.ssh_allowlist)
+    # MCP credentials + git email: nixos/deploy.nix declares these sops keys
+    # unconditionally, so they must ALWAYS be present in the node yaml.
+    gh_token          = var.gh_token
+    parrallel_api_key = var.parrallel_api_key
+    context7_api_key  = var.context7_api_key
+    email             = var.email
   }
 }
 

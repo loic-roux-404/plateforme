@@ -25,6 +25,12 @@ locals {
     # paas.user.sshGate is switched on. Both values live in the wrapper's sops file.
     netbird_setup_key = try(local.secret_vars.netbird_setup_key, "")
     ssh_allowlist     = try(local.secret_vars.ssh_allowlist, [])
+    # Node MCP credentials + git email (nixos/deploy.nix renders *.env from
+    # these). try() keeps units working before the keys exist in the yaml.
+    gh_token          = try(local.secret_vars.gh_token, "")
+    parrallel_api_key = try(local.secret_vars.parrallel_api_key, "")
+    context7_api_key  = try(local.secret_vars.context7_api_key, "")
+    email             = try(local.secret_vars.email, "")
     # Plan C phase 3 step 3: the hostname clients dial for the apiserver.
     # Empty = the node address (public). Set it once the mesh DNS record exists:
     # api_endpoint = "kube.mesh.${local.secret_vars.paas_base_domain}"
