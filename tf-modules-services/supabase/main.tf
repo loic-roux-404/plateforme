@@ -487,6 +487,16 @@ output "supabase_publishable_key" {
   sensitive   = true
 }
 
+# Plan-known twin for provider configuration: the effective key above reads
+# back from OpenBao and is unknown while the store entry is being created,
+# which left the supabase REST provider with no apikey ("No API key found").
+# Same value — derived from the raw generators.
+output "supabase_secret_key_seed" {
+  description = "Service key derived from the local generators (plan-known). For provider config only."
+  value       = data.external.supabase_auth_keys_seed.result.secretKey
+  sensitive   = true
+}
+
 output "supabase_secret_key" {
   description = "Server-side API key (sb_secret_...) — bypasses RLS, never ship to a browser"
   value       = data.external.supabase_auth_keys.result.secretKey

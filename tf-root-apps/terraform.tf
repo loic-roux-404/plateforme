@@ -74,12 +74,12 @@ provider "restful" {
   alias    = "supabase"
   base_url = "https://supabase.mesh.${var.paas_base_domain}"
   header = {
-    apikey = var.enable_supabase ? module.supabase[0].supabase_secret_key : ""
+    apikey = var.enable_supabase ? module.supabase[0].supabase_secret_key_seed : ""
   }
   security = {
     http = {
       token = {
-        token  = var.enable_supabase ? module.supabase[0].supabase_secret_key : ""
+        token  = var.enable_supabase ? module.supabase[0].supabase_secret_key_seed : ""
         scheme = "Bearer"
       }
     }
