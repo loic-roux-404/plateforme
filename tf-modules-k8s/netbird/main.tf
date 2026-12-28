@@ -20,14 +20,16 @@ locals {
   # client (an operator desktop), resolved by name like ops_peer_names.
   peer_services = { for name, s in var.admin_services : name => s.peer if s.peer != null }
 
-  # The existing t3 host carries both backends. Longest-prefix routing sends
-  # /pairing/ to the mint page and everything else to T3 Code. No new hostname
-  # or certificate SAN is needed. The UI target strips its matched prefix.
-  # A Proxy Cluster target (direct_upstream) dials the proxy's OWN host network
-  # stack and has no route into the mesh, so it cannot serve a mesh peer; a
-  # peer target goes through the proxy's embedded NetBird client instead, and
-  # needs no access policy (a service reaches its target through the proxy's
-  # own tunnel).
+  # The existing t3/mac hosts carry both backends. Longest-prefix routing
+  # sends /pairing/ to the mint page and everything else to T3 Code. No new
+  # hostname or certificate SAN is needed. The UI target strips its matched
+  # prefix. A Proxy Cluster target (direct_upstream) dials the proxy's OWN
+  # host network stack and has no route into the mesh, so it cannot serve a
+  # mesh peer; a peer target goes through the proxy's embedded NetBird client
+  # instead, and needs no access policy (a service reaches its target through
+  # the proxy's own tunnel). Peer services get the same /pairing/ split as
+  # cluster ones: the mint page runs on the peer itself (each environment
+  # mints its own client codes; the CLI is local to that machine).
   admin_targets = {
     for name, s in var.admin_services : name => concat(
       s.peer == null ? [] : [{
@@ -65,6 +67,17 @@ locals {
         options = {
           direct_upstream = true
         }
+      }],
+      s.peer == null || s.ui_port == null ? [] : [{
+        target_type = "peer"
+        target_id   = try(data.netbird_peer.service_peer[name].id, null)
+        protocol    = "http"
+        port        = s.ui_port
+        enabled     = true
+        path        = "/pairing/"
+        # No path_rewrite: default strips the matched prefix, like the
+        # cluster UI target (the Flask app serves from its root).
+        options = {}
       }]
     )
   }

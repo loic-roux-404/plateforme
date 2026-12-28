@@ -5,8 +5,8 @@ Admin UIs (n8n editor, Supabase Studio, Windmill, Longhorn) and the LiteLLM gate
 Longhorn and n8n additionally require peers in the `ops`/`ci` groups;
 **Windmill, Supabase and LiteLLM accept any connected mesh peer** (built-in
 `All` group). The app's own login or LiteLLM's master key remains the
-account gate. The observability UIs (vmui, VictoriaLogs) are narrower still:
-`ops` only, because they have no login of their own and accept writes and
+account gate. The observability UI (Perses, metrics + logs) is narrower still:
+`ops` only, because it has no login of its own and accepts writes and
 deletes. Public apps keep their own auth on the public ingress; kubectl
 keeps the `wt0` + Dex path; SSH is gated separately (see
 [6. Nix options](6-nix-options.md)); CI access has its own page
@@ -30,8 +30,7 @@ public ingress returns 404 for them: there is no admin Ingress at all.
 | Supabase Studio | `https://supabase.mesh.kube.test/` | any NetBird peer (`All`) + Kong basic auth |
 | LiteLLM gateway | `https://litellm.mesh.kube.test/` | any NetBird peer (`All`) + master key |
 | OpenBao (credentials) | `https://openbao.mesh.kube.test/ui/` | NetBird `ops`/`ci` + Dex OIDC (ops team), read-only |
-| Metrics + dashboards (vmui) | `https://metrics.mesh.kube.test/vmui` | NetBird `ops` only |
-| Logs (VictoriaLogs) | `https://logs.mesh.kube.test/select/vmui` | NetBird `ops` only |
+| Metrics + logs (Perses) | `https://metrics.mesh.kube.test/` | NetBird `ops` only |
 | n8n webhooks/forms | `https://n8n.kube.test/webhook…`, `/form…` | public, n8n's own auth |
 | Supabase API | `https://supabase.kube.test/auth/v1…`, `/rest/v1…` | public, API keys/JWT |
 | Dex (kube login) | `https://dex.kube.test` | public OIDC |
@@ -55,10 +54,9 @@ Same scheme with your Gandi domain (`paas_base_domain`, e.g.
 | Supabase Studio | `https://supabase.mesh.<paas_base_domain>/` | any NetBird peer (`All`) + Kong basic auth |
 | LiteLLM gateway | `https://litellm.mesh.<paas_base_domain>/` | any NetBird peer (`All`) + master key |
 | OpenBao (credentials) | `https://openbao.mesh.<paas_base_domain>/ui/` | NetBird `ops`/`ci` + Dex OIDC (ops team), read-only |
-| Metrics + dashboards (vmui) | `https://metrics.mesh.<paas_base_domain>/vmui` | NetBird `ops` only |
-| Logs (VictoriaLogs) | `https://logs.mesh.<paas_base_domain>/select/vmui` | NetBird `ops` only |
-| T3 Code worker (node) | `https://t3.mesh.<paas_base_domain>/` | any NetBird peer (`All`) by default + t3 pairing (`enable_t3_worker`, `t3_mesh_wide`) |
-| T3 Code worker (desktop) | `https://mac.mesh.<paas_base_domain>/` | NetBird `ops` only (`enable_t3_desktop`, `t3_desktop_peer`); peer target |
+| Metrics + logs (Perses) | `https://metrics.mesh.<paas_base_domain>/` | NetBird `ops` only |
+| T3 Code worker (node) | `https://t3.mesh.<paas_base_domain>/` | any NetBird peer (`All`) by default + t3 pairing (`enable_t3_worker`, `t3_mesh_wide`); `/pairing/` mint page |
+| T3 Code worker (desktop) | `https://mac.mesh.<paas_base_domain>/` | NetBird `ops` only (`enable_t3_desktop`, `t3_desktop_peer`); peer target; `/pairing/` mint page |
 | n8n webhooks/forms | `https://n8n.<paas_base_domain>/webhook…` | public, n8n's own auth |
 | Supabase API | `https://supabase.<paas_base_domain>/auth/v1…` | public, API keys/JWT |
 | Dex (kube login) | `https://dex.<paas_base_domain>` | public OIDC |
@@ -195,61 +193,43 @@ sequenceDiagram
   full trust. `node.mesh.<domain>` is the node's generic mesh name
   (`netbird_dns_record.node`), next to `kube.mesh`. The `/pairing/` path on that
   host is a second target on the same service for the one-time-token mint page.
+  The Mac front carries the same `/pairing/` split (peer target on the Mac's
+  mint port): each environment mints its own client codes locally.
 
 T3 project registration, phone pairing, desktop environment links and the
 shared Claude/LiteLLM stack are documented in
 [9. AI environment](9-ai-environment.md).
 
-## T3 workers: Mac ↔ node, all-peer session sharing
+## T3 workers: Mac ↔ node
 
-Both the Mac and the node run a **headless, CLI-only** T3 server (the desktop
-app is stripped; `serve` opens no browser). The operator drives them from the
-node UI (`t3.mesh`) or a paired phone, not a local Mac UI.
+Both the Mac and the node run a **headless, CLI-only** T3 server, each with
+its own mesh front and `/pairing/` mint page. Drive them from any mesh peer's
+browser; on the Mac itself use loopback.
 
-- **Mac worker** (`nixos-darwin/t3code.nix`): `t3 serve` binds `0.0.0.0`. It must
-  not bind only the NetBird IP: NetBird routes the Mac's *own* mesh IP through
-  the tunnel, so a mesh-IP bind is unreachable from the Mac itself and the local
-  `t3` CLI (which reads `server-runtime.json`) cannot reach its own server.
-  Loopback serves the CLI, the mesh IP serves peers. Caveat: with the macOS
-  firewall off this also listens on the LAN. Claude on the Mac uses the local
-  litellm gateway via `~/.claude/settings.json` (rtk-proxy).
-- **Node worker** (`nixos/t3code.nix`): binds `flannel.1`, fronted by the
-  mesh-wide proxy. Claude uses `litellm.mesh.<domain>` from the unit env.
-- **Mac HTTPS front** (`enable_t3_desktop`, `t3_desktop_peer` in `tf-root-paas`):
-  `mac.mesh.<domain>`, **ops-only**. The Mac is a machine running the NetBird
-  client, so its service uses a **peer target**, routed through the proxy's
-  embedded NetBird client. The `cluster` + `direct_upstream` target every other
-  service uses dials the proxy's *own host network stack* and has no route into
-  the mesh, so it cannot serve a mesh peer. No access policy is needed towards
-  the target: a service reaches it through the proxy's own tunnel. The peer is
-  resolved by machine name at plan time, so a changed mesh IP does not matter.
-  The **node must be in the ops group** (`netbird_ops_peer_names`) to use it: an
-  ops-only service publishes its mesh DNS record and proxy access to its access
-  groups only, so from a peer outside them `mac.mesh` resolves to the public
-  ingress and the proxy answers 403.
-- **Provider models as code**: both declare
-  `providerInstances.claudeAgent = { driver, enabled, config.customModels }`
-  (ids shared from `nixpkgs/claude-code-settings.nix`). `driver` and `enabled`
-  are required: with `config` alone t3's strict parser rejects the whole
-  `settings.json` ("Missing key …claudeAgent.driver") and silently uses defaults.
-  This adds the litellm ids; hiding the bundled Anthropic catalog is separate
-  runtime state (`providerModelPreferences.claudeAgent.hiddenModels`), not nix.
-- **Links are paired by hand, both directions**, with `--access full-access`:
-  `t3 pair` on the target, then `t3 environment link <url> --pairing-code <code>
-  --access full-access` on the source. Mac→node uses `https://t3.mesh.<domain>`;
-  node→Mac uses `https://mac.mesh.<domain>` — t3 refuses plain-http links
-  off-loopback, which is why the Mac needs the HTTPS front. No codes are stored
-  in SOPS or nix, and they expire in minutes. The declarative path
-  (`tf-modules-nix/t3-environments` + `terraform-provider-t3`, inbound
-  allowlist `inbound_ceilings`) reconciles both directions from one config
-  entry over the orchestration API — see
-  [9. AI environment](9-ai-environment.md#declarative-topology-terraform--nix).
-- **No reconnect daemon.** `t3 environment link` needs a fresh pairing code and
-  t3 has no reconnect command, so a periodic re-link cannot work; t3 keeps the
-  links itself (they carry their own credential and expiry) and tracks
-  reachability per link. Re-pair by hand if `t3 environment list` shows a link
-  `unreachable`, `expired` or missing — or apply the t3-environments module
-  (`force_relink = true`), which re-mints and re-links on demand, not on a timer.
+- **From the Mac itself, `mac.mesh` answers `421 Loop Detected`** — the proxy
+  refuses to hairpin a request back to the peer that is the service's target.
+  Use `http://127.0.0.1:3773` (UI, no pairing needed) and
+  `http://127.0.0.1:3774` (pairing page) locally. The mesh fronts are for
+  other devices.
+- **Mac worker** (`nixos-darwin/t3code.nix`): `t3 serve` binds `0.0.0.0:3773`,
+  the pairing page `0.0.0.0:3774` — a mesh-IP-only bind is unreachable from
+  the Mac itself (NetBird routes the own mesh IP through the tunnel). With
+  the macOS firewall off this also listens on the LAN.
+- **Node worker** (`nixos/t3code.nix`): binds `flannel.1` only, fronted by the
+  mesh-wide proxy; the pairing page is a second target on the same service.
+- **Mac HTTPS front** (`enable_t3_desktop`, `t3_desktop_peer`): `mac.mesh`,
+  **ops-only**, a **peer target** through the proxy's embedded NetBird client
+  (a `direct_upstream` target dials the proxy's own host stack and cannot
+  reach a mesh peer). The requesting peer must be in `ops` too: outside it,
+  `mac.mesh` does not resolve to the proxy and the answer is 403.
+- **Links are Terraform-managed**: the wrapper unit `t3/contabo`
+  (`tf-modules-nix/t3-environments` + `terraform-provider-t3`) reconciles both
+  directions, minting and consuming pairing codes inside one apply — see
+  [9. AI environment](9-ai-environment.md#declarative-topology-terraform).
+  Manual fallback: `t3 pair` on the target, `t3 environment link <url>
+  --pairing-code <code>` on the source (HTTPS mesh URL; plain http is
+  refused off-loopback). Re-link expired or unreachable links with
+  `force_relink = true` and a re-apply.
 
 ## What each service is
 
@@ -365,6 +345,7 @@ Troubleshooting, in order of likelihood:
 | `dig` returns the public IP or nothing | plain `dig` bypasses NetBird's scoped DNS on macOS; or daemon down | query the NetBird resolver: `dig @100.94.255.254 +short …`; `sudo netbird up` |
 | curl/browser hangs, `netbird status` not Connected | daemon stopped (reboot) | `sudo netbird up` |
 | 403 from the proxy | peer connected but outside the service's access groups (`ops`/`ci` for longhorn/n8n; windmill/supabase/litellm accept any peer) | add the peer to the group (Terraform for operator machines) |
+| `421 Loop Detected` on `mac.mesh` from the Mac | the requesting peer IS the service's target; the proxy refuses the hairpin | use loopback on the target machine: `http://127.0.0.1:3773` (UI), `:3774` (pairing page) |
 | TLS "unable to get local issuer" locally | keychain trusts a stale pebble CA | re-import the root: `curl -sk https://192.168.2.1:15000/roots/0 > /tmp/pebble-ca.pem && sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain /tmp/pebble-ca.pem` (`trustRoot`, not `trustAsRoot` — the latter is rejected for self-signed certs and leaves the root untrusted; macOS shows a GUI authorization dialog, approve it) |
 | 404 on a mesh host | you are off-mesh (public ingress has no admin Ingress) | join the mesh; 404 off-mesh is the design |
 | 502 from the proxy | the app behind the service is not deployed | apply the apps layer for that app |
@@ -383,10 +364,6 @@ kubectl --context plateforme -n netbird get certificate,secret
 - **Windmill default login**: replace the default superadmin account
   (`admin@windmill.dev` / `changeme`) on first login, so mesh access is
   not the only account gate.
-- **Prod TLS**: the local http-01 trick needs the mesh SANs to resolve
-  publicly for Let's Encrypt. Decide in the prod window: public A
-  records for the mesh names (404 off-mesh, challenge-only ingresses)
-  vs DNS-01 with a Gandi webhook for cert-manager.
 
 Parked stack improvements live in `.agent/plans/plan-mesh-improvements.md`
 (local, not published).

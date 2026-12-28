@@ -242,7 +242,7 @@ run "desktop_is_a_peer_target_not_a_direct_upstream" {
   variables {
     admin_services = {
       longhorn = { host = "longhorn-frontend.longhorn-system.svc.cluster.local", port = 80 }
-      mac      = { peer = "test-mac", port = 3773, access = "ops" }
+      mac      = { peer = "test-mac", port = 3773, ui_port = 3774, access = "ops" }
     }
   }
 
@@ -263,7 +263,7 @@ run "desktop_is_a_peer_target_not_a_direct_upstream" {
     condition = alltrue([
       for k, s in restful_resource.admin_service :
       k != "mac" || (
-        length(s.body.targets) == 1 &&
+        length(s.body.targets) == 2 &&
         s.body.targets[0].target_type == "peer" &&
         s.body.targets[0].target_id == "test-mac-peer" &&
         s.body.targets[0].port == 3773 &&
@@ -272,6 +272,21 @@ run "desktop_is_a_peer_target_not_a_direct_upstream" {
       )
     ])
     error_message = "the desktop must be a peer target resolved to its peer id, routed through the proxy's embedded NetBird client (no direct_upstream)."
+  }
+
+  assert {
+    condition = alltrue([
+      for k, s in restful_resource.admin_service :
+      k != "mac" || (
+        s.body.targets[1].target_type == "peer" &&
+        s.body.targets[1].target_id == "test-mac-peer" &&
+        s.body.targets[1].path == "/pairing/" &&
+        s.body.targets[1].port == 3774 &&
+        !contains(keys(s.body.targets[1].options), "path_rewrite") &&
+        !contains(keys(s.body.targets[1].options), "direct_upstream")
+      )
+    ])
+    error_message = "the desktop /pairing/ route must be a peer target on the mint port with prefix stripping (the page runs on the Mac itself)."
   }
 
   assert {

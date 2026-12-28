@@ -42,6 +42,25 @@ let
     '';
   };
 
+  # Same pairing page as the node (nixos/t3code.nix), minting CLIENT codes
+  # for THIS environment: the page runs the local t3 CLI, and client pairing
+  # tokens have no HTTP mint API (the provider's /api/auth/pairing-token is
+  # peer-link only), so each machine hosts its own page. Fronted at
+  # https://mac.mesh.<domain>/pairing/ (paas: enable_t3_desktop, ui_port).
+  t3PairingUi = pkgs.callPackage ../nixpkgs/t3-pairing-ui.nix { };
+  pairingStart = pkgs.writeShellScript "t3-pairing-ui-start" ''
+    set -euo pipefail
+    # shortcut: 0.0.0.0 also listens on the LAN (macOS firewall is off here);
+    # same bind as t3 serve above — the Mac's own mesh IP routes through the
+    # tunnel, so a mesh-IP bind is unreachable from the machine itself. The
+    # reverse proxy reaches this port on the NetBird IP (peer target).
+    exec ${t3PairingUi}/bin/t3-pairing-ui \
+      --host 0.0.0.0 \
+      --port 3774 \
+      --t3 ${t3code-cli}/bin/t3 \
+      --base-url "https://mac.mesh.${osConfig.paas.mesh.baseDomain}"
+  '';
+
   # launchd agents get no shell env. t3 passes its own environment to the
   # claude children it spawns, so source the sops MCP key files here (same
   # files the shell init sources, home-manager.nix) — otherwise context7 /
@@ -138,6 +157,24 @@ lib.mkIf (osConfig.paas.aiStack.enable or true) {
     };
   };
 
+  # Pairing page agent: only when the wrapper injected the mesh domain
+  # (paas.mesh.baseDomain). Standalone darwin evals (sops-defaults) keep the
+  # default "" and get no page — a base-url of https://mac.mesh. is broken.
+  launchd.agents.t3code-pairing = lib.mkIf (osConfig.paas.mesh.baseDomain != "") {
+    enable = true;
+    config = {
+      ProgramArguments = [ "${pairingStart}" ];
+      WorkingDirectory = config.home.homeDirectory;
+      # The mint subprocess is the t3 CLI (absolute path above); its wrapper
+      # still needs the HM profile bin for the tools it prefixes.
+      EnvironmentVariables.PATH = "/etc/profiles/per-user/${config.home.username}/bin:/run/current-system/sw/bin:/usr/bin:/bin:/usr/sbin:/sbin";
+      RunAtLoad = true;
+      KeepAlive = true;
+      StandardOutPath = "${config.home.homeDirectory}/Library/Logs/T3Code/pairing-stdout";
+      StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/T3Code/pairing-stderr";
+    };
+  };
+
   # launchd opens the log paths before running the job: the directory must
   # already exist when the agent is bootstrapped (litellm.nix pattern).
   home.activation.t3codeLogDir = lib.hm.dag.entryBefore [
@@ -149,5 +186,13 @@ lib.mkIf (osConfig.paas.aiStack.enable or true) {
       && echo "t3code: server restarted" \
       || echo "t3code: kickstart failed; rerun: launchctl kickstart -k gui/\$(/usr/bin/id -u)/org.nix-community.home.t3code" >&2
   '';
+
+  home.activation.t3codePairingRestart = lib.mkIf (osConfig.paas.mesh.baseDomain != "") (
+    lib.hm.dag.entryAfter [ "sops-nix" "setupLaunchAgents" ] ''
+      /bin/launchctl kickstart -k gui/$(/usr/bin/id -u)/org.nix-community.home.t3code-pairing \
+        && echo "t3code-pairing: page restarted" \
+        || echo "t3code-pairing: kickstart failed; rerun: launchctl kickstart -k gui/\$(/usr/bin/id -u)/org.nix-community.home.t3code-pairing" >&2
+    ''
+  );
 
 }

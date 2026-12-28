@@ -189,11 +189,12 @@ in
       default = "";
       description = ''
         The paas base domain (Terraform `paas_base_domain`) on the control host,
-        so darwin modules can name mesh services (`https://t3.mesh.<domain>`).
+        so darwin modules can name mesh services (`https://mac.mesh.<domain>`).
         On the node the domain is the transient sops secret `paasDomain`; on the
-        Mac it is set here (the wrapper injects it). No module reads it yet: the
-        environment links are paired by hand, since `t3 environment link` needs a
-        fresh pairing code and T3 keeps the links itself.
+        Mac it is set here (the wrapper injects it). The Mac pairing page
+        (nixos-darwin/t3code.nix) reads it for its `--base-url`; empty (the
+        standalone-eval default) disables that page. Environment links
+        themselves are Terraform-managed (tf-modules-nix/t3-environments).
       '';
     };
 

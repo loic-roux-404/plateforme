@@ -13,9 +13,10 @@ variable "admin_services" {
     Admin surfaces to front as NetBird-Only reverse-proxy services, keyed by
     subdomain. host/port is the direct upstream (ClusterIP DNS name or the
     node's flannel.1 address); ui_port adds a /pairing/ target with prefix
-    stripping. peer instead targets a machine running the NetBird client (an
-    operator desktop) by peer name, through the proxy's embedded NetBird
-    client; host is then unused. access picks the gate: "all" = built-in All
+    stripping (cluster or peer target alike — the mint page runs on the
+    upstream machine itself). peer instead targets a machine running the
+    NetBird client (an operator desktop) by peer name, through the proxy's
+    embedded NetBird client; host is then unused. access picks the gate: "all" = built-in All
     group (any mesh peer), "ops_ci" = ops + ci groups, "ops" = ops only
     (node-hosted upstreams).
   EOT
