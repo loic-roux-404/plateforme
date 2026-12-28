@@ -1,6 +1,7 @@
 # Claude Code configuration and tools shared by macOS and the NixOS T3 worker.
-# Endpoint URLs, credentials, mutable settings, allow rules and the rtk hook
-# stay platform-specific.
+# Endpoint URLs, credentials, mutable settings and the extra Darwin allow
+# rules stay platform-specific. The rtk hook is shared (rtk ships on both
+# platforms via home-common); the rtk-proxy itself stays Darwin-only.
 {
   inputs,
   pkgs,
@@ -92,6 +93,20 @@ in
 
       includeCoAuthoredBy = false;
 
+      # rtk token-optimizer hook. Declarative equivalent of the JSON that
+      # `rtk init -g --auto-patch` injects into ~/.claude/settings.json.
+      hooks.PreToolUse = [
+        {
+          matcher = "Bash";
+          hooks = [
+            {
+              type = "command";
+              command = "rtk hook claude";
+            }
+          ];
+        }
+      ];
+
       # Activated via plugin-id@marketplace-id. This works everywhere
       # settings.json is read, unlike the --plugin-dir wrapper.
       enabledPlugins = {
@@ -102,6 +117,9 @@ in
 
       permissions = {
         defaultMode = "auto";
+        # Darwin replaces this list wholesale (recursiveUpdate) with its own
+        # superset, which also starts with Bash(rtk:*).
+        allow = [ "Bash(rtk:*)" ];
         deny = [
           # SOPS ciphertext and local tfstate (plaintext secrets inside)
           "Read(./secrets/*.y*ml)"

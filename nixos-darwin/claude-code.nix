@@ -37,20 +37,7 @@ lib.mkIf (osConfig.paas.aiStack.enable or true) {
       # x-api-key.
       apiKeyHelper = "echo litellm-local";
 
-      # rtk token-optimizer hook. Declarative equivalent of the JSON that
-      # `rtk init -g --auto-patch` injects into ~/.claude/settings.json.
-      hooks.PreToolUse = [
-        {
-          matcher = "Bash";
-          hooks = [
-            {
-              type = "command";
-              command = "rtk hook claude";
-            }
-          ];
-        }
-      ];
-
+      # rtk hook lives in the shared settings (claude-code-settings.nix).
       permissions.allow = [
         "Bash(rtk:*)"
         "Bash(git status:*)"

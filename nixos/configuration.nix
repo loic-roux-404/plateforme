@@ -2,6 +2,7 @@
   config,
   lib,
   pkgs,
+  inputs,
   srvosPackages,
   legacyPackages,
   ...
@@ -212,6 +213,10 @@ in
   home-manager.useGlobalPkgs = true;
   home-manager.useUserPackages = true;
   home-manager.users.${config.paas.user.name} = {
+    # Shared with the macOS operator host: bash/.bashrc/.inputrc, git, gpg,
+    # direnv, rtk, common packages. MCP env files come from NixOS sops
+    # templates (nixos/deploy.nix) at the same paths Darwin uses.
+    imports = [ (import ../home-common { inherit inputs; }) ];
     home.homeDirectory = "/home/${config.paas.user.name}";
     xdg.enable = true;
     home.stateVersion = "25.05";
@@ -222,13 +227,6 @@ in
       kubectl = "sudo -E kubectl";
       helm = "sudo -E helm";
       k-ks = "sudo -E kubectl -n kube-system";
-    };
-    programs.bash = {
-      enable = true;
-      historyControl = [
-        "ignoredups"
-        "ignorespace"
-      ];
     };
   };
 

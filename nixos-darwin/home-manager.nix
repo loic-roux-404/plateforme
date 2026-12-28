@@ -21,12 +21,6 @@
 let
   gopath = "${config.home.homeDirectory}/Developer/go";
 
-  agent-lsp = pkgs.callPackage ../nixpkgs/agent-lsp.nix { };
-  claudeCode = import ../nixpkgs/claude-code-settings.nix { inherit inputs pkgs; };
-
-  # Windmill CLI (`wmill`) — not in nixpkgs, packaged from the npm bundle.
-  windmill-cli = pkgs.callPackage ../nixpkgs/windmill-cli.nix { };
-
   shellAliases = {
     gco = "git checkout";
     gcoam = "git add . && git commit --amend && git push --force-with-lease";
@@ -37,16 +31,17 @@ let
     rm = "trash";
     vi = "sudo vim";
   };
-
-  # For our MANPAGER env var
-  # https://github.com/sharkdp/bat/issues/1145
-  manpager = (
-    pkgs.writeShellScriptBin "manpager" ''
-      sh -c 'col -bx | bat -l man -p'
-    ''
-  );
 in
 {
+  # Shared with the NixOS node: bash/.bashrc/.inputrc, git, gpg, direnv, rtk,
+  # the common package set. Platform residuals stay below.
+  imports = [
+    (import ../home-common {
+      inherit inputs unstablePkgs githubUser;
+      userName = currentSystemUser;
+    })
+  ];
+
   #---------------------------------------------------------------------
   # SOPS secrets — age key derived from ~/.ssh/id_ed25519 (same model as
   # nixpkgs/plateforme-secrets/init-sops.sh, but declarative: sops-nix converts the SSH key
@@ -74,88 +69,34 @@ in
   xdg.enable = true;
 
   #---------------------------------------------------------------------
-  # Packages
+  # Packages — macOS-only residuals (shared set lives in home-common)
   #---------------------------------------------------------------------
 
-  # Packages I always want installed. Most packages I install using
-  # per-project flakes sourced with direnv and nix-shell, so this is
-  # not a huge list.
-  home.packages =
-    with pkgs;
-    [
-      bashInteractive
-      zsh
+  home.packages = with pkgs; [
+    zsh
 
-      asciinema
-      bat
-      cachix
-      eza
-      fd
-      gettext
-      gh
-      htop
-      jq
-      yq
-      tree
-      watch
-      nixfmt
-      nix-tree
-      grpcurl
-      coreutils
-      e2fsprogs
-      libvirt
-      qemu
+    e2fsprogs
+    libvirt
+    qemu
 
-      # tools
-      windmill-cli
+    kubectl
+    kubelogin-oidc
+    kubernetes-helm
+    # NetBird peer for the operator machine: `make login` runs `netbird up`.
+    unstablePkgs.netbird
 
-      terraform
+    docker-client
+    docker-credential-helpers
 
-      kubectl
-      kubelogin-oidc
-      kubernetes-helm
-      # NetBird peer for the operator machine: `make login` runs `netbird up`.
-      unstablePkgs.netbird
-
-      pnpm
-
-      docker-client
-      docker-credential-helpers
-
-      gh
-
-      # misc lsp
-      dockerfile-language-server
-      helm-ls
-
-      # Agent tooling
-      agent-lsp
-      terraform-mcp-server
-      unstablePkgs.rtk
-    ]
-    ++ claudeCode.packages;
-
-  home.file."Library/Application Support/rtk/config.toml".text = ''
-    [tracking]
-    enabled = true
-    history_days = 90
-
-    [display]
-    colors = true
-    emoji = true
-    max_width = 120
-
-    [telemetry]
-    enabled = false
-    consent_given = false
-    consent_date = "1970-01-01T00:00:00+00:00"
-  '';
+    # misc lsp
+    dockerfile-language-server
+  ];
 
   # rtk global integration for VS Code Copilot (--copilot) and Claude Code
   # (default agent; refreshes ~/.claude/RTK.md, which is user-writable).
   # --copilot scopes init to Copilot only, so Claude needs its own invocation.
   # To skip telemetry prompt it's ordered after linkGeneration
-  # so the config.toml above is already symlinked when init reads it
+  # so the config.toml (home-common) is already symlinked when init reads it
   home.activation.rtkInit = lib.hm.dag.entryAfter [ "writeBoundary" "linkGeneration" ] ''
 
     if ${unstablePkgs.rtk}/bin/rtk init -g --copilot --auto-patch; then
@@ -169,7 +110,6 @@ in
 
   home.sessionPath = [
     "${gopath}/bin"
-    "$HOME/.local/bin"
   ];
 
   sops.secrets.gh_token = { };
@@ -194,23 +134,14 @@ in
   };
 
   home.sessionVariables = {
-    LANG = "en_US.UTF-8";
-    LC_CTYPE = "en_US.UTF-8";
-    LC_ALL = "en_US.UTF-8";
     EDITOR = "zed --wait";
-    PAGER = "less -FirSwX";
-    MANPAGER = "${manpager}/bin/manpager";
     DOCKER_HOST = "tcp://127.0.0.1:2375";
 
     # See: https://github.com/NixOS/nixpkgs/issues/390751
     DISPLAY = "nixpkgs-390751";
-
-    RTK_TELEMETRY_DISABLED = "1";
   };
 
   home.file = {
-    ".inputrc".source = ./home-manager/.inputrc;
-
     # Global GitHub Copilot instructions (VS Code reads ~/.github/copilot-instructions.md
     # in every project). Sourced from the ponytail repo so it stays in sync on flake update.
     # NOTE: ~/.copilot/copilot-instructions.md is NOT managed here — it is owned by `rtk init -g`.
@@ -221,22 +152,11 @@ in
   # Programs
   #---------------------------------------------------------------------
 
-  programs.gpg.enable = true;
-
-  programs.bash = {
-    enable = true;
-    shellOptions = [ ];
-    historyControl = [
-      "ignoredups"
-      "ignorespace"
-    ];
-    initExtra = (builtins.readFile ./home-manager/.bashrc) + ''
-      # Secrets from sops (rendered at activation, see home-manager.nix)
-      source ${config.sops.templates."gh-token.env".path};
-      source ${config.sops.templates."parallel-api-key.env".path};
-      source ${config.sops.templates."context7-api-key.env".path};
-    '';
-    shellAliases = shellAliases;
+  # bash/git/direnv/gpg base: home-common. macOS-only aliases merge in.
+  programs.bash.shellAliases = {
+    ofinder = "open -a Finder.app";
+    opreview = "open -a preview.app";
+    rm = "trash";
   };
 
   programs.zsh = {
@@ -249,20 +169,6 @@ in
       source ${config.sops.templates."parallel-api-key.env".path};
       source ${config.sops.templates."context7-api-key.env".path};
     '';
-  };
-
-  programs.direnv = {
-    enable = true;
-
-    config = {
-      whitelist = {
-        prefix = [
-          "$HOME/code/go/src/github.com/${githubUser}"
-        ];
-
-        exact = [ "$HOME/.envrc" ];
-      };
-    };
   };
 
   programs.fish = {
@@ -349,34 +255,12 @@ in
     '';
   };
 
-  programs.git = {
-    enable = true;
-    signing = {
-      key = "D48109FA56B4BDCF";
-      signByDefault = true;
-      format = null;
-    };
-    settings = {
-      user.name = currentSystemUser;
-      branch.autosetuprebase = "always";
-      color.ui = true;
-      core.askPass = ""; # needs to be empty to use terminal for ask pass
-      credential.helper = "store"; # want to make this more secure
-      github.user = githubUser;
-      push.default = "tracking";
-      init.defaultBranch = "main";
-      aliases = {
-        cleanup = "!git branch --merged | grep  -v '\\*\\|master\\|develop' | xargs -n 1 -r git branch -d";
-        lg = "log --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(r) %C(bold blue)<%an>%Creset' --abbrev-commit --date=relative";
-        root = "rev-parse --show-toplevel";
-      };
-    };
-    settings = {
-      gpg.program = "${pkgs.gnupg}/bin/gpg2";
-    };
-    includes = [
-      { path = config.sops.templates."git-user-email.inc".path; }
-    ];
+  # Git base config + the user-email.inc include: home-common. Signing is
+  # macOS-only: the private key lives in ~/.gnupg here, not on the node.
+  programs.git.signing = {
+    key = "D48109FA56B4BDCF";
+    signByDefault = true;
+    format = null;
   };
 
   programs.go = {
