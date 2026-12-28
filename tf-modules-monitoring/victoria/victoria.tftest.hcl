@@ -141,6 +141,11 @@ run "first_apply_fixes" {
   }
 
   assert {
+    condition     = yamldecode(helm_release.victoria.values[0]).vlsingle.spec.resources.limits.memory == "1Gi"
+    error_message = "VictoriaLogs OOMKilled five times at 512Mi while the backlog was replayed, and sits near 390Mi afterwards."
+  }
+
+  assert {
     condition = (yamldecode(helm_release.victoria.values[0]).kubeControllerManager.enabled == false &&
       yamldecode(helm_release.victoria.values[0]).kubeScheduler.enabled == false &&
     yamldecode(helm_release.victoria.values[0]).kubeEtcd.enabled == false)

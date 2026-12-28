@@ -156,8 +156,10 @@ which is what VictoriaMetrics adds.
 ## Local environment
 
 The local libvirt VM has ~6 GiB RAM. The stack's memory limits add up to about
-2.7 GiB (requests ~1 GiB) on top of Longhorn, Dex and the rest of the paas
+3.3 GiB (requests ~1 GiB) on top of Longhorn, Dex and the rest of the paas
 layer: check `ssh admin@<node_ip> free -m` before applying, and test apps one
-at a time as usual. vlagent alone gets a 512Mi limit: its first start reads
-every log file from the beginning, and 128Mi OOMKilled it on a node with 12
-days of logs.
+at a time as usual. The two log-side components need the most headroom on a
+first start: vlagent reads every log file from the beginning (512Mi limit;
+128Mi OOMKilled it), and VictoriaLogs absorbs that replay (1Gi limit; 512Mi
+OOMKilled it five times). Steady state on prod: vlagent ~165Mi, VictoriaLogs
+~390Mi, VictoriaMetrics ~280Mi.

@@ -272,7 +272,7 @@ locals {
       spec = {
         resources = {
           requests = { cpu = "25m", memory = "32Mi" }
-          limits   = { memory = "64Mi" }
+          limits   = { memory = "128Mi" } # 43Mi steady on the old 64Mi limit
         }
       }
     }
@@ -285,9 +285,11 @@ locals {
           storageClassName = var.storage_class
           resources        = { requests = { storage = var.logs_storage_size } }
         }
+        # 512Mi OOMKilled it five times while vlagent replayed the log backlog;
+        # it sits at ~390Mi afterwards and grows with the index.
         resources = {
           requests = { cpu = "100m", memory = "256Mi" }
-          limits   = { memory = "512Mi" }
+          limits   = { memory = "1Gi" }
         }
         # Fixed IP: the host's journald uploader cannot resolve cluster DNS.
         # useAsDefault patches the main Service (ports/selector inherited);
