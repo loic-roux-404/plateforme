@@ -6,7 +6,7 @@ the `t3` CLI manages projects, threads and linked environments. No Electron
 desktop application is installed on either macOS or the Contabo worker.
 
 Nix owns the packages, services and declarative settings. The commands below
-match the pinned T3 Code 0.1.6 CLI; check `t3 <command> --help` after a version
+match the pinned T3 Code CLI; check `t3 <command> --help` after a version
 change because the pairing protocol and CLI can change together.
 
 ## Architecture
@@ -14,7 +14,8 @@ change because the pairing protocol and CLI can change together.
 ```mermaid
 flowchart LR
   subgraph mac["macOS control host"]
-    t3mac["T3 serve<br/>127.0.0.1:3773"]
+    t3mac["T3 serve<br/>0.0.0.0:3773"]
+    pairmac["pairing page<br/>0.0.0.0:3774"]
     claude["Claude Code"]
     rtk["rtk-proxy<br/>127.0.0.1:8080"]
     local["LiteLLM<br/>127.0.0.1:4000"]
@@ -24,14 +25,17 @@ flowchart LR
 
   subgraph node["Contabo NixOS worker"]
     t3node["T3 serve<br/>flannel.1:3773"]
+    pairnode["pairing page<br/>flannel.1:3774"]
     nodeclaude["Claude Code"]
     t3node --> nodeclaude
   end
 
-  browser["Desktop browser or CLI"] --> t3mac
-  phone["Phone or remote browser"] --> proxy["NetBird reverse proxy<br/>ops-only"]
-  proxy --> t3node
-  t3mac -. "linked environment" .-> proxy
+  browser["Mac browser or CLI<br/>(loopback)"] --> t3mac
+  phone["Phone or remote browser"] --> proxy["NetBird reverse proxy"]
+  proxy -->|"t3.mesh (All)"| t3node
+  proxy -->|"mac.mesh (ops)"| t3mac
+  proxy -->|"/pairing/"| pairmac
+  proxy -->|"/pairing/"| pairnode
   nodeclaude --> mesh["LiteLLM<br/>litellm.mesh.domain"]
   local --> providers["OpenCode Zen<br/>Z.ai<br/>Alibaba"]
   mesh --> providers
@@ -39,9 +43,9 @@ flowchart LR
 
 | Component | macOS | Contabo worker |
 |---|---|---|
-| T3 listener | `127.0.0.1:3773` | The node's `flannel.1` address, port `3773` |
-| Service owner | home-manager LaunchAgent `org.nix-community.home.t3code` | `systemd --user` service `t3code`, with lingering enabled for `admin` |
-| Remote entry point | Local browser/CLI; optional linked environments | `https://t3.mesh.<paas_base_domain>` through the ops-only NetBird reverse proxy |
+| T3 listener | `0.0.0.0:3773` (loopback for the local CLI, mesh IP for peers); pairing page `:3774` | The node's `flannel.1` address, ports `3773` / `3774` |
+| Service owner | home-manager LaunchAgents `org.nix-community.home.t3code`, `org.nix-community.home.t3code-pairing` | `systemd --user` services `t3code`, `t3-pairing-ui`, with lingering enabled for `admin` |
+| Remote entry point | `https://mac.mesh.<paas_base_domain>` (ops-only peer target); locally `http://127.0.0.1:3773` — `mac.mesh` from the Mac itself answers 421 Loop Detected | `https://t3.mesh.<paas_base_domain>` through the NetBird reverse proxy |
 | Model path | Claude Code → rtk-proxy → local LiteLLM | Claude Code → mesh LiteLLM with its master key |
 | Settings | `nixos-darwin/t3code.nix` and `nixos-darwin/claude-code.nix` | `nixos/t3code.nix` |
 | Shared agent configuration | `nixpkgs/claude-code-settings.nix` | Same file, without the macOS rtk hook or local endpoint |
@@ -103,10 +107,10 @@ copy secrets into a repository, T3 settings, MCP arguments or the Nix store.
 5. `.vscode/mcp.json` configures VS Code agents separately. The global T3/Claude
    MCP entries are declared in `nixpkgs/claude-code-settings.nix`; the node-only
    Playwright entry is in `nixos/t3code.nix`.
-6. Edit Nix, not `~/.t3/userdata/settings.json`. T3 sets
-   `mutableUserSettings = false`, so that file is a read-only store symlink on
-   both hosts. On macOS, Claude's settings file is writable, but declaratively
-   managed keys still win at the next `make bootstrap`.
+6. Edit Nix, not `~/.t3/userdata/settings.json`. The file stays writable
+   (`mutableUserSettings = true`, T3 writes it at runtime), but Nix merges its
+   declared keys over it on every activation — manual edits to those keys do
+   not survive `make bootstrap` / a deploy.
 
 Use an isolated worktree for changes that must not touch the project checkout:
 
@@ -129,13 +133,22 @@ membership alone does not authenticate a browser to T3.
    On Contabo, peer membership is managed by `netbird_ops_peers` in the private
    wrapper's paas `env.hcl`; a hand-added peer is removed by the next apply.
 3. Connect NetBird on the phone.
-4. Open `https://t3.mesh.<paas_base_domain>/pairing/` on the phone (or on a
-   desktop and copy the result to the phone). The small page calls the local
-   T3 CLI on the worker and returns a one-time link valid for five minutes.
-   The existing ops-only NetBird service protects the page; no new hostname,
-   certificate SAN or public admin ingress is added.
+4. Open the pairing page of the environment you want:
+   `https://t3.mesh.<paas_base_domain>/pairing/` (node) or
+   `https://mac.mesh.<paas_base_domain>/pairing/` (Mac). Each page mints on
+   its own machine and returns a one-time link valid for five minutes.
 5. Select **Create pairing link**, then open the generated link on the phone.
-   Afterwards, open `https://t3.mesh.<paas_base_domain>` normally.
+   Afterwards, open that environment's host normally (`t3.mesh` or `mac.mesh`).
+
+One browser can hold pairings to several environments: each mesh host is a
+separate origin, so the sessions accumulate per host. Pair once per
+environment; a second pairing to the same host just replaces that host's
+session. The node UI also reaches the Mac through the Terraform-managed
+peer link, so one node pairing already covers both machines' agents.
+
+**On the Mac itself, skip the mesh front entirely**: `mac.mesh` answers
+`421 Loop Detected` from its own target peer. The local UI needs no pairing
+(`http://127.0.0.1:3773`); the local pairing page is `http://127.0.0.1:3774`.
 
 The page does not log tokens. Use the CLI fallback if it is unavailable:
 
@@ -174,76 +187,50 @@ t3 project add /path/to/project
 A browser on another desktop follows the same NetBird + pairing flow as a
 phone. There is no separate Electron application to install.
 
-### Link the Mac agents to the Contabo environment
+### Link the Mac and Contabo environments
 
-Linking lets agents started in the Mac environment work in the remote
-environment. `linkedEnvironmentsEnabled` is already enabled on both servers.
+Linking lets agents in one environment work in the other.
+`linkedEnvironmentsEnabled` is already on on both servers. The topology is
+Terraform-managed (next section); `paas t3 apply contabo` reconciles both
+directions with no manual codes.
 
-### Pair the desktop with the `paas` CLI
-
-Bootstrap configures only the local host. Pairing is deliberately a separate,
-post-deploy operation: `make bootstrap` never reads cloud state, needs a
-node-provisioned secret, or calls the worker. After cloud, network and paas are
-applied and the local T3 server is running, run this from the private wrapper:
+Manual fallback for a single link:
 
 ```bash
-nix run github:loic-roux-404/plateforme#paas -- t3 pair contabo --label desktop --ttl 5m --access approval-required
+# 1. Mint on the target (prints a QR + URL).
+ssh admin@node.mesh.<paas_base_domain> 't3 pair --label mac-link --ttl 5m'
+# 2. Link on the source, through the HTTPS mesh front (plain http is
+#    refused off-loopback).
+t3 environment link https://t3.mesh.<paas_base_domain> \
+  --pairing-code '<code>' --access approval-required
 t3 environment list --json
 ```
 
-The command checks NetBird first and runs
-`sudo netbird up --disable-auto-connect=false` when needed (SSO may open a
-browser). It then reads the existing cloud/paas state, mints a one-time code
-through SSH, and links the local T3 server without printing the credential.
-Re-running it is safe: an existing mesh URL is skipped. It never applies
-Terraform. Bootstrap does not log into NetBird; the pairing command handles
-that explicitly when needed.
+Access levels: `read-only`, `approval-required`, `auto-accept-edits`, `auto`,
+`full-access`. Select the linked environment in the web UI when starting
+remote work; the `t3 thread` CLI has no `--environment` flag (run it over SSH
+on the worker for pure-CLI remote runs). Unlink with
+`t3 environment unlink <environment-id>` and revoke the connection in the
+remote environment's **Settings → Connections**.
 
-The manual link below remains the fallback.
+### Declarative topology (Terraform)
 
-1. On the worker, mint a pairing code:
+The whole topology — environments, client exposure and bidirectional machine
+links with per-direction access — is declared in
+`tf-modules-nix/t3-environments` and managed by `terraform-provider-t3`
+(`tf-providers/t3`, built by `nix build .#t3-provider`, wired through the
+devShell's `TF_CLI_CONFIG_FILE` dev_overrides). Create mints a one-time
+pairing code on the target over HTTP and links from the source over the
+WebSocket orchestration API; destroy unlinks and ends the session at the
+peer. No SSH, no remote CLI, no codes in state or logs.
 
-   ```bash
-   ssh admin@node.mesh.<paas_base_domain> \
-     't3 pair --label mac-link --ttl 5m'
-   ```
-
-2. On the Mac, link through HTTPS and require approval for remote actions:
-
-   ```bash
-   t3 environment link https://t3.mesh.<paas_base_domain> \
-     --pairing-code '<code>' \
-     --access approval-required
-   t3 environment list --json
-   ```
-
-3. Select the linked environment in the T3 web UI when starting remote work.
-   The pinned `t3 thread` CLI has no `--environment` flag. For a pure-CLI remote
-   run, execute `t3 thread ...` over SSH on the worker instead.
-
-Available link access levels are `read-only`, `approval-required`,
-`auto-accept-edits`, `auto` and `full-access`. Prefer `approval-required` for
-the production worker. Unlink locally with
-`t3 environment unlink <environment-id>` (get the ID from
-`t3 environment list`); revoke the corresponding connection in the remote
-environment's **Settings → Connections** to end its session there too.
-
-Plain HTTP links are accepted only for loopback and supported tailnet
-addresses. Use the NetBird reverse-proxy HTTPS URL for this stack.
-
-### Declarative topology (Terraform provider)
-
-Hand pairing is the quick path for one link. The whole topology —
-environments, client exposure and bidirectional machine links with
-per-direction access — is declared in `tf-modules-nix/t3-environments` and
-managed by `terraform-provider-t3` (`tf-providers/t3`, built by
-`nix build .#t3-provider`, wired through the devShell's
-`TF_CLI_CONFIG_FILE` dev_overrides). Links are native Terraform resources:
-create mints a one-time pairing code on the target over HTTP
-(`POST /api/auth/pairing-token`) and links from the source over the
-WebSocket orchestration RPC (`peerLinks.link`); read refreshes via
-`peerLinks.list`; destroy unlinks and ends the session at the peer. No SSH
-and no remote CLI — both calls use the mesh URLs.
+The same unit manages each server's GitHub source-control token
+(`t3_github_token`, `github_tokens` input): the wrapper's existing `gh_token`
+SOPS secret is written through `server.updateSettings` into the server's
+secret store (reads are redacted, so Terraform checks presence only). This
+needs the `settings:write` scope on both bearer sessions — the node's Nix
+activation reissues its session when the scope is missing; the desktop
+session must be reissued once with the command below.
 
 The topology is the wrapper unit `terragrunt/t3/contabo` (installed by
 `paas init` / `make update`), applied from the desktop:
@@ -253,7 +240,8 @@ The topology is the wrapper unit `terragrunt/t3/contabo` (installed by
 #    the token out of shell history and argv.
 t3 environment name                            # the desktop's T3 environment name
 t3 auth session issue --scope access:read --scope access:write \
-  --scope orchestration:read --ttl 8760h --label terraform --token-only | pbcopy
+  --scope orchestration:read --scope settings:write \
+  --ttl 8760h --label terraform --token-only | pbcopy
 sops secrets/prod.yaml   # add: t3_desktop_token: "<paste>"
                          #      t3_desktop_name:  "<t3 environment name>"
 
@@ -272,46 +260,31 @@ environments and runners cannot reach it. The node→desktop edge needs the
 desktop's mesh front (`mac.mesh.<domain>`, paas layer `enable_t3_desktop`).
 
 - `environments` declares each `t3 serve` worker: `name`, the `url` peers
-  use and `exposure` (`public` = a public hostname such as
-  `t3.mesh.<domain>`, which T3's client labels "Reachable from anywhere";
-  `private` = loopback, LAN or mesh IP). The module verifies the declared
-  exposure against the URL and refuses a mismatch. It opens no firewall and
-  never enables T3 Connect — the NetBird gate stays the access control.
-  `api_url` (optional) is where Terraform talks to a server when it differs
-  from `url`: the desktop unit sets loopback (`http://127.0.0.1:3773`) since
-  it runs on that machine, while `url` stays the address peers use.
-  `tokens` (sensitive) carries the per-machine bearer sessions: the node's
-  from the network layer output `t3_terraform_token` (issued at activation,
-  rotated by re-running the network apply after expiry), the desktop's from
-  wrapper SOPS (`t3_desktop_token`).
-- Environment names are Nix-owned on the node
-  (`userSettings.environmentName = networking.hostName`) and operator-owned
-  on the Mac (set in the T3 UI); the module verifies each link against the
-  declared target name (`expected_label`) instead of setting it.
-- `machine_links` declares links: `source`, `target`, `direction`
-  (`outbound` | `inbound` | `bidirectional`) and independent `outbound_access`
-  / `inbound_access`. Bidirectional is two one-way links (T3 links do not
-  chain), each a separate resource.
-- Reverse-link acceptance is an explicit allowlist, not auto-approval:
-  `inbound_ceilings` maps each receiving environment to the peers (by
-  environment NAME) it accepts and their access ceiling. A peer absent from
-  it, or a grant above the ceiling, fails at plan time. The empty default
-  refuses every inbound link. (Replaces the old `paas.t3.acceptInbound` Nix
-  allowlist: the mint now runs over the target's API, which reads no
-  allowlist of its own.)
-- Idempotent: an unexpired link with the same access is adopted untouched (no
-  code minted); access changes and `force_relink = true` replace the link
-  (unlink + fresh pairing); removing a `machine_links` entry unlinks it and
-  revokes the session on the peer. Re-apply is a no-op. Renew before the
+  use, `exposure` (`public` = a public hostname such as `t3.mesh.<domain>`;
+  `private` = loopback, LAN or mesh IP; verified against the URL), and
+  optional `api_url` where Terraform talks to it (the desktop unit sets
+  loopback since it runs on that machine). It opens no firewall and never
+  enables T3 Connect — the NetBird gate stays the access control.
+- `tokens` (sensitive): per-machine bearer sessions. The node's comes from
+  the network layer output `t3_terraform_token` (issued at Nix activation,
+  reissued automatically on expiry); the desktop's from wrapper SOPS
+  (`t3_desktop_token`, rotate by re-issuing + `t3 auth session revoke`).
+- Environment names are Nix-owned on the node (the hostname) and
+  operator-owned on the Mac (set in the T3 UI); links are verified against
+  the declared target name (`expected_label`), not renamed.
+- `machine_links`: `source`, `target`, `direction`
+  (`outbound` | `inbound` | `bidirectional`) and independent
+  `outbound_access` / `inbound_access`. Bidirectional is two one-way links.
+- `inbound_ceilings` is the receiving side's allowlist: peer environment
+  NAME → maximum access. Absent peer or excess grant fails at plan time;
+  the empty default refuses every inbound link.
+- Idempotent: an unexpired same-access link is adopted untouched; access
+  changes and `force_relink = true` replace it (unlink + fresh pairing);
+  removing an entry unlinks and revokes the peer session. Renew before the
   30-day inactivity expiry with `force_relink = true`.
-- Pairing codes are minted inside one apply, consumed immediately, and never
-  stored in SOPS, nix, the Terraform state or the logs. Bearer sessions ARE
-  long-lived secrets: the Mac's in wrapper SOPS (rotate by re-issuing and
-  revoking the old session, `t3 auth session revoke`); the node's in the
-  network layer state (sensitive output) and a 0600 file on the node —
-  activation reissues automatically when it expires or the file is lost.
-- The wire protocol is internal to T3 (verified against 0.1.17): re-run
-  `tests/t3-provider.sh` after every t3 pin bump.
+- Pairing codes are minted and consumed inside one apply, never stored.
+- The wire protocol is internal to T3: re-run `tests/t3-provider.sh` after
+  every t3 pin bump.
 
 Tests: `tests/t3-provider.sh` (two throwaway `t3 serve` instances, real
 apply / idempotent plan / destroy), the provider's Go unit tests
@@ -362,17 +335,19 @@ make bootstrap
 
 # Restart macOS services when diagnosing a stale process
 launchctl kickstart -k gui/$(id -u)/org.nix-community.home.t3code
+launchctl kickstart -k gui/$(id -u)/org.nix-community.home.t3code-pairing
 launchctl kickstart -k gui/$(id -u)/org.nix-community.home.litellm
 launchctl kickstart -k gui/$(id -u)/org.nix-community.home.rtk-proxy
 
 # macOS logs
 tail -n 50 ~/Library/Logs/T3Code/stderr
+tail -n 50 ~/Library/Logs/T3Code/pairing-stderr
 tail -n 50 ~/Library/Logs/Litellm/stderr
 tail -n 50 ~/Library/Logs/RtkProxy/stderr
 
 # Contabo worker services and logs
 ssh admin@node.mesh.<paas_base_domain> \
-  'systemctl --user is-active t3code playwright-mcp-tunnel; journalctl --user -u t3code -n 50 --no-pager'
+  'systemctl --user is-active t3code t3-pairing-ui playwright-mcp-tunnel; journalctl --user -u t3code -n 50 --no-pager'
 ssh admin@node.mesh.<paas_base_domain> 'systemctl --user restart t3code'
 ```
 
