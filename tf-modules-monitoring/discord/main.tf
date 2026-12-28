@@ -5,6 +5,10 @@
 resource "discord_text_channel" "alerts" {
   server_id = var.server_id
   name      = var.channel_name
+  # The channel lives at the server root (no category). The provider defaults
+  # this to true and its read/update then fails: "Can't sync permissions with
+  # category ... doesn't have a category".
+  sync_perms_with_category = false
 }
 
 resource "discord_webhook" "alerts" {

@@ -16,6 +16,11 @@ run "channel_and_webhook" {
   }
 
   assert {
+    condition     = discord_text_channel.alerts.sync_perms_with_category == false
+    error_message = "Category permission sync stays off: the channel has no category and the provider errors on read otherwise."
+  }
+
+  assert {
     condition     = discord_webhook.alerts.name == "observability"
     error_message = "The webhook carries a Discord-valid name (no clyde/discord substring)."
   }
