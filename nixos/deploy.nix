@@ -42,6 +42,40 @@ with config.paas;
     githubActionsDexClientId = {};
     netbirdSetupKey = lib.mkIf mesh.enable { };
     sshAllowlist = lib.mkIf user.sshGate { };
+
+    # MCP credentials + git email, same keys as the wrapper darwin.yaml.
+    # Rendered to the same paths the Darwin HM sops templates use, so the
+    # shared home-common bash setup and the t3Start wrapper (nixos/t3code.nix)
+    # source them unchanged. Keys must exist in the wrapper env yaml
+    # (prod.yaml / local.yaml) before this deploy runs.
+    gh_token = { owner = user.name; };
+    parrallel_api_key = { owner = user.name; };
+    context7_api_key = { owner = user.name; };
+    email = { owner = user.name; };
+  };
+
+  sops.templates."gh-token.env" = {
+    owner = user.name;
+    path = "/home/${user.name}/.config/sops-nix/gh-token.env";
+    content = "export GITHUB_PERSONAL_ACCESS_TOKEN=${config.sops.placeholder.gh_token}";
+  };
+  sops.templates."parallel-api-key.env" = {
+    owner = user.name;
+    path = "/home/${user.name}/.config/sops-nix/parallel-api-key.env";
+    content = "export PARALLEL_API_KEY='${config.sops.placeholder.parrallel_api_key}'";
+  };
+  sops.templates."context7-api-key.env" = {
+    owner = user.name;
+    path = "/home/${user.name}/.config/sops-nix/context7-api-key.env";
+    content = "export CONTEXT7_API_KEY='${config.sops.placeholder.context7_api_key}'";
+  };
+  sops.templates."git-user-email.inc" = {
+    owner = user.name;
+    path = "/home/${user.name}/.config/git/user-email.inc";
+    content = ''
+      [user]
+      	email = ${config.sops.placeholder.email}
+    '';
   };
 
   services.rke2.configPath = lib.mkForce config.sops.templates."config.yaml".path;
