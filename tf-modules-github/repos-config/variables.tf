@@ -1,11 +1,13 @@
 variable "github_organization" {
-  type    = string
-  default = "org-404"
+  description = "GitHub organization whose repositories receive the secrets/variables."
+  type        = string
+  default     = "org-404"
 }
 
 variable "github_token" {
-  type      = string
-  sensitive = true
+  description = "GitHub API token able to manage repository secrets and variables."
+  type        = string
+  sensitive   = true
 }
 
 variable "repo_secrets" {
@@ -27,7 +29,8 @@ variable "per_repo_variables" {
 }
 
 variable "ignored_repos" {
-  default = [".github", "plateforme", "secrets"]
+  description = "Repository names skipped when publishing secrets/variables."
+  default     = [".github", "plateforme", "secrets"]
 }
 
 variable "extra_repositories" {

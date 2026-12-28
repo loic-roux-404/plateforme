@@ -1,10 +1,12 @@
 variable "dex_namespace" {
-  default = "dex"
+  description = "Namespace Dex runs in (paas layer)."
+  default     = "dex"
 }
 
 variable "k8s_ingress_class" {
-  type    = string
-  default = "nginx"
+  description = "Ingress class for public app ingresses."
+  type        = string
+  default     = "nginx"
 }
 
 variable "dex_clients" {
@@ -21,39 +23,48 @@ variable "dex_clients" {
 }
 
 variable "dex_hostname" {
-  default = "dex.kube.test"
+  description = "Public hostname of Dex (OIDC issuer for app SSO)."
+  default     = "dex.kube.test"
 }
 
 variable "n8n_subdomain" {
-  default = "n8n"
+  description = "Subdomain of the n8n public host."
+  default     = "n8n"
 }
 
 variable "paas_base_domain" {
-  default = "kube.test"
+  description = "Base domain of the platform."
+  default     = "kube.test"
 }
 
 variable "k3s_endpoint" {
-  type = string
+  description = "Apiserver endpoint (host) of the cluster."
+  type        = string
 }
 
 variable "k3s_port" {
-  default = "6443"
+  description = "Apiserver port."
+  default     = "6443"
 }
 
 variable "k3s_node_name" {
-  type = string
+  description = "Name of the node in the cluster."
+  type        = string
 }
 
 variable "github_organization" {
-  default = "org-404"
+  description = "GitHub organization (Dex groups claim, repo integration)."
+  default     = "org-404"
 }
 
 variable "github_apps_team" {
-  default = "apps-team-staging"
+  description = "Apps team slug admitted to the apps workspace."
+  default     = "apps-team-staging"
 }
 
 variable "k3s_config" {
-  sensitive = true
+  description = "Cluster CA and client certificate/key from the network layer (Kubernetes provider auth)."
+  sensitive   = true
   type = object({
     cluster_ca_certificate = string
     client_certificate     = string
@@ -62,15 +73,18 @@ variable "k3s_config" {
 }
 
 variable "cert_manager_cluster_issuer" {
-  type = string
+  description = "cert-manager ClusterIssuer that issues app ingress TLS certificates."
+  type        = string
 }
 
 variable "github_token" {
-  type = string
+  description = "GitHub API token for the apps-layer repo integration."
+  type        = string
 }
 
 variable "github_username" {
-  type = string
+  description = "GitHub username used by the apps-layer integration."
+  type        = string
 }
 
 variable "enable_mesh" {
@@ -165,18 +179,21 @@ variable "enable_n8n" {
 }
 
 variable "enable_mail_relay" {
-  type    = bool
-  default = true
+  description = "Deploy the smtp-relay (Postfix) mail relay."
+  type        = bool
+  default     = true
 }
 
 variable "enable_supabase" {
-  type    = bool
-  default = true
+  description = "Deploy the Supabase backend-as-a-service."
+  type        = bool
+  default     = true
 }
 
 variable "enable_windmill" {
-  type    = bool
-  default = false
+  description = "Deploy Windmill workflow automation."
+  type        = bool
+  default     = false
 }
 
 variable "enable_litellm" {
@@ -202,15 +219,17 @@ variable "opencode_api_key" {
 }
 
 variable "zai_api_key" {
-  type      = string
-  sensitive = true
-  default   = ""
+  description = "Z.ai coding plan API key for the litellm gateway (top-level SOPS env YAML key)."
+  type        = string
+  sensitive   = true
+  default     = ""
 }
 
 variable "alibaba_token_api_key" {
-  type      = string
-  sensitive = true
-  default   = ""
+  description = "Alibaba token plan API key for the litellm gateway (top-level SOPS env YAML key)."
+  type        = string
+  sensitive   = true
+  default     = ""
 }
 
 variable "windmill_enable_extra" {
@@ -226,15 +245,18 @@ variable "storage_class" {
 }
 
 variable "n8n_persistence_size" {
-  default = "128Mi"
+  description = "Size of the n8n data PVC."
+  default     = "128Mi"
 }
 
 variable "n8n_postgres_persistence_size" {
-  default = "512Mi"
+  description = "Size of the n8n PostgreSQL data PVC."
+  default     = "512Mi"
 }
 
 variable "smtp_relay_persistence_size" {
-  default = "128Mi"
+  description = "Size of the Postfix relay queue PVC."
+  default     = "128Mi"
 }
 
 variable "smtp_relay_storage_class" {

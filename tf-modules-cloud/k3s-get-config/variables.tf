@@ -1,8 +1,10 @@
 variable "node_hostname" {
-  type = string
+  description = "SSH host used to reach the node and fetch its kubeconfig."
+  type        = string
 }
 
 variable "ssh_connection" {
+  description = "SSH credentials used to read the kubeconfig off the node."
   type = object({
     user        = string
     public_key  = string
@@ -17,20 +19,24 @@ variable "ssh_connection" {
 }
 
 variable "remote_k3s_config_location" {
-  default = "/etc/rancher/rke2/rke2.yaml"
+  description = "Path of the kubeconfig on the node."
+  default     = "/etc/rancher/rke2/rke2.yaml"
 }
 
 variable "context_cluster_name" {
-  type    = string
-  default = "default"
+  description = "Cluster name to select from the fetched kubeconfig (RKE2 writes 'default')."
+  type        = string
+  default     = "default"
 }
 
 variable "context_user_name" {
-  type    = string
-  default = "default"
+  description = "User name to select from the fetched kubeconfig (RKE2 writes 'default')."
+  type        = string
+  default     = "default"
 }
 
 variable "api_endpoint" {
-  type    = string
-  default = ""
+  description = "Override for the apiserver endpoint output; empty falls back to node_hostname."
+  type        = string
+  default     = ""
 }

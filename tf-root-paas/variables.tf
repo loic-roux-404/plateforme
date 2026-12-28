@@ -1,74 +1,90 @@
 
 variable "paas_base_domain" {
-  default = "kube.test"
+  description = "Base domain of the platform (ingress hosts, mesh zone)."
+  default     = "kube.test"
 }
 
 variable "cert_manager_letsencrypt_env" {
-  default = "local"
+  description = "ACME environment selector: local (pebble), staging or prod."
+  default     = "local"
 }
 
 variable "cert_manager_namespace" {
-  default = "cert-manager"
+  description = "Namespace cert-manager is installed into."
+  default     = "cert-manager"
 }
 
 variable "cert_manager_email" {
-  type    = string
-  default = ""
+  description = "Email for the Let's Encrypt ACME account."
+  type        = string
+  default     = ""
 }
 
 variable "dex_namespace" {
-  default = "dex"
+  description = "Namespace Dex is installed into."
+  default     = "dex"
 }
 
 variable "github_token" {
-  sensitive = true
-  type      = string
+  description = "GitHub API token for the org integration; empty when enable_github_integration is false (local)."
+  sensitive   = true
+  type        = string
   # empty when enable_github_integration = false (local)
   default = ""
 }
 
 variable "github_client_id" {
-  type    = string
-  default = ""
+  description = "GitHub OAuth app client id for the Dex GitHub connector."
+  type        = string
+  default     = ""
 }
 
 variable "github_client_secret" {
-  type    = string
-  default = ""
+  description = "GitHub OAuth app client secret for the Dex GitHub connector."
+  type        = string
+  default     = ""
 }
 
 variable "github_action_client_id" {
-  default = "apps-github-actions-staging"
+  description = "Dex static client id used by GitHub Actions (token exchange)."
+  default     = "apps-github-actions-staging"
 }
 
 variable "github_organization" {
-  type    = string
-  default = "org-404"
+  description = "GitHub organization managed by the integration."
+  type        = string
+  default     = "org-404"
 }
 
 variable "github_team" {
-  type    = string
-  default = "ops-team-staging"
+  description = "Ops team slug admitted by Dex and mapped to the ops group."
+  type        = string
+  default     = "ops-team-staging"
 }
 
 variable "github_apps_team" {
-  default = "apps-team-staging"
+  description = "Apps team slug admitted by Dex (apps workspace)."
+  default     = "apps-team-staging"
 }
 
 variable "repo_variables_prefix" {
-  default = "staging_"
+  description = "Prefix for published repo variable names (separates staging/prod)."
+  default     = "staging_"
 }
 
 variable "k3s_endpoint" {
-  type = string
+  description = "Apiserver endpoint (host) of the cluster."
+  type        = string
 }
 
 variable "k3s_port" {
-  default = "6443"
+  description = "Apiserver port."
+  default     = "6443"
 }
 
 variable "k3s_node_name" {
-  type = string
+  description = "Name of the node in the cluster."
+  type        = string
 }
 
 variable "node_hostname" {
@@ -118,7 +134,8 @@ variable "node_pod_ip" {
 }
 
 variable "k3s_config" {
-  sensitive = true
+  description = "Cluster CA and client certificate/key from the network layer (Kubernetes provider auth)."
+  sensitive   = true
   type = object({
     cluster_ca_certificate = string
     client_certificate     = string
@@ -156,6 +173,7 @@ variable "letsencrypt_envs_ca_certs" {
 }
 
 variable "services_subdomains" {
+  description = "Subdomains reserved for platform services (DNS/ingress)."
   default = [
     "n8n",
     "grafana",

@@ -1,11 +1,14 @@
 variable "machine" {
+  description = "Node identity from the cloud layer: hostname, id and IP."
   type = object({
     node_hostname = string
     node_id       = string
-  node_ip = string })
+    node_ip       = string
+  })
 }
 
 variable "object_storage" {
+  description = "S3-compatible object storage credentials (Contabo prod, MinIO local) for Longhorn backups."
   type = object({
     access_key = string
     secret_key = string
@@ -16,30 +19,36 @@ variable "object_storage" {
 }
 
 variable "github_team" {
-  type    = string
-  default = "ops-team-staging"
+  description = "Ops team slug admitted by Dex (GitHub org/team login)."
+  type        = string
+  default     = "ops-team-staging"
 }
 
 variable "github_action_client_id" {
-  default = "apps-github-actions-staging"
+  description = "Dex static client id used by GitHub Actions (token exchange)."
+  default     = "apps-github-actions-staging"
 }
 
 variable "gandi_token" {
-  type     = string
-  nullable = true
+  description = "Gandi API token for the DNS module."
+  type        = string
+  nullable    = true
 }
 
 variable "paas_base_domain" {
-  type    = string
-  default = "kube.test"
+  description = "Base domain of the platform (ingress hosts, mesh zone)."
+  type        = string
+  default     = "kube.test"
 }
 
 variable "additional_domains" {
-  type    = list(string)
-  default = []
+  description = "Extra DNS names pointed at the node."
+  type        = list(string)
+  default     = []
 }
 
 variable "ssh_connection" {
+  description = "SSH credentials used to deploy NixOS and fetch the kubeconfig."
   type = object({
     user        = string
     public_key  = string
@@ -54,21 +63,25 @@ variable "ssh_connection" {
 }
 
 variable "nix_flake" {
-  type = string
+  description = "Flake URI of the NixOS configuration to deploy (e.g. .#deploy-contabo)."
+  type        = string
 }
 
 variable "nix_flake_reset" {
-  type = string
+  description = "Flake URI of the reset/bootstrap NixOS configuration."
+  type        = string
 }
 
 variable "remote_k3s_config_location" {
-  default = "/etc/rancher/rke2/rke2.yaml"
+  description = "Path of the kubeconfig on the node."
+  default     = "/etc/rancher/rke2/rke2.yaml"
 }
 
 variable "netbird_setup_key" {
-  type      = string
-  sensitive = true
-  default   = ""
+  description = "SOPS-provided NetBird setup key for the node; overridden by the code-managed key when enable_mesh is true."
+  type        = string
+  sensitive   = true
+  default     = ""
 }
 
 variable "enable_mesh" {
@@ -85,12 +98,14 @@ variable "netbird_api_token" {
 }
 
 variable "ssh_allowlist" {
-  type    = list(string)
-  default = []
+  description = "Source addresses allowed through the node's SSH gate (SOPS sshAllowlist)."
+  type        = list(string)
+  default     = []
 }
 
 variable "api_endpoint" {
-  type    = string
-  default = ""
+  description = "Override for the apiserver endpoint (empty falls back to the node hostname)."
+  type        = string
+  default     = ""
 }
 

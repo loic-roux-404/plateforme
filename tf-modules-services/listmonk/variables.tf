@@ -5,15 +5,18 @@ variable "namespace" {
 }
 
 variable "domain" {
-  type = string
+  description = "Public hostname of the Listmonk UI."
+  type        = string
 }
 
 variable "cert_manager_cluster_issuer" {
-  type = string
+  description = "cert-manager ClusterIssuer that issues the ingress TLS certificate."
+  type        = string
 }
 
 variable "k8s_ingress_class" {
-  default = "nginx"
+  description = "Ingress class for the Listmonk ingress."
+  default     = "nginx"
 }
 
 variable "chart_version" {

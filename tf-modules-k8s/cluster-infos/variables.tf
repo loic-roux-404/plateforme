@@ -1,3 +1,4 @@
 variable "label_selector" {
-  default = "rke2-ingress-nginx"
+  description = "Instance label of the ingress-nginx release; the module reads its pod's hostIP as the ingress controller IP."
+  default     = "rke2-ingress-nginx"
 }

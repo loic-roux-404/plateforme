@@ -1,23 +1,28 @@
 
 variable "node_address" {
-  type = string
+  description = "SSH target host (IP or hostname) of the node to deploy."
+  type        = string
 }
 
 variable "node_id" {
-  type = string
+  description = "Node identifier (hostname); names the generated host-key/secrets files and the deploy change trigger."
+  type        = string
 }
 
 variable "config" {
-  type    = map(string)
-  default = {}
+  description = "Extra key/values merged into the module's config output (passthrough)."
+  type        = map(string)
+  default     = {}
 }
 
 variable "k3s_server_addr" {
-  type    = string
-  default = null
+  description = "Reserved: RKE2 server address override (not referenced by the module)."
+  type        = string
+  default     = null
 }
 
 variable "ssh_connection" {
+  description = "SSH credentials used to upload secrets and run nixos-rebuild on the node."
   type = object({
     public_key  = string
     private_key = string
@@ -27,19 +32,22 @@ variable "ssh_connection" {
 }
 
 variable "nix_ssh_options" {
-  type    = string
-  default = "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+  description = "SSH options exported as NIX_SSH_OPTS for nixos-rebuild."
+  type        = string
+  default     = "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
 }
 
 variable "nix_rebuild_arguments" {
-  type    = list(string)
-  default = ["--sudo"]
+  description = "Extra arguments appended to the nixos-rebuild command."
+  type        = list(string)
+  default     = ["--sudo"]
 }
 
 variable "nixos_transient_secrets" {
-  type      = map(string)
-  default   = {}
-  sensitive = true
+  description = "Runtime secrets merged into the node's secrets.yaml (SOPS-encrypted upload), alongside the generated host key."
+  type        = map(string)
+  default     = {}
+  sensitive   = true
 }
 
 variable "nix_flake" {
@@ -81,7 +89,8 @@ variable "nix_flake" {
 }
 
 variable "nix_flake_reset" {
-  type     = string
-  default  = null
-  nullable = true
+  description = "Optional flake URI of the reset (bootstrap) NixOS configuration; when set, a reset deploy resource is created."
+  type        = string
+  default     = null
+  nullable    = true
 }

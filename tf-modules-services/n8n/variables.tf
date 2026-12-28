@@ -1,5 +1,6 @@
 variable "n8n_hostname" {
-  type = string
+  description = "Public hostname of the n8n webhook/editor ingress."
+  type        = string
 }
 
 variable "n8n_version" {
@@ -9,7 +10,8 @@ variable "n8n_version" {
 }
 
 variable "cert_manager_cluster_issuer" {
-  type = string
+  description = "cert-manager ClusterIssuer that issues the ingress TLS certificate."
+  type        = string
 }
 
 variable "mesh_host" {
@@ -29,8 +31,9 @@ variable "public_paths" {
 }
 
 variable "k8s_ingress_class" {
-  type    = string
-  default = "nginx"
+  description = "Ingress class for the n8n ingress."
+  type        = string
+  default     = "nginx"
 }
 
 variable "n8n_resources" {
@@ -53,17 +56,21 @@ variable "n8n_resources" {
 }
 
 variable "storage_class" {
-  default = "local-path"
+  description = "StorageClass for the n8n, PostgreSQL and Valkey PVCs."
+  default     = "local-path"
 }
 
 variable "n8n_persistence_size" {
-  default = "128Mi"
+  description = "Size of the n8n data PVC."
+  default     = "128Mi"
 }
 
 variable "postgres_persistence_size" {
-  default = "512Mi"
+  description = "Size of the embedded PostgreSQL data PVC."
+  default     = "512Mi"
 }
 
 variable "valkey_persistence_size" {
-  default = "256Mi"
+  description = "Size of the embedded Valkey data PVC."
+  default     = "256Mi"
 }

@@ -1,5 +1,6 @@
 variable "dex_namespace" {
-  default = "dex"
+  description = "Namespace Dex is installed into."
+  default     = "dex"
 }
 
 variable "dex_hostname" {
@@ -18,6 +19,7 @@ variable "github_client_secret" {
 }
 
 variable "static_clients" {
+  description = "Dex static OIDC clients (id, redirectURIs, name, secret, public) rendered into the Dex config."
   type = list(object({
     id           = string
     redirectURIs = list(string)
@@ -49,6 +51,7 @@ variable "cert_manager_cluster_issuer" {
 }
 
 variable "dex_extra_volume_mounts" {
+  description = "Extra volumeMounts for the Dex container (paired with dex_extra_volumes)."
   type = list(object({
     name      = string
     mountPath = string
@@ -57,6 +60,7 @@ variable "dex_extra_volume_mounts" {
 }
 
 variable "dex_extra_volumes" {
+  description = "Extra configMap-backed volumes for the Dex pod (paired with dex_extra_volume_mounts)."
   type = list(object({
     name = string
     configMap = object({

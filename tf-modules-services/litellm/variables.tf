@@ -23,9 +23,10 @@ variable "registry_username" {
 }
 
 variable "registry_password" {
-  type      = string
-  sensitive = true
-  default   = ""
+  description = "GHCR pull password/token paired with registry_username."
+  type        = string
+  sensitive   = true
+  default     = ""
 }
 
 variable "opencode_api_key" {

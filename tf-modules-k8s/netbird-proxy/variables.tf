@@ -38,6 +38,7 @@ variable "issuer_name" {
 }
 
 variable "namespace" {
-  type    = string
-  default = "netbird"
+  description = "Namespace of the NetBird reverse-proxy pod."
+  type        = string
+  default     = "netbird"
 }

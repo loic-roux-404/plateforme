@@ -1,5 +1,6 @@
 variable "chart_version" {
-  default = "4.0.367"
+  description = "Windmill Helm chart version."
+  default     = "4.0.367"
 }
 
 variable "mesh_host" {
@@ -13,11 +14,13 @@ variable "mesh_host" {
 }
 
 variable "storage_class" {
-  default = "local-path"
+  description = "StorageClass for the Windmill and embedded PostgreSQL PVCs."
+  default     = "local-path"
 }
 
 variable "postgres_persistence_size" {
-  default = "512Mi"
+  description = "Size of the embedded PostgreSQL data PVC."
+  default     = "512Mi"
 }
 
 variable "enable_extra" {

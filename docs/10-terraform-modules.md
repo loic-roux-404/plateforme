@@ -12,89 +12,9 @@ nix shell nixpkgs#terraform-docs nixpkgs#python3 -c python3 scripts/generate-ter
 nix shell nixpkgs#terraform-docs nixpkgs#python3 -c python3 scripts/generate-terraform-modules-docs.py --check
 ```
 
-## Architecture
-
-Arrows are actual `module` block `source` references in composition roots and leaf modules.
-The cloud layer has no `tf-root-cloud`: Terragrunt instantiates its modules directly.
-
-```mermaid
-flowchart TD
-  subgraph layer_cloud["Layer 1 - cloud"]
-    n14["tf-modules-cloud/contabo"]
-    n15["tf-modules-cloud/contabo-s3"]
-    n16["tf-modules-cloud/gandi"]
-    n17["tf-modules-cloud/k3s-get-config"]
-    n18["tf-modules-cloud/libvirt"]
-    n19["tf-modules-cloud/tailscale"]
-    n20["tf-modules-cloud/tailscale/destroy"]
-  end
-  subgraph layer_network["Layer 2 - network"]
-    n21["tf-modules-nix/deploy"]
-    n22["tf-modules-nix/t3-environments"]
-    n23["tf-root-network"]
-  end
-  subgraph layer_paas["Layer 3 - paas"]
-    n24["tf-modules-github/repos-config"]
-    n25["tf-modules-github/team"]
-    n26["tf-modules-k8s/cert-manager"]
-    n27["tf-modules-k8s/ci-rbac"]
-    n28["tf-modules-k8s/cluster-infos"]
-    n29["tf-modules-k8s/dex"]
-    n30["tf-modules-k8s/internal-ca"]
-    n31["tf-modules-k8s/longhorn"]
-    n32["tf-modules-k8s/metrics-server"]
-    n33["tf-modules-k8s/netbird"]
-    n34["tf-modules-k8s/netbird-proxy"]
-    n35["tf-modules-k8s/openbao"]
-    n36["tf-root-paas"]
-  end
-  subgraph layer_apps["Layer 4 - apps"]
-    n0["tf-modules-monitoring/victoria"]
-    n1["tf-modules-services/listmonk"]
-    n2["tf-modules-services/litellm"]
-    n3["tf-modules-services/mongodb"]
-    n4["tf-modules-services/n8n"]
-    n5["tf-modules-services/openbao-config"]
-    n6["tf-modules-services/playwright-mcp"]
-    n7["tf-modules-services/postgres"]
-    n8["tf-modules-services/smtp-relay"]
-    n9["tf-modules-services/supabase"]
-    n10["tf-modules-services/supabase-config"]
-    n11["tf-modules-services/valkey"]
-    n12["tf-modules-services/windmill"]
-    n13["tf-root-apps"]
-  end
-  n33 -->|netbird_proxy| n34
-  n1 -->|gotrue_postgres| n7
-  n4 -->|n8n_postgres| n7
-  n4 -->|valkey| n11
-  n12 -->|windmill_postgres| n7
-  n23 -->|deploy| n21
-  n23 -->|gandi_domain| n16
-  n23 -->|k3s_get_config| n17
-  n36 -->|cert_manager| n26
-  n36 -->|ci_rbac| n27
-  n36 -->|cluster_infos| n28
-  n36 -->|contabo_s3| n15
-  n36 -->|contabo_s3_longhorn| n15
-  n36 -->|dex| n29
-  n36 -->|github_apps| n25
-  n36 -->|github_ops| n25
-  n36 -->|github_org_repos_config| n24
-  n36 -->|internal_ca| n30
-  n36 -->|longhorn| n31
-  n36 -->|monitoring| n0
-  n36 -->|netbird| n33
-  n36 -->|openbao| n35
-  n13 -->|litellm| n2
-  n13 -->|mail-relay| n8
-  n13 -->|n8n| n4
-  n13 -->|openbao_config| n5
-  n13 -->|playwright_mcp| n6
-  n13 -->|supabase| n9
-  n13 -->|supabase_config| n10
-  n13 -->|windmill| n12
-```
+Each layer section starts with its dependency diagram. Arrows are actual `module` block
+`source` references in composition roots and leaf modules; a module owned by another
+layer appears as a plain node.
 
 ## Empty placeholder modules
 
@@ -105,26 +25,26 @@ These directories contain no non-empty Terraform module. They have no options to
 | <code>tf-modules-monitoring/grafana</code> | Only zero-byte Terraform files; no inputs declared. |
 | <code>tf-modules-monitoring/loki</code> | Only zero-byte Terraform files; no inputs declared. |
 
-## Leaf module inputs
+## Layer 1 - cloud
 
-### `tf-modules-cloud`
+The cloud layer has no `tf-root-cloud`: Terragrunt instantiates its modules directly.
 
-#### `tf-modules-cloud/contabo`
+### `tf-modules-cloud/contabo`
 
 Declared inputs: **8**.
 
 | Name | Description | Type | Required | Default | Sensitive |
 |---|---|---|---|---|---|
-| <code>contabo_credentials</code> | _No description provided._ | <code>object({<br>    oauth2_client_id     = string<br>    oauth2_client_secret = string<br>    oauth2_user          = string<br>    oauth2_pass          = string<br>  })</code> | Yes | &mdash; | Yes |
-| <code>contabo_instance</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>image_url_format</code> | _No description provided._ | <code>string</code> | No | <code>"https://github.com/loic-roux-404/plateforme/releases/download/nixos-%s/nixos.qcow2"</code> | No |
-| <code>image_version</code> | _No description provided._ | <code>string</code> | No | <code>"stable"</code> | No |
-| <code>node_hostname</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>object_storage</code> | _No description provided._ | <code>object({<br>    access_key = string<br>    secret_key = string<br>  })</code> | Yes | &mdash; | Yes |
-| <code>object_storage_id</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>ssh_connection</code> | _No description provided._ | <code>object({<br>    user        = string<br>    public_key  = string<br>    private_key = string<br>  })</code> | No | [Structured value](#tf-modules-cloud-contabo-ssh_connection-default) | Yes |
+| <code>contabo_credentials</code> | Contabo API OAuth2 credentials (client id/secret plus customer user/password) for the contabo provider. | <code>object({<br>    oauth2_client_id     = string<br>    oauth2_client_secret = string<br>    oauth2_user          = string<br>    oauth2_pass          = string<br>  })</code> | Yes | &mdash; | Yes |
+| <code>contabo_instance</code> | Contabo VPS instance ID (from `cntb get instances`). The module re-images this existing instance. | <code>string</code> | Yes | &mdash; | No |
+| <code>image_url_format</code> | printf-style URL template for the NixOS qcow2 release asset; %s is replaced by image_version. | <code>string</code> | No | <code>"https://github.com/loic-roux-404/plateforme/releases/download/nixos-%s/nixos.qcow2"</code> | No |
+| <code>image_version</code> | NixOS image release tag; substituted into image_url_format and used as the uploaded image version. | <code>string</code> | No | <code>"stable"</code> | No |
+| <code>node_hostname</code> | OS hostname / display name set on the Contabo instance. | <code>string</code> | Yes | &mdash; | No |
+| <code>object_storage</code> | S3 credentials (access_key/secret_key) for the Contabo object storage, merged with the API's s3_url. | <code>object({<br>    access_key = string<br>    secret_key = string<br>  })</code> | Yes | &mdash; | Yes |
+| <code>object_storage_id</code> | Contabo object storage subscription ID; its S3 endpoint is read from the Contabo API. | <code>string</code> | Yes | &mdash; | No |
+| <code>ssh_connection</code> | SSH access to the re-imaged node: user plus public/private key paths. | <code>object({<br>    user        = string<br>    public_key  = string<br>    private_key = string<br>  })</code> | No | [Structured value](#tf-modules-cloud-contabo-ssh_connection-default) | Yes |
 
-##### Structured and multiline defaults
+#### Structured and multiline defaults
 
 <a id="tf-modules-cloud-contabo-ssh_connection-default"></a>
 
@@ -138,7 +58,7 @@ Declared inputs: **8**.
 }
 ```
 
-#### `tf-modules-cloud/contabo-s3`
+### `tf-modules-cloud/contabo-s3`
 
 Declared inputs: **3**.
 
@@ -148,30 +68,30 @@ Declared inputs: **3**.
 | <code>force_destroy</code> | Allow bucket deletion even when it contains objects | <code>bool</code> | No | <code>false</code> | No |
 | <code>tags</code> | Tags applied to the bucket | <code>map(string)</code> | No | <code>{}</code> | No |
 
-#### `tf-modules-cloud/gandi`
+### `tf-modules-cloud/gandi`
 
 Declared inputs: **3**.
 
 | Name | Description | Type | Required | Default | Sensitive |
 |---|---|---|---|---|---|
-| <code>domain</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>gandi_token</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>target_ip</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
+| <code>domain</code> | DNS zone managed at Gandi (the paas base domain). | <code>string</code> | Yes | &mdash; | No |
+| <code>gandi_token</code> | Gandi API personal access token (LiveDNS scope). | <code>string</code> | Yes | &mdash; | No |
+| <code>target_ip</code> | Public IP the domain's A records point to (the node). | <code>string</code> | Yes | &mdash; | No |
 
-#### `tf-modules-cloud/k3s-get-config`
+### `tf-modules-cloud/k3s-get-config`
 
 Declared inputs: **6**.
 
 | Name | Description | Type | Required | Default | Sensitive |
 |---|---|---|---|---|---|
-| <code>api_endpoint</code> | _No description provided._ | <code>string</code> | No | <code>""</code> | No |
-| <code>context_cluster_name</code> | _No description provided._ | <code>string</code> | No | <code>"default"</code> | No |
-| <code>context_user_name</code> | _No description provided._ | <code>string</code> | No | <code>"default"</code> | No |
-| <code>node_hostname</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>remote_k3s_config_location</code> | _No description provided._ | <code>string</code> | No | <code>"/etc/rancher/rke2/rke2.yaml"</code> | No |
-| <code>ssh_connection</code> | _No description provided._ | <code>object({<br>    user        = string<br>    public_key  = string<br>    private_key = string<br>  })</code> | No | [Structured value](#tf-modules-cloud-k3s-get-config-ssh_connection-default) | Yes |
+| <code>api_endpoint</code> | Override for the apiserver endpoint output; empty falls back to node_hostname. | <code>string</code> | No | <code>""</code> | No |
+| <code>context_cluster_name</code> | Cluster name to select from the fetched kubeconfig (RKE2 writes 'default'). | <code>string</code> | No | <code>"default"</code> | No |
+| <code>context_user_name</code> | User name to select from the fetched kubeconfig (RKE2 writes 'default'). | <code>string</code> | No | <code>"default"</code> | No |
+| <code>node_hostname</code> | SSH host used to reach the node and fetch its kubeconfig. | <code>string</code> | Yes | &mdash; | No |
+| <code>remote_k3s_config_location</code> | Path of the kubeconfig on the node. | <code>string</code> | No | <code>"/etc/rancher/rke2/rke2.yaml"</code> | No |
+| <code>ssh_connection</code> | SSH credentials used to read the kubeconfig off the node. | <code>object({<br>    user        = string<br>    public_key  = string<br>    private_key = string<br>  })</code> | No | [Structured value](#tf-modules-cloud-k3s-get-config-ssh_connection-default) | Yes |
 
-##### Structured and multiline defaults
+#### Structured and multiline defaults
 
 <a id="tf-modules-cloud-k3s-get-config-ssh_connection-default"></a>
 
@@ -185,23 +105,23 @@ Declared inputs: **6**.
 }
 ```
 
-#### `tf-modules-cloud/libvirt`
+### `tf-modules-cloud/libvirt`
 
 Declared inputs: **9**.
 
 | Name | Description | Type | Required | Default | Sensitive |
 |---|---|---|---|---|---|
-| <code>arch</code> | _No description provided._ | <code>string</code> | No | <code>"x86_64"</code> | No |
-| <code>darwin</code> | _No description provided._ | <code>bool</code> | No | <code>true</code> | No |
+| <code>arch</code> | Guest CPU architecture (x86_64 or aarch64); selects custom vs host-passthrough CPU mode. | <code>string</code> | No | <code>"x86_64"</code> | No |
+| <code>darwin</code> | Running on a macOS host: adds the QEMU command-line arguments Apple Silicon/HVF needs. | <code>bool</code> | No | <code>true</code> | No |
 | <code>disk_size_gib</code> | Worker disk size in GiB. Guard rail: the qcow2 lives on the macOS host disk — raising this fills the laptop. Fix disk pressure by pruning VM images, not by growing the disk. | <code>number</code> | No | <code>24</code> | No |
-| <code>libvirt_pool_path</code> | _No description provided._ | <code>string</code> | No | <code>"/var/lib/libvirt-pools/kube-paas-pool"</code> | No |
-| <code>libvirt_qcow_source</code> | _No description provided._ | <code>string</code> | No | <code>"result/nixos.qcow2"</code> | No |
-| <code>mac</code> | _No description provided._ | <code>string</code> | No | <code>"de:ad:be:ef:0:1"</code> | No |
-| <code>node_hostname</code> | _No description provided._ | <code>string</code> | No | <code>"localhost-0"</code> | No |
+| <code>libvirt_pool_path</code> | Filesystem path of the libvirt storage pool holding the VM volumes. | <code>string</code> | No | <code>"/var/lib/libvirt-pools/kube-paas-pool"</code> | No |
+| <code>libvirt_qcow_source</code> | Path to the built NixOS qcow2 used as the base volume. | <code>string</code> | No | <code>"result/nixos.qcow2"</code> | No |
+| <code>mac</code> | MAC address of the VM's network interface (stable so DHCP/dnsmasq leases persist). | <code>string</code> | No | <code>"de:ad:be:ef:0:1"</code> | No |
+| <code>node_hostname</code> | Name of the libvirt domain (the VM). | <code>string</code> | No | <code>"localhost-0"</code> | No |
 | <code>ssh_connection</code> | values for the ssh connection | <code>object({<br>    private_key = string<br>    user        = string<br>  })</code> | No | [Structured value](#tf-modules-cloud-libvirt-ssh_connection-default) | No |
 | <code>vm_size</code> | vm size in MB | <code>string</code> | No | <code>"16G"</code> | No |
 
-##### Structured and multiline defaults
+#### Structured and multiline defaults
 
 <a id="tf-modules-cloud-libvirt-ssh_connection-default"></a>
 
@@ -214,33 +134,214 @@ Declared inputs: **9**.
 }
 ```
 
-#### `tf-modules-cloud/tailscale`
+### `tf-modules-cloud/tailscale`
 
 Declared inputs: **7**.
 
 | Name | Description | Type | Required | Default | Sensitive |
 |---|---|---|---|---|---|
-| <code>node_hostname</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>node_id</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>node_ip</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>tailscale_oauth_client</code> | _No description provided._ | <code>object({<br>    id     = string<br>    secret = string<br>  })</code> | Yes | &mdash; | Yes |
-| <code>tailscale_tailnet</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>tailscale_trusted_device</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>trusted_ssh_user</code> | _No description provided._ | <code>string</code> | No | <code>"admin"</code> | No |
+| <code>node_hostname</code> | Node hostname, matched against existing tailnet devices by name prefix. | <code>string</code> | Yes | &mdash; | No |
+| <code>node_id</code> | Tailscale device ID, passed through as an output. | <code>string</code> | Yes | &mdash; | No |
+| <code>node_ip</code> | Node's tailnet IP, used as the address output when the device is not yet present. | <code>string</code> | Yes | &mdash; | No |
+| <code>tailscale_oauth_client</code> | Tailscale API OAuth client (id/secret) for the provider. | <code>object({<br>    id     = string<br>    secret = string<br>  })</code> | Yes | &mdash; | Yes |
+| <code>tailscale_tailnet</code> | Tailnet identifier used to build device FQDNs (&lt;hostname&gt;.&lt;tailnet&gt;). | <code>string</code> | Yes | &mdash; | No |
+| <code>tailscale_trusted_device</code> | Hostname of a device to authorize in the tailnet (looked up as &lt;name&gt;.&lt;tailnet&gt;). | <code>string</code> | Yes | &mdash; | No |
+| <code>trusted_ssh_user</code> | Reserved: SSH login user for trusted devices (not referenced by the module; Tailscale SSH uses autogroup:nonroot). | <code>string</code> | No | <code>"admin"</code> | No |
 
-#### `tf-modules-cloud/tailscale/destroy`
+### `tf-modules-cloud/tailscale/destroy`
 
 Declared inputs: **3**.
 
 | Name | Description | Type | Required | Default | Sensitive |
 |---|---|---|---|---|---|
-| <code>node_hostname</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>tailscale_oauth_client</code> | _No description provided._ | <code>object({<br>    id     = string<br>    secret = string<br>  })</code> | Yes | &mdash; | Yes |
-| <code>tailscale_tailnet</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
+| <code>node_hostname</code> | Hostname of the tailnet device to delete on destroy. | <code>string</code> | Yes | &mdash; | No |
+| <code>tailscale_oauth_client</code> | Tailscale API OAuth client (id/secret) used by the cleanup script. | <code>object({<br>    id     = string<br>    secret = string<br>  })</code> | Yes | &mdash; | Yes |
+| <code>tailscale_tailnet</code> | Tailnet identifier passed to the device-cleanup script. | <code>string</code> | Yes | &mdash; | No |
 
-### `tf-modules-k8s`
+## Layer 2 - network
 
-#### `tf-modules-k8s/cert-manager`
+```mermaid
+flowchart LR
+  n15["tf-modules-cloud/gandi"]
+  n16["tf-modules-cloud/k3s-get-config"]
+  n20["tf-modules-nix/deploy"]
+  n21["tf-modules-nix/t3-environments"]
+  n22["tf-root-network"]
+  n22 -->|deploy| n20
+  n22 -->|gandi_domain| n15
+  n22 -->|k3s_get_config| n16
+```
+
+### `tf-modules-nix/deploy`
+
+Declared inputs: **10**.
+
+| Name | Description | Type | Required | Default | Sensitive |
+|---|---|---|---|---|---|
+| <code>config</code> | Extra key/values merged into the module's config output (passthrough). | <code>map(string)</code> | No | <code>{}</code> | No |
+| <code>k3s_server_addr</code> | Reserved: RKE2 server address override (not referenced by the module). | <code>string</code> | No | <code>null</code> | No |
+| <code>nix_flake</code> | Flake URI for the NixOS configuration to deploy<br><br>The flake URI needs to be suitable for `nixos-rebuild`, meaning that you<br>should not include `nixosConfigurations` in the attribute path of the flake<br>URI.  For example, if your NixOS configuration were actually stored at<br>`.#nixosConfigurations.machine` within your flake then the flake URI that<br>`nixos-rebuild` would expect is actually `.#machine`. | <code>string</code> | No | <code>".#deploy"</code> | No |
+| <code>nix_flake_reset</code> | Optional flake URI of the reset (bootstrap) NixOS configuration; when set, a reset deploy resource is created. | <code>string</code> | No | <code>null</code> | No |
+| <code>nix_rebuild_arguments</code> | Extra arguments appended to the nixos-rebuild command. | <code>list(string)</code> | No | [Structured value](#tf-modules-nix-deploy-nix_rebuild_arguments-default) | No |
+| <code>nix_ssh_options</code> | SSH options exported as NIX_SSH_OPTS for nixos-rebuild. | <code>string</code> | No | <code>"-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"</code> | No |
+| <code>nixos_transient_secrets</code> | Runtime secrets merged into the node's secrets.yaml (SOPS-encrypted upload), alongside the generated host key. | <code>map(string)</code> | No | <code>{}</code> | Yes |
+| <code>node_address</code> | SSH target host (IP or hostname) of the node to deploy. | <code>string</code> | Yes | &mdash; | No |
+| <code>node_id</code> | Node identifier (hostname); names the generated host-key/secrets files and the deploy change trigger. | <code>string</code> | Yes | &mdash; | No |
+| <code>ssh_connection</code> | SSH credentials used to upload secrets and run nixos-rebuild on the node. | <code>object({<br>    public_key  = string<br>    private_key = string<br>    user        = string<br>  })</code> | Yes | &mdash; | Yes |
+
+#### Structured and multiline defaults
+
+<a id="tf-modules-nix-deploy-nix_rebuild_arguments-default"></a>
+
+**`nix_rebuild_arguments`**
+
+```json
+[
+  "--sudo"
+]
+```
+
+### `tf-modules-nix/t3-environments`
+
+Declared inputs: **5**.
+
+| Name | Description | Type | Required | Default | Sensitive |
+|---|---|---|---|---|---|
+| <code>environments</code> | T3 Code environments keyed by a short slug. Each entry is one running<br>`t3 serve` worker reached over its orchestration API (HTTP mint + WebSocket<br>RPC) — no SSH. `name` is the environment name shown on every device (Nix<br>owns it via programs.t3code.userSettings.environmentName; the link verifies<br>the target reports it). `url` is the address peers and clients use.<br>`exposure` declares how the client reaches it: `public` (a public hostname,<br>e.g. the NetBird reverse-proxy name t3.mesh.&lt;domain&gt; — T3 classifies any<br>public DNS name as public even though the mesh gate is the access control)<br>or `private` (loopback, LAN or CGNAT mesh IP). The module refuses a<br>declaration that contradicts the URL; it does not open a firewall or enable<br>T3 Connect. Bearer sessions live in var.tokens (sensitive), keyed by the<br>same slugs. `api_url` (optional) is where Terraform talks to that<br>server's API when it differs from `url`: set a loopback address for the<br>machine Terraform runs on (http://127.0.0.1:3773), while `url` stays the<br>address PEERS use — the one a link to it points at. | <code>map(object({<br>    name     = string<br>    url      = string<br>    exposure = optional(string, "public")<br>    api_url  = optional(string)<br>  }))</code> | Yes | &mdash; | No |
+| <code>force_relink</code> | Re-mint and re-link every edge even when an unexpired link with the same access already exists. Use after a peer revoked the session or to renew before the 30-day inactivity expiry. | <code>bool</code> | No | <code>false</code> | No |
+| <code>inbound_ceilings</code> | Inbound acceptance allowlist, keyed by environment slug: which peers may<br>link INTO it (by environment NAME, as shown on every device) and the<br>highest access each is granted. Replaces the old paas.t3.acceptInbound<br>Nix allowlist: the mint now runs over the target's API, so the ceiling is<br>enforced here at plan time. The empty default refuses every inbound link. | <code>map(map(string))</code> | No | <code>{}</code> | No |
+| <code>machine_links</code> | Environment-to-machine links keyed by a short slug. `source` holds the<br>outbound link; `target` is linked to. `direction` selects which edges are<br>created: `outbound` (source -&gt; target only), `inbound` (target -&gt; source<br>only, the reverse link) or `bidirectional` (both, two independent links).<br>Access is per direction: `outbound_access` is what the source's agents may<br>do on the target, `inbound_access` what the target's agents may do on the<br>source. Each receiving side grants exactly that level through the pairing<br>code minted on it, capped by var.inbound_ceilings — a peer absent from that<br>map is refused, never auto-approved. Levels: read-only, approval-required,<br>auto-accept-edits, auto, full-access. | <code>map(object({<br>    source          = string<br>    target          = string<br>    direction       = optional(string, "bidirectional")<br>    outbound_access = optional(string, "full-access")<br>    inbound_access  = optional(string, "full-access")<br>  }))</code> | No | <code>{}</code> | No |
+| <code>tokens</code> | Bearer session per environment slug (scopes access:read, access:write,<br>orchestration:read) — long-lived, unlike one-time pairing codes. Node:<br>the network layer output t3_terraform_token, issued by the node's Nix<br>activation and read back over the deploy SSH. Mac: issued ON the Mac<br>(t3 auth session issue ... --label terraform --token-only), wrapper SOPS. | <code>map(string)</code> | Yes | &mdash; | Yes |
+
+### `tf-root-network`
+
+Declared inputs: **16**.
+
+| Name | Description | Type | Required | Default | Sensitive |
+|---|---|---|---|---|---|
+| <code>additional_domains</code> | Extra DNS names pointed at the node. | <code>list(string)</code> | No | <code>[]</code> | No |
+| <code>api_endpoint</code> | Override for the apiserver endpoint (empty falls back to the node hostname). | <code>string</code> | No | <code>""</code> | No |
+| <code>enable_mesh</code> | Create a code-managed reusable NetBird setup key for the node (overrides the SOPS netbird_setup_key, which can expire silently) | <code>bool</code> | No | <code>false</code> | No |
+| <code>gandi_token</code> | Gandi API token for the DNS module. | <code>string</code> | Yes | &mdash; | No |
+| <code>github_action_client_id</code> | Dex static client id used by GitHub Actions (token exchange). | <code>string</code> | No | <code>"apps-github-actions-staging"</code> | No |
+| <code>github_team</code> | Ops team slug admitted by Dex (GitHub org/team login). | <code>string</code> | No | <code>"ops-team-staging"</code> | No |
+| <code>machine</code> | Node identity from the cloud layer: hostname, id and IP. | <code>object({<br>    node_hostname = string<br>    node_id       = string<br>    node_ip       = string<br>  })</code> | Yes | &mdash; | No |
+| <code>netbird_api_token</code> | NetBird Management API PAT — only used to create the node setup key when enable_mesh is true | <code>string</code> | No | <code>""</code> | Yes |
+| <code>netbird_setup_key</code> | SOPS-provided NetBird setup key for the node; overridden by the code-managed key when enable_mesh is true. | <code>string</code> | No | <code>""</code> | Yes |
+| <code>nix_flake</code> | Flake URI of the NixOS configuration to deploy (e.g. .#deploy-contabo). | <code>string</code> | Yes | &mdash; | No |
+| <code>nix_flake_reset</code> | Flake URI of the reset/bootstrap NixOS configuration. | <code>string</code> | Yes | &mdash; | No |
+| <code>object_storage</code> | S3-compatible object storage credentials (Contabo prod, MinIO local) for Longhorn backups. | <code>object({<br>    access_key = string<br>    secret_key = string<br>    s3_url     = string<br>    region     = optional(string, "eu2")<br>  })</code> | Yes | &mdash; | Yes |
+| <code>paas_base_domain</code> | Base domain of the platform (ingress hosts, mesh zone). | <code>string</code> | No | <code>"kube.test"</code> | No |
+| <code>remote_k3s_config_location</code> | Path of the kubeconfig on the node. | <code>string</code> | No | <code>"/etc/rancher/rke2/rke2.yaml"</code> | No |
+| <code>ssh_allowlist</code> | Source addresses allowed through the node's SSH gate (SOPS sshAllowlist). | <code>list(string)</code> | No | <code>[]</code> | No |
+| <code>ssh_connection</code> | SSH credentials used to deploy NixOS and fetch the kubeconfig. | <code>object({<br>    user        = string<br>    public_key  = string<br>    private_key = string<br>  })</code> | No | [Structured value](#tf-root-network-ssh_connection-default) | Yes |
+
+#### Structured and multiline defaults
+
+<a id="tf-root-network-ssh_connection-default"></a>
+
+**`ssh_connection`**
+
+```json
+{
+  "private_key": "~/.ssh/id_ed25519",
+  "public_key": "~/.ssh/id_ed25519.pub",
+  "user": "admin"
+}
+```
+
+## Layer 3 - paas
+
+```mermaid
+flowchart LR
+  n14["tf-modules-cloud/contabo-s3"]
+  n23["tf-modules-github/repos-config"]
+  n24["tf-modules-github/team"]
+  n25["tf-modules-k8s/cert-manager"]
+  n26["tf-modules-k8s/ci-rbac"]
+  n27["tf-modules-k8s/cluster-infos"]
+  n28["tf-modules-k8s/dex"]
+  n29["tf-modules-k8s/internal-ca"]
+  n30["tf-modules-k8s/longhorn"]
+  n31["tf-modules-k8s/metrics-server"]
+  n32["tf-modules-k8s/netbird"]
+  n33["tf-modules-k8s/netbird-proxy"]
+  n34["tf-modules-k8s/openbao"]
+  n35["tf-modules-k8s/openbao-credentials"]
+  n36["tf-modules-monitoring/victoria"]
+  n37["tf-root-paas"]
+  n32 -->|netbird_proxy| n33
+  n37 -->|cert_manager| n25
+  n37 -->|ci_rbac| n26
+  n37 -->|cluster_infos| n27
+  n37 -->|contabo_s3| n14
+  n37 -->|contabo_s3_longhorn| n14
+  n37 -->|dex| n28
+  n37 -->|github_apps| n24
+  n37 -->|github_ops| n24
+  n37 -->|github_org_repos_config| n23
+  n37 -->|internal_ca| n29
+  n37 -->|longhorn| n30
+  n37 -->|monitoring| n36
+  n37 -->|netbird| n32
+  n37 -->|openbao| n34
+  n37 -->|openbao_credentials| n35
+```
+
+### `tf-modules-github/repos-config`
+
+Declared inputs: **7**.
+
+| Name | Description | Type | Required | Default | Sensitive |
+|---|---|---|---|---|---|
+| <code>extra_repositories</code> | Bare repository names under the OTHER owner (the github.ci_extra provider<br>the root passes) that receive the same secrets and variables — e.g. the<br>user-owned repo hosting the terraform-apply workflow. The owner comes from<br>that provider's configuration, never from these names. github_token must<br>be able to manage them. | <code>list(string)</code> | No | <code>[]</code> | No |
+| <code>github_organization</code> | GitHub organization whose repositories receive the secrets/variables. | <code>string</code> | No | <code>"org-404"</code> | No |
+| <code>github_token</code> | GitHub API token able to manage repository secrets and variables. | <code>string</code> | Yes | &mdash; | Yes |
+| <code>ignored_repos</code> | Repository names skipped when publishing secrets/variables. | <code>list</code> | No | [Structured value](#tf-modules-github-repos-config-ignored_repos-default) | No |
+| <code>per_repo_variables</code> | Variables to create on specific repositories only. Outer map key is the repository name, inner map keys are variable names. | <code>map(map(string))</code> | No | <code>{}</code> | No |
+| <code>repo_secrets</code> | Secrets to create on every repository returned by this module. Map keys are secret names and values are secret values. | <code>map(string)</code> | No | <code>{}</code> | No |
+| <code>repo_variables</code> | Variables to create on every repository returned by this module. Map keys are variable names and values are variable values. | <code>map(string)</code> | No | <code>{}</code> | No |
+
+#### Structured and multiline defaults
+
+<a id="tf-modules-github-repos-config-ignored_repos-default"></a>
+
+**`ignored_repos`**
+
+```json
+[
+  ".github",
+  "plateforme",
+  "secrets"
+]
+```
+
+### `tf-modules-github/team`
+
+Declared inputs: **5**.
+
+| Name | Description | Type | Required | Default | Sensitive |
+|---|---|---|---|---|---|
+| <code>description</code> | Description set on the GitHub team. | <code>string</code> | No | <code>"Team"</code> | No |
+| <code>github_organization</code> | GitHub organization that owns the team. | <code>string</code> | No | <code>"org-404"</code> | No |
+| <code>github_team</code> | Slug of the GitHub team to manage. | <code>string</code> | No | <code>"ops-team-staging"</code> | No |
+| <code>github_token</code> | GitHub API token able to manage organization teams. | <code>string</code> | Yes | &mdash; | Yes |
+| <code>roles</code> | Roles granted to the team. | <code>list(string)</code> | No | [Structured value](#tf-modules-github-team-roles-default) | No |
+
+#### Structured and multiline defaults
+
+<a id="tf-modules-github-team-roles-default"></a>
+
+**`roles`**
+
+```json
+[
+  "admin",
+  "member"
+]
+```
+
+### `tf-modules-k8s/cert-manager`
 
 Declared inputs: **6**.
 
@@ -253,7 +354,7 @@ Declared inputs: **6**.
 | <code>k8s_ingress_class</code> | The ingress class to use for cert-manager | <code>string</code> | No | <code>"nginx"</code> | No |
 | <code>letsencrypt_env</code> | Environment to use for letsencrypt | <code>string</code> | No | <code>"local"</code> | No |
 
-#### `tf-modules-k8s/ci-rbac`
+### `tf-modules-k8s/ci-rbac`
 
 Declared inputs: **4**.
 
@@ -264,33 +365,33 @@ Declared inputs: **4**.
 | <code>role_name</code> | Name of the aggregated (extended edit) ClusterRole created by this module. | <code>string</code> | No | <code>"ci-edit"</code> | No |
 | <code>subjects</code> | RBAC subjects (e.g. the Dex user for GitHub Actions) granted the CI roles. | <code>list(object({<br>    kind      = string<br>    name      = string<br>    api_group = optional(string)<br>    namespace = optional(string)<br>  }))</code> | Yes | &mdash; | No |
 
-#### `tf-modules-k8s/cluster-infos`
+### `tf-modules-k8s/cluster-infos`
 
 Declared inputs: **1**.
 
 | Name | Description | Type | Required | Default | Sensitive |
 |---|---|---|---|---|---|
-| <code>label_selector</code> | _No description provided._ | <code>string</code> | No | <code>"rke2-ingress-nginx"</code> | No |
+| <code>label_selector</code> | Instance label of the ingress-nginx release; the module reads its pod's hostIP as the ingress controller IP. | <code>string</code> | No | <code>"rke2-ingress-nginx"</code> | No |
 
-#### `tf-modules-k8s/dex`
+### `tf-modules-k8s/dex`
 
 Declared inputs: **11**.
 
 | Name | Description | Type | Required | Default | Sensitive |
 |---|---|---|---|---|---|
 | <code>cert_manager_cluster_issuer</code> | value of the cert-manager cluster issuer | <code>any</code> | Yes | &mdash; | No |
-| <code>dex_extra_volume_mounts</code> | _No description provided._ | <code>list(object({<br>    name      = string<br>    mountPath = string<br>    readOnly  = bool<br>  }))</code> | Yes | &mdash; | No |
-| <code>dex_extra_volumes</code> | _No description provided._ | <code>list(object({<br>    name = string<br>    configMap = object({<br>      name = string<br>    })<br>  }))</code> | Yes | &mdash; | No |
+| <code>dex_extra_volume_mounts</code> | Extra volumeMounts for the Dex container (paired with dex_extra_volumes). | <code>list(object({<br>    name      = string<br>    mountPath = string<br>    readOnly  = bool<br>  }))</code> | Yes | &mdash; | No |
+| <code>dex_extra_volumes</code> | Extra configMap-backed volumes for the Dex pod (paired with dex_extra_volume_mounts). | <code>list(object({<br>    name = string<br>    configMap = object({<br>      name = string<br>    })<br>  }))</code> | Yes | &mdash; | No |
 | <code>dex_github_orgs</code> | Github Orgs for Dex OIDC Connector | <code>list(object({<br>    name  = string<br>    teams = list(string)<br>  }))</code> | No | <code>[]</code> | No |
 | <code>dex_hostname</code> | Hostname for DEX | <code>string</code> | Yes | &mdash; | No |
-| <code>dex_namespace</code> | _No description provided._ | <code>string</code> | No | <code>"dex"</code> | No |
+| <code>dex_namespace</code> | Namespace Dex is installed into. | <code>string</code> | No | <code>"dex"</code> | No |
 | <code>enable_github_connector</code> | Render the GitHub identity-provider connector. Local env disables it (no real org behind the wrapper); static clients + the github-actions oidc connector stay. | <code>bool</code> | No | <code>true</code> | No |
 | <code>github_client_id</code> | GitHub client ID for DEX | <code>string</code> | Yes | &mdash; | No |
 | <code>github_client_secret</code> | GitHub client secret for DEX | <code>string</code> | Yes | &mdash; | No |
 | <code>k8s_ingress_class</code> | ingress class | <code>string</code> | No | <code>"nginx"</code> | No |
-| <code>static_clients</code> | _No description provided._ | <code>list(object({<br>    id           = string<br>    redirectURIs = list(string)<br>    name         = string<br>    secret       = string<br>    public       = bool<br>  }))</code> | No | <code>[]</code> | Yes |
+| <code>static_clients</code> | Dex static OIDC clients (id, redirectURIs, name, secret, public) rendered into the Dex config. | <code>list(object({<br>    id           = string<br>    redirectURIs = list(string)<br>    name         = string<br>    secret       = string<br>    public       = bool<br>  }))</code> | No | <code>[]</code> | Yes |
 
-#### `tf-modules-k8s/internal-ca`
+### `tf-modules-k8s/internal-ca`
 
 Declared inputs: **2**.
 
@@ -299,7 +400,7 @@ Declared inputs: **2**.
 | <code>ingress_controller_ip</code> | value of the ingress load balancer IP | <code>string</code> | Yes | &mdash; | No |
 | <code>ingress_hosts_internals</code> | Ingress Hosts Internals | <code>list(string)</code> | Yes | &mdash; | No |
 
-#### `tf-modules-k8s/longhorn`
+### `tf-modules-k8s/longhorn`
 
 Declared inputs: **6**.
 
@@ -312,16 +413,16 @@ Declared inputs: **6**.
 | <code>object_storage</code> | S3 object storage configuration for Longhorn backups | <code>object({<br>    access_key = string<br>    secret_key = string<br>    s3_url     = string<br>    region     = optional(string, "eu2")<br>  })</code> | Yes | &mdash; | No |
 | <code>storage_minimal_available_percentage</code> | Free-disk percentage below which Longhorn stops scheduling replicas on a disk | <code>number</code> | No | <code>25</code> | No |
 
-#### `tf-modules-k8s/metrics-server`
+### `tf-modules-k8s/metrics-server`
 
 Declared inputs: **2**.
 
 | Name | Description | Type | Required | Default | Sensitive |
 |---|---|---|---|---|---|
-| <code>insecure_skip_tls_verify</code> | _No description provided._ | <code>bool</code> | No | <code>true</code> | No |
-| <code>metrics_server_version</code> | _No description provided._ | <code>string</code> | No | <code>"7.4.12"</code> | No |
+| <code>insecure_skip_tls_verify</code> | Skip TLS verification of the kubelet serving certificates (self-signed on RKE2). | <code>bool</code> | No | <code>true</code> | No |
+| <code>metrics_server_version</code> | metrics-server Helm chart version. | <code>string</code> | No | <code>"7.4.12"</code> | No |
 
-#### `tf-modules-k8s/netbird`
+### `tf-modules-k8s/netbird`
 
 Declared inputs: **11**.
 
@@ -339,7 +440,7 @@ Declared inputs: **11**.
 | <code>ops_peer_names</code> | Machine names (NetBird peer name = OS hostname by default) resolved to<br>peer ids at plan time and managed into the ops group. Each name must<br>match exactly one peer: 0 = device not enrolled or renamed, &gt;1 = stale<br>duplicate peers from a reinstall (clean the dashboard). A hostname<br>change breaks the lookup — update the list. | <code>list(string)</code> | No | <code>[]</code> | No |
 | <code>ops_peers</code> | Peer ids managed into the ops group (escape hatch for peers whose name is not unique). Prefer ops_peer_names; CI peers join ci via the setup key. | <code>list(string)</code> | No | <code>[]</code> | No |
 
-#### `tf-modules-k8s/netbird-proxy`
+### `tf-modules-k8s/netbird-proxy`
 
 Declared inputs: **7**.
 
@@ -350,10 +451,10 @@ Declared inputs: **7**.
 | <code>image</code> | Reverse-proxy image. shortcut: latest tracks the beta; pin a digest once the migration is green. | <code>string</code> | No | <code>"netbirdio/reverse-proxy:latest"</code> | No |
 | <code>issuer_name</code> | cert-manager ClusterIssuer that issues the proxy certificate (pebble locally, Let's Encrypt in prod) | <code>string</code> | No | <code>"letsencrypt-acme-issuer"</code> | No |
 | <code>management_address</code> | NetBird management gRPC address (Cloud default) | <code>string</code> | No | <code>"https://api.netbird.io:443"</code> | No |
-| <code>namespace</code> | _No description provided._ | <code>string</code> | No | <code>"netbird"</code> | No |
+| <code>namespace</code> | Namespace of the NetBird reverse-proxy pod. | <code>string</code> | No | <code>"netbird"</code> | No |
 | <code>proxy_token</code> | BYOP proxy token plain_token from restful_operation.proxy_token (POST response; the operation never reads back, so the value persists in state). | <code>string</code> | Yes | &mdash; | Yes |
 
-#### `tf-modules-k8s/openbao`
+### `tf-modules-k8s/openbao`
 
 Declared inputs: **5**.
 
@@ -365,396 +466,18 @@ Declared inputs: **5**.
 | <code>storage_class</code> | StorageClass of the data PVC. null = the cluster default (longhorn). | <code>string</code> | No | <code>null</code> | No |
 | <code>storage_size</code> | Size of the data PVC. The store holds a handful of KV entries, not application data. | <code>string</code> | No | <code>"1Gi"</code> | No |
 
-### `tf-modules-nix`
+### `tf-modules-k8s/openbao-credentials`
 
-#### `tf-modules-nix/deploy`
-
-Declared inputs: **10**.
+Declared inputs: **4**.
 
 | Name | Description | Type | Required | Default | Sensitive |
 |---|---|---|---|---|---|
-| <code>config</code> | _No description provided._ | <code>map(string)</code> | No | <code>{}</code> | No |
-| <code>k3s_server_addr</code> | _No description provided._ | <code>string</code> | No | <code>null</code> | No |
-| <code>nix_flake</code> | Flake URI for the NixOS configuration to deploy<br><br>The flake URI needs to be suitable for `nixos-rebuild`, meaning that you<br>should not include `nixosConfigurations` in the attribute path of the flake<br>URI.  For example, if your NixOS configuration were actually stored at<br>`.#nixosConfigurations.machine` within your flake then the flake URI that<br>`nixos-rebuild` would expect is actually `.#machine`. | <code>string</code> | No | <code>".#deploy"</code> | No |
-| <code>nix_flake_reset</code> | _No description provided._ | <code>string</code> | No | <code>null</code> | No |
-| <code>nix_rebuild_arguments</code> | _No description provided._ | <code>list(string)</code> | No | [Structured value](#tf-modules-nix-deploy-nix_rebuild_arguments-default) | No |
-| <code>nix_ssh_options</code> | _No description provided._ | <code>string</code> | No | <code>"-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"</code> | No |
-| <code>nixos_transient_secrets</code> | _No description provided._ | <code>map(string)</code> | No | <code>{}</code> | Yes |
-| <code>node_address</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>node_id</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>ssh_connection</code> | _No description provided._ | <code>object({<br>    public_key  = string<br>    private_key = string<br>    user        = string<br>  })</code> | Yes | &mdash; | Yes |
-
-##### Structured and multiline defaults
-
-<a id="tf-modules-nix-deploy-nix_rebuild_arguments-default"></a>
-
-**`nix_rebuild_arguments`**
-
-```json
-[
-  "--sudo"
-]
-```
-
-#### `tf-modules-nix/t3-environments`
-
-Declared inputs: **5**.
-
-| Name | Description | Type | Required | Default | Sensitive |
-|---|---|---|---|---|---|
-| <code>environments</code> | T3 Code environments keyed by a short slug. Each entry is one running<br>`t3 serve` worker reached over its orchestration API (HTTP mint + WebSocket<br>RPC) — no SSH. `name` is the environment name shown on every device (Nix<br>owns it via programs.t3code.userSettings.environmentName; the link verifies<br>the target reports it). `url` is the address peers and clients use.<br>`exposure` declares how the client reaches it: `public` (a public hostname,<br>e.g. the NetBird reverse-proxy name t3.mesh.&lt;domain&gt; — T3 classifies any<br>public DNS name as public even though the mesh gate is the access control)<br>or `private` (loopback, LAN or CGNAT mesh IP). The module refuses a<br>declaration that contradicts the URL; it does not open a firewall or enable<br>T3 Connect. Bearer sessions live in var.tokens (sensitive), keyed by the<br>same slugs. `api_url` (optional) is where Terraform talks to that<br>server's API when it differs from `url`: set a loopback address for the<br>machine Terraform runs on (http://127.0.0.1:3773), while `url` stays the<br>address PEERS use — the one a link to it points at. | <code>map(object({<br>    name     = string<br>    url      = string<br>    exposure = optional(string, "public")<br>    api_url  = optional(string)<br>  }))</code> | Yes | &mdash; | No |
-| <code>force_relink</code> | Re-mint and re-link every edge even when an unexpired link with the same access already exists. Use after a peer revoked the session or to renew before the 30-day inactivity expiry. | <code>bool</code> | No | <code>false</code> | No |
-| <code>inbound_ceilings</code> | Inbound acceptance allowlist, keyed by environment slug: which peers may<br>link INTO it (by environment NAME, as shown on every device) and the<br>highest access each is granted. Replaces the old paas.t3.acceptInbound<br>Nix allowlist: the mint now runs over the target's API, so the ceiling is<br>enforced here at plan time. The empty default refuses every inbound link. | <code>map(map(string))</code> | No | <code>{}</code> | No |
-| <code>machine_links</code> | Environment-to-machine links keyed by a short slug. `source` holds the<br>outbound link; `target` is linked to. `direction` selects which edges are<br>created: `outbound` (source -&gt; target only), `inbound` (target -&gt; source<br>only, the reverse link) or `bidirectional` (both, two independent links).<br>Access is per direction: `outbound_access` is what the source's agents may<br>do on the target, `inbound_access` what the target's agents may do on the<br>source. Each receiving side grants exactly that level through the pairing<br>code minted on it, capped by var.inbound_ceilings — a peer absent from that<br>map is refused, never auto-approved. Levels: read-only, approval-required,<br>auto-accept-edits, auto, full-access. | <code>map(object({<br>    source          = string<br>    target          = string<br>    direction       = optional(string, "bidirectional")<br>    outbound_access = optional(string, "full-access")<br>    inbound_access  = optional(string, "full-access")<br>  }))</code> | No | <code>{}</code> | No |
-| <code>tokens</code> | Bearer session per environment slug (scopes access:read, access:write,<br>orchestration:read) — long-lived, unlike one-time pairing codes. Node:<br>the network layer output t3_terraform_token, issued by the node's Nix<br>activation and read back over the deploy SSH. Mac: issued ON the Mac<br>(t3 auth session issue ... --label terraform --token-only), wrapper SOPS. | <code>map(string)</code> | Yes | &mdash; | Yes |
-
-### `tf-modules-services`
-
-#### `tf-modules-services/listmonk`
-
-Declared inputs: **10**.
-
-| Name | Description | Type | Required | Default | Sensitive |
-|---|---|---|---|---|---|
-| <code>cert_manager_cluster_issuer</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>chart_version</code> | Version du Helm chart | <code>string</code> | No | <code>"0.1.12"</code> | No |
-| <code>domain</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>ingress_annotations</code> | nginx-ingress annotations gating the admin Ingress (the NetBird mesh source-range allowlist) | <code>map(string)</code> | No | <code>{}</code> | No |
-| <code>k8s_ingress_class</code> | _No description provided._ | <code>string</code> | No | <code>"nginx"</code> | No |
-| <code>listmonk_smtp_main_host</code> | SMTP server host | <code>string</code> | No | <code>"smtp.gmail.com"</code> | No |
-| <code>listmonk_smtp_main_password</code> | SMTP password | <code>string</code> | Yes | &mdash; | Yes |
-| <code>listmonk_smtp_main_port</code> | SMTP port (587 or 465) | <code>number</code> | No | <code>587</code> | No |
-| <code>listmonk_smtp_main_username</code> | SMTP username | <code>string</code> | Yes | &mdash; | No |
-| <code>namespace</code> | Namespace pour Listmonk | <code>string</code> | No | <code>"listmonk"</code> | No |
-
-#### `tf-modules-services/litellm`
-
-Declared inputs: **7**.
-
-| Name | Description | Type | Required | Default | Sensitive |
-|---|---|---|---|---|---|
-| <code>alibaba_token_api_key</code> | Alibaba token plan API key (top-level SOPS env YAML key) | <code>string</code> | Yes | &mdash; | Yes |
-| <code>image</code> | Gateway image built from nixpkgs/litellm-gateway.nix; CI (.github/workflows/litellm-image.yml) keeps only the latest tag. | <code>string</code> | No | <code>"ghcr.io/loic-roux-404/plateforme/litellm:latest"</code> | No |
-| <code>mesh_host</code> | Gateway host inside the mesh zone (required: no public ingress). Served by the NetBird reverse proxy (paas layer); every LLM route still authenticates with the generated master key. | <code>string</code> | Yes | &mdash; | No |
-| <code>opencode_api_key</code> | OpenCode Zen API key (top-level SOPS env YAML key, same name as darwin.yaml) | <code>string</code> | Yes | &mdash; | Yes |
-| <code>registry_password</code> | _No description provided._ | <code>string</code> | No | <code>""</code> | Yes |
-| <code>registry_username</code> | GHCR pull credentials for the (private) gateway package. Same credentials the root already uses for ghcr OCI helm registries. Empty = no pull secret (works only if the package is public). | <code>string</code> | No | <code>""</code> | No |
-| <code>zai_api_key</code> | Z.ai coding plan API key (top-level SOPS env YAML key) | <code>string</code> | Yes | &mdash; | Yes |
-
-#### `tf-modules-services/mongodb`
-
-Declared inputs: **8**.
-
-| Name | Description | Type | Required | Default | Sensitive |
-|---|---|---|---|---|---|
-| <code>chart_version</code> | _No description provided._ | <code>string</code> | No | <code>"20.0.20"</code> | No |
-| <code>mongodb_persistence_size</code> | _No description provided._ | <code>string</code> | No | <code>"512Mi"</code> | No |
-| <code>mongodb_resource_preset</code> | _No description provided._ | <code>string</code> | No | <code>"small"</code> | No |
-| <code>mongodb_storage_class</code> | _No description provided._ | <code>string</code> | No | <code>"local-path"</code> | No |
-| <code>name</code> | _No description provided._ | <code>string</code> | No | <code>"mongodb"</code> | No |
-| <code>namespace</code> | Namespace where MongoDB will be deployed | <code>string</code> | Yes | &mdash; | No |
-| <code>replica_count</code> | _No description provided._ | <code>number</code> | No | <code>1</code> | No |
-| <code>replicaset</code> | Force replicaset architecture even with replica_count 1 (MongoDB change streams need a replicaset) | <code>bool</code> | No | <code>false</code> | No |
-
-#### `tf-modules-services/n8n`
-
-Declared inputs: **11**.
-
-| Name | Description | Type | Required | Default | Sensitive |
-|---|---|---|---|---|---|
-| <code>cert_manager_cluster_issuer</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>k8s_ingress_class</code> | _No description provided._ | <code>string</code> | No | <code>"nginx"</code> | No |
-| <code>mesh_host</code> | Admin UI host inside the mesh zone (required: the editor is never public). Served by the NetBird reverse proxy; pins editorBaseUrl. | <code>string</code> | Yes | &mdash; | No |
-| <code>n8n_hostname</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>n8n_persistence_size</code> | _No description provided._ | <code>string</code> | No | <code>"128Mi"</code> | No |
-| <code>n8n_resources</code> | CPU/memory requests and limits for the n8n main node | <code>object({<br>    requests = optional(object({<br>      cpu    = optional(string)<br>      memory = optional(string)<br>    }))<br>    limits = optional(object({<br>      cpu    = optional(string)<br>      memory = optional(string)<br>    }))<br>  })</code> | No | [Structured value](#tf-modules-services-n8n-n8n_resources-default) | No |
-| <code>n8n_version</code> | community-charts/n8n chart version — see https://artifacthub.io/packages/helm/community-charts/n8n | <code>string</code> | No | <code>"1.24.43"</code> | No |
-| <code>postgres_persistence_size</code> | _No description provided._ | <code>string</code> | No | <code>"512Mi"</code> | No |
-| <code>public_paths</code> | Paths kept on the public host when mesh_host is set (webhooks/forms carry their own auth) | <code>list(string)</code> | No | [Structured value](#tf-modules-services-n8n-public_paths-default) | No |
-| <code>storage_class</code> | _No description provided._ | <code>string</code> | No | <code>"local-path"</code> | No |
-| <code>valkey_persistence_size</code> | _No description provided._ | <code>string</code> | No | <code>"256Mi"</code> | No |
-
-##### Structured and multiline defaults
-
-<a id="tf-modules-services-n8n-n8n_resources-default"></a>
-
-**`n8n_resources`**
-
-```json
-{
-  "limits": {
-    "cpu": "500m",
-    "memory": "1536Mi"
-  },
-  "requests": {
-    "cpu": "100m",
-    "memory": "256Mi"
-  }
-}
-```
-
-<a id="tf-modules-services-n8n-public_paths-default"></a>
-
-**`public_paths`**
-
-```json
-[
-  "/webhook",
-  "/webhook-waiting",
-  "/form",
-  "/form-waiting"
-]
-```
-
-#### `tf-modules-services/openbao-config`
-
-Declared inputs: **5**.
-
-| Name | Description | Type | Required | Default | Sensitive |
-|---|---|---|---|---|---|
-| <code>entries</code> | One KV entry per service under the mount: entry name -&gt; flat map of credential fields. Values come from Terraform outputs, never literals. | <code>map(map(string))</code> | No | <code>{}</code> | Yes |
-| <code>mesh_host</code> | Mesh hostname of the OpenBao UI (openbao.mesh.&lt;paas_base_domain&gt;); the OIDC callback is built from it. | <code>string</code> | Yes | &mdash; | No |
-| <code>oidc_client</code> | Dex static client for OpenBao (paas layer dex_clients, id 'openbao'). null = no OIDC login, userpass only. | <code>object({<br>    issuer        = string<br>    client_id     = string<br>    client_secret = string<br>  })</code> | No | <code>null</code> | Yes |
-| <code>oidc_discovery_ca_pem</code> | PEM CA chain used to validate the OIDC discovery URL. Set it where the issuer's certificate is not publicly trusted (local pebble); null uses the server's system roots. | <code>string</code> | No | <code>null</code> | No |
-| <code>ops_group_claim</code> | Dex groups claim of the ops team, &lt;github_organization&gt;:&lt;github_team name&gt;. Only this group gets a token. | <code>string</code> | Yes | &mdash; | No |
-
-#### `tf-modules-services/playwright-mcp`
-
-Declared inputs: **1**.
-
-| Name | Description | Type | Required | Default | Sensitive |
-|---|---|---|---|---|---|
-| <code>namespace</code> | Existing namespace for the cluster-internal Playwright MCP server | <code>string</code> | No | <code>"default"</code> | No |
-
-#### `tf-modules-services/postgres`
-
-Declared inputs: **8**.
-
-| Name | Description | Type | Required | Default | Sensitive |
-|---|---|---|---|---|---|
-| <code>postgres_db</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>postgres_initdb_scripts</code> | bitnami initdbScripts: filename -&gt; SQL, run as the postgres superuser on FIRST init only (empty PGDATA). Existing PVCs never re-run these. | <code>map(string)</code> | No | <code>{}</code> | No |
-| <code>postgres_namespace</code> | _No description provided._ | <code>string</code> | No | <code>"postgresql"</code> | No |
-| <code>postgres_persistence_size</code> | _No description provided._ | <code>string</code> | No | <code>"512Mi"</code> | No |
-| <code>postgres_service_name</code> | _No description provided._ | <code>string</code> | No | <code>"postgresql"</code> | No |
-| <code>postgres_storage_class</code> | _No description provided._ | <code>string</code> | No | <code>"local-path"</code> | No |
-| <code>postgres_user</code> | _No description provided._ | <code>string</code> | No | <code>"app"</code> | No |
-| <code>postgresql_version</code> | _No description provided._ | <code>string</code> | No | <code>"18.12.20"</code> | No |
-
-#### `tf-modules-services/smtp-relay`
-
-Declared inputs: **11**.
-
-| Name | Description | Type | Required | Default | Sensitive |
-|---|---|---|---|---|---|
-| <code>allowed_sender_domains</code> | List of domains allowed to send via this relay (ALLOWED_SENDER_DOMAINS) | <code>list(string)</code> | No | [Structured value](#tf-modules-services-smtp-relay-allowed_sender_domains-default) | No |
-| <code>chart_version</code> | Version of the bokysan/mail Helm chart to deploy | <code>string</code> | No | <code>"5.2.1"</code> | No |
-| <code>config_postfix_overrides</code> | Extra config.postfix key-values for the mail chart | <code>map(string)</code> | No | <code>{}</code> | No |
-| <code>extra_secret_env</code> | Additional secret environment variables for the mail chart | <code>map(string)</code> | No | <code>{}</code> | No |
-| <code>namespace</code> | Namespace pour Smtp relay | <code>string</code> | No | <code>"smtp-relay"</code> | No |
-| <code>persistence_size</code> | Persistent volume size for Postfix queue | <code>string</code> | No | <code>"128Mi"</code> | No |
-| <code>persistence_storage_class</code> | StorageClass for Postfix queue PVC | <code>string</code> | No | <code>"local-path"</code> | No |
-| <code>relay_host</code> | Postfix RELAYHOST value, e.g. smtp.example.com:25 | <code>string</code> | No | <code>"smtp.gmail.com"</code> | No |
-| <code>relay_password</code> | Postfix RELAYHOST_PASSWORD for authenticated relay | <code>string</code> | Yes | &mdash; | Yes |
-| <code>relay_tls_security_level</code> | Postfix POSTFIX_smtp_tls_security_level value | <code>string</code> | No | <code>"may"</code> | No |
-| <code>relay_username</code> | Postfix RELAYHOST_USERNAME for authenticated relay | <code>string</code> | Yes | &mdash; | No |
-
-##### Structured and multiline defaults
-
-<a id="tf-modules-services-smtp-relay-allowed_sender_domains-default"></a>
-
-**`allowed_sender_domains`**
-
-```json
-[
-  "gmail.com"
-]
-```
-
-#### `tf-modules-services/supabase`
-
-Declared inputs: **20**.
-
-| Name | Description | Type | Required | Default | Sensitive |
-|---|---|---|---|---|---|
-| <code>cert_manager_cluster_issuer</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>chart_version</code> | Version du Helm chart | <code>string</code> | No | <code>"0.8.0"</code> | No |
-| <code>domain</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>github_client_id</code> | GitHub OAuth app client ID (public, not secret) | <code>string</code> | No | <code>""</code> | No |
-| <code>github_client_secret</code> | GitHub OAuth app client secret | <code>string</code> | No | <code>""</code> | Yes |
-| <code>github_oauth_enabled</code> | Enable GitHub OAuth for Supabase app users via GoTrue | <code>bool</code> | No | <code>false</code> | No |
-| <code>github_redirect_allow_list</code> | Extra allowed redirect origins as explicit globs (e.g. https://app.example.com/**). The module always prepends https://${domain}/** itself. | <code>list(string)</code> | No | <code>[]</code> | No |
-| <code>k8s_ingress_class</code> | _No description provided._ | <code>string</code> | No | <code>"nginx"</code> | No |
-| <code>litellm_api_key</code> | LiteLLM master key for the Studio AI assistant (secret.dashboard.openAiApiKey). Required when litellm_base_url is set. | <code>string</code> | No | <code>""</code> | Yes |
-| <code>litellm_base_url</code> | OpenAI-compatible base URL of the shared LiteLLM gateway (in-cluster Service). Empty disables the Studio AI assistant: no OPENAI_BASE_URL, empty OPENAI_API_KEY. Studio hardcodes model gpt-6-luna — the gateway must alias it. | <code>string</code> | No | <code>""</code> | No |
-| <code>namespace</code> | Namespace pour Listmonk | <code>string</code> | No | <code>"supabase"</code> | No |
-| <code>persistence_db_size</code> | Size of persistentVolumeClaims for Supabase components | <code>string</code> | No | <code>"512Mi"</code> | No |
-| <code>persistence_minio_size</code> | Size of persistentVolumeClaims for Supabase components | <code>string</code> | No | <code>"512Mi"</code> | No |
-| <code>persistence_size</code> | Size of persistentVolumeClaims for Supabase components | <code>string</code> | No | <code>"256Mi"</code> | No |
-| <code>public_paths</code> | Supabase API paths kept on the public host (Studio stays behind the NetBird gate) | <code>list(string)</code> | No | [Structured value](#tf-modules-services-supabase-public_paths-default) | No |
-| <code>smtp_host</code> | SMTP host service name | <code>string</code> | Yes | &mdash; | No |
-| <code>smtp_pass</code> | SMTP password | <code>string</code> | Yes | &mdash; | Yes |
-| <code>smtp_port</code> | SMTP port | <code>number</code> | Yes | &mdash; | No |
-| <code>smtp_user</code> | SMTP username | <code>string</code> | Yes | &mdash; | No |
-| <code>storage_class</code> | StorageClass for Supabase PVCs | <code>string</code> | No | <code>"local-path"</code> | No |
-
-##### Structured and multiline defaults
-
-<a id="tf-modules-services-supabase-public_paths-default"></a>
-
-**`public_paths`**
-
-```json
-[
-  "/auth/v1",
-  "/rest/v1",
-  "/storage/v1",
-  "/realtime/v1",
-  "/functions/v1"
-]
-```
-
-#### `tf-modules-services/supabase-config`
-
-Declared inputs: **3**.
-
-| Name | Description | Type | Required | Default | Sensitive |
-|---|---|---|---|---|---|
-| <code>buckets</code> | Storage buckets keyed by name. Destroy fails on a non-empty bucket (storage-api refuses) — empty it first. | <code>map(object({<br>    public             = optional(bool, false)<br>    file_size_limit    = optional(number)<br>    allowed_mime_types = optional(list(string))<br>  }))</code> | No | <code>{}</code> | No |
-| <code>enable_pgvector</code> | CREATE EXTENSION IF NOT EXISTS vector via pg-meta (idempotent). Embeddings/AI workloads need it. | <code>bool</code> | No | <code>true</code> | No |
-| <code>oidc_client</code> | Dex OIDC client for Supabase app-user SSO (paas layer client id 'supabase'): null registers no custom provider. issuer is the Dex base URL; GoTrue discovers endpoints from &lt;issuer&gt;/.well-known/openid-configuration. | <code>object({<br>    client_id     = string<br>    client_secret = string<br>    issuer        = string<br>  })</code> | No | <code>null</code> | Yes |
-
-#### `tf-modules-services/valkey`
-
-Declared inputs: **9**.
-
-| Name | Description | Type | Required | Default | Sensitive |
-|---|---|---|---|---|---|
-| <code>data_storage_className</code> | StorageClass name for Valkey data PVC | <code>string</code> | No | <code>"local-path"</code> | No |
-| <code>data_storage_enabled</code> | Enable persistent data storage for Valkey | <code>bool</code> | No | <code>true</code> | No |
-| <code>data_storage_keepPvc</code> | Keep the PVC when uninstalling the Valkey release | <code>bool</code> | No | <code>false</code> | No |
-| <code>data_storage_requestedSize</code> | Requested size for Valkey data PVC | <code>string</code> | No | <code>"256Mi"</code> | No |
-| <code>replica_count</code> | Number of Valkey replicas | <code>number</code> | No | <code>1</code> | No |
-| <code>valkey_chart_version</code> | Version of the Valkey Helm chart | <code>string</code> | No | <code>"0.12.1"</code> | No |
-| <code>valkey_helm_repo</code> | OCI or HTTP Helm repository URL for the Valkey chart | <code>string</code> | No | <code>"https://valkey.io/valkey-helm"</code> | No |
-| <code>valkey_namespace</code> | Kubernetes namespace where Valkey will be installed | <code>string</code> | Yes | &mdash; | No |
-| <code>valkey_service_name</code> | Kubernetes Service name for Valkey | <code>string</code> | No | <code>"valkey"</code> | No |
-
-#### `tf-modules-services/windmill`
-
-Declared inputs: **14**.
-
-| Name | Description | Type | Required | Default | Sensitive |
-|---|---|---|---|---|---|
-| <code>app_resources</code> | CPU/memory requests and limits for the Windmill app (server) pod | <code>object({<br>    requests = optional(object({<br>      cpu    = optional(string)<br>      memory = optional(string)<br>    }))<br>    limits = optional(object({<br>      cpu    = optional(string)<br>      memory = optional(string)<br>    }))<br>  })</code> | No | [Structured value](#tf-modules-services-windmill-app_resources-default) | No |
-| <code>cert_manager_cluster_issuer</code> | ClusterIssuer that issues the websocket ingress TLS certificate | <code>string</code> | No | <code>""</code> | No |
-| <code>chart_version</code> | _No description provided._ | <code>string</code> | No | <code>"4.0.367"</code> | No |
-| <code>enable_extra</code> | windmill-extra pod (LSP code completion, multiplayer editing, debugger) — off by default to fit the local VM. Also gates the public websocket ingress. | <code>bool</code> | No | <code>false</code> | No |
-| <code>k8s_ingress_class</code> | Public ingress class for the websocket ingress | <code>string</code> | No | <code>"nginx"</code> | No |
-| <code>litellm_api_key</code> | LiteLLM master key. Stored as the secret variable u/admin/litellm_master_key; the customai resource references it as $var, never inline. | <code>string</code> | No | <code>""</code> | Yes |
-| <code>litellm_base_url</code> | OpenAI-compatible base URL of the shared LiteLLM gateway (in-cluster Service). Empty disables the AI wiring: no customai resource, no ai_config. | <code>string</code> | No | <code>""</code> | No |
-| <code>mesh_host</code> | Mesh hostname served by the NetBird reverse proxy — pins Windmill BASE_URL | <code>string</code> | Yes | &mdash; | No |
-| <code>oidc_client</code> | Dex OIDC client for SSO (paas layer client id 'windmill'): null keeps password login as the only method. issuer is the Dex base URL; endpoints are &lt;issuer&gt;/auth, /token, /userinfo. | <code>object({<br>    client_id     = string<br>    client_secret = string<br>    issuer        = string<br>  })</code> | No | <code>null</code> | Yes |
-| <code>postgres_persistence_size</code> | _No description provided._ | <code>string</code> | No | <code>"512Mi"</code> | No |
-| <code>storage_class</code> | _No description provided._ | <code>string</code> | No | <code>"local-path"</code> | No |
-| <code>superadmin_secret</code> | SUPERADMIN_SECRET for the windmill server pod; the same value authenticates the restful provider in tf-root-apps as a full superadmin. | <code>string</code> | Yes | &mdash; | Yes |
-| <code>worker_resources</code> | CPU/memory requests and limits for the default worker group pods | <code>object({<br>    requests = optional(object({<br>      cpu    = optional(string)<br>      memory = optional(string)<br>    }))<br>    limits = optional(object({<br>      cpu    = optional(string)<br>      memory = optional(string)<br>    }))<br>  })</code> | No | [Structured value](#tf-modules-services-windmill-worker_resources-default) | No |
-| <code>ws_public_host</code> | Public hostname of the websocket ingress (LSP + debugger). The mesh UI reaches it through the ws_base_url instance setting. Empty disables the ingress. | <code>string</code> | No | <code>""</code> | No |
-
-##### Structured and multiline defaults
-
-<a id="tf-modules-services-windmill-app_resources-default"></a>
-
-**`app_resources`**
-
-```json
-{
-  "limits": {
-    "cpu": "1",
-    "memory": "1Gi"
-  },
-  "requests": {
-    "cpu": "100m",
-    "memory": "256Mi"
-  }
-}
-```
-
-<a id="tf-modules-services-windmill-worker_resources-default"></a>
-
-**`worker_resources`**
-
-```json
-{
-  "limits": {
-    "cpu": "1",
-    "memory": "1Gi"
-  },
-  "requests": {
-    "cpu": "100m",
-    "memory": "256Mi"
-  }
-}
-```
-
-### `tf-modules-github`
-
-#### `tf-modules-github/repos-config`
-
-Declared inputs: **7**.
-
-| Name | Description | Type | Required | Default | Sensitive |
-|---|---|---|---|---|---|
-| <code>extra_repositories</code> | Bare repository names under the OTHER owner (the github.ci_extra provider<br>the root passes) that receive the same secrets and variables — e.g. the<br>user-owned repo hosting the terraform-apply workflow. The owner comes from<br>that provider's configuration, never from these names. github_token must<br>be able to manage them. | <code>list(string)</code> | No | <code>[]</code> | No |
-| <code>github_organization</code> | _No description provided._ | <code>string</code> | No | <code>"org-404"</code> | No |
-| <code>github_token</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | Yes |
-| <code>ignored_repos</code> | _No description provided._ | <code>list</code> | No | [Structured value](#tf-modules-github-repos-config-ignored_repos-default) | No |
-| <code>per_repo_variables</code> | Variables to create on specific repositories only. Outer map key is the repository name, inner map keys are variable names. | <code>map(map(string))</code> | No | <code>{}</code> | No |
-| <code>repo_secrets</code> | Secrets to create on every repository returned by this module. Map keys are secret names and values are secret values. | <code>map(string)</code> | No | <code>{}</code> | No |
-| <code>repo_variables</code> | Variables to create on every repository returned by this module. Map keys are variable names and values are variable values. | <code>map(string)</code> | No | <code>{}</code> | No |
-
-##### Structured and multiline defaults
-
-<a id="tf-modules-github-repos-config-ignored_repos-default"></a>
-
-**`ignored_repos`**
-
-```json
-[
-  ".github",
-  "plateforme",
-  "secrets"
-]
-```
-
-#### `tf-modules-github/team`
-
-Declared inputs: **5**.
-
-| Name | Description | Type | Required | Default | Sensitive |
-|---|---|---|---|---|---|
-| <code>description</code> | _No description provided._ | <code>string</code> | No | <code>"Team"</code> | No |
-| <code>github_organization</code> | _No description provided._ | <code>string</code> | No | <code>"org-404"</code> | No |
-| <code>github_team</code> | _No description provided._ | <code>string</code> | No | <code>"ops-team-staging"</code> | No |
-| <code>github_token</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | Yes |
-| <code>roles</code> | _No description provided._ | <code>list(string)</code> | No | [Structured value](#tf-modules-github-team-roles-default) | No |
-
-##### Structured and multiline defaults
-
-<a id="tf-modules-github-team-roles-default"></a>
-
-**`roles`**
-
-```json
-[
-  "admin",
-  "member"
-]
-```
-
-### `tf-modules-monitoring`
-
-#### `tf-modules-monitoring/victoria`
+| <code>generate</code> | NEW credentials OpenBao must generate: service -&gt; field -&gt; random bytes (hex output is twice as many characters). Fields already in the store are left alone. | <code>map(map(number))</code> | No | <code>{}</code> | No |
+| <code>manage_policy</code> | Own the terraform-admin policy. True in the layer that owns the server (paas); false elsewhere, so two states never fight over one policy. | <code>bool</code> | No | <code>true</code> | No |
+| <code>mount</code> | KV v2 mount holding one entry per service | <code>string</code> | No | <code>"platform"</code> | No |
+| <code>seed</code> | Values that already exist (legacy random_password results), imported once so nothing rotates. service -&gt; field -&gt; value. | <code>map(map(string))</code> | No | <code>{}</code> | Yes |
+
+### `tf-modules-monitoring/victoria`
 
 Declared inputs: **10**.
 
@@ -771,46 +494,7 @@ Declared inputs: **10**.
 | <code>stack_chart_version</code> | victoria-metrics-k8s-stack chart version (operator, vmsingle, vmagent, vmalert, alertmanager, vlsingle, vlagent, exporters) | <code>string</code> | No | <code>"0.102.0"</code> | No |
 | <code>storage_class</code> | StorageClass for the metrics and logs volumes | <code>string</code> | No | <code>"longhorn"</code> | No |
 
-## Composition root inputs
-
-#### `tf-root-network`
-
-Declared inputs: **16**.
-
-| Name | Description | Type | Required | Default | Sensitive |
-|---|---|---|---|---|---|
-| <code>additional_domains</code> | _No description provided._ | <code>list(string)</code> | No | <code>[]</code> | No |
-| <code>api_endpoint</code> | _No description provided._ | <code>string</code> | No | <code>""</code> | No |
-| <code>enable_mesh</code> | Create a code-managed reusable NetBird setup key for the node (overrides the SOPS netbird_setup_key, which can expire silently) | <code>bool</code> | No | <code>false</code> | No |
-| <code>gandi_token</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>github_action_client_id</code> | _No description provided._ | <code>string</code> | No | <code>"apps-github-actions-staging"</code> | No |
-| <code>github_team</code> | _No description provided._ | <code>string</code> | No | <code>"ops-team-staging"</code> | No |
-| <code>machine</code> | _No description provided._ | <code>object({<br>    node_hostname = string<br>    node_id       = string<br>  node_ip = string })</code> | Yes | &mdash; | No |
-| <code>netbird_api_token</code> | NetBird Management API PAT — only used to create the node setup key when enable_mesh is true | <code>string</code> | No | <code>""</code> | Yes |
-| <code>netbird_setup_key</code> | _No description provided._ | <code>string</code> | No | <code>""</code> | Yes |
-| <code>nix_flake</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>nix_flake_reset</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>object_storage</code> | _No description provided._ | <code>object({<br>    access_key = string<br>    secret_key = string<br>    s3_url     = string<br>    region     = optional(string, "eu2")<br>  })</code> | Yes | &mdash; | Yes |
-| <code>paas_base_domain</code> | _No description provided._ | <code>string</code> | No | <code>"kube.test"</code> | No |
-| <code>remote_k3s_config_location</code> | _No description provided._ | <code>string</code> | No | <code>"/etc/rancher/rke2/rke2.yaml"</code> | No |
-| <code>ssh_allowlist</code> | _No description provided._ | <code>list(string)</code> | No | <code>[]</code> | No |
-| <code>ssh_connection</code> | _No description provided._ | <code>object({<br>    user        = string<br>    public_key  = string<br>    private_key = string<br>  })</code> | No | [Structured value](#tf-root-network-ssh_connection-default) | Yes |
-
-##### Structured and multiline defaults
-
-<a id="tf-root-network-ssh_connection-default"></a>
-
-**`ssh_connection`**
-
-```json
-{
-  "private_key": "~/.ssh/id_ed25519",
-  "public_key": "~/.ssh/id_ed25519.pub",
-  "user": "admin"
-}
-```
-
-#### `tf-root-paas`
+### `tf-root-paas`
 
 Declared inputs: **47**.
 
@@ -818,28 +502,28 @@ Declared inputs: **47**.
 |---|---|---|---|---|---|
 | <code>arc_namespace</code> | Namespace where the GitHub Actions Runner Controller (ARC) is installed by CI. | <code>string</code> | No | <code>"arc-systems"</code> | No |
 | <code>bucket_prefix</code> | Prefix for per-repo S3 bucket names (must be globally unique on Contabo) | <code>string</code> | No | <code>"paas"</code> | No |
-| <code>cert_manager_email</code> | _No description provided._ | <code>string</code> | No | <code>""</code> | No |
-| <code>cert_manager_letsencrypt_env</code> | _No description provided._ | <code>string</code> | No | <code>"local"</code> | No |
-| <code>cert_manager_namespace</code> | _No description provided._ | <code>string</code> | No | <code>"cert-manager"</code> | No |
+| <code>cert_manager_email</code> | Email for the Let's Encrypt ACME account. | <code>string</code> | No | <code>""</code> | No |
+| <code>cert_manager_letsencrypt_env</code> | ACME environment selector: local (pebble), staging or prod. | <code>string</code> | No | <code>"local"</code> | No |
+| <code>cert_manager_namespace</code> | Namespace cert-manager is installed into. | <code>string</code> | No | <code>"cert-manager"</code> | No |
 | <code>ci_authorized_namespaces</code> | List of namespaces that CI can access for deploying applications. These namespaces should be created beforehand. | <code>list(string)</code> | No | [Structured value](#tf-root-paas-ci_authorized_namespaces-default) | No |
-| <code>dex_namespace</code> | _No description provided._ | <code>string</code> | No | <code>"dex"</code> | No |
+| <code>dex_namespace</code> | Namespace Dex is installed into. | <code>string</code> | No | <code>"dex"</code> | No |
 | <code>enable_dex</code> | Dex is the only kube login method, for people (GitHub teams) and CI (token<br>exchange). It must stay enabled; the ServiceAccount token and<br>admin-certificate login paths were removed on purpose. It does not gate the<br>admin UIs: they rely on the NetBird reverse proxy (enable_mesh). | <code>bool</code> | No | <code>true</code> | No |
 | <code>enable_github_integration</code> | Manage the GitHub org (teams, repo variables/secrets, per-repo buckets,<br>dex github connector). Prod (contabo) keeps it on. Local must disable it:<br>the wrapper points at the same real org, and an unprefixed local apply<br>would clobber prod repo secrets/variables. github_* inputs are ignored<br>when false (dex serves static clients only). | <code>bool</code> | No | <code>true</code> | No |
 | <code>enable_mesh</code> | Admin UIs (longhorn here, n8n/supabase/windmill in the apps layer) live on<br>&lt;app&gt;.mesh.&lt;paas_base_domain&gt;, served by the NetBird reverse proxy (BYOP<br>pod) with NetBird-Only Access (access groups ops/ci; windmill/supabase<br>use the built-in All group — any connected mesh peer). No admin ingress<br>exists. It must be true: no environment may run with public admin UIs<br>(oauth2-proxy, the source-IP allowlist and the internal ingress were all<br>removed). Local env: true. | <code>bool</code> | No | <code>false</code> | No |
 | <code>enable_openbao</code> | Credential view: OpenBao on openbao.mesh.&lt;paas_base_domain&gt;, NetBird<br>ops/ci only, GitHub login through Dex, read-only for the ops team. The<br>paas layer runs the server, the apps layer writes the entries. On by<br>default; needs enable_mesh and enable_dex (both must stay true anyway).<br>Turning it off after the apps layer applied needs a state rm of<br>module.openbao_config[0] first — see docs/5-mesh-access.md. | <code>bool</code> | No | <code>true</code> | No |
 | <code>enable_t3_desktop</code> | Front an operator desktop's T3 Code worker (nixos-darwin/t3code.nix) as the NetBird-Only service mac.&lt;mesh domain&gt;, ops-only. The desktop is a mesh peer, so the proxy targets it by peer, not as a direct upstream. T3 refuses plain-http environment links off-loopback, so this HTTPS front is what lets the node link back to the desktop. | <code>bool</code> | No | <code>false</code> | No |
 | <code>enable_t3_worker</code> | Front the node's T3 Code worker (nixos/t3code.nix) as the NetBird-Only service t3.&lt;mesh domain&gt;. Leave off where no worker is deployed. | <code>bool</code> | No | <code>false</code> | No |
-| <code>github_action_client_id</code> | _No description provided._ | <code>string</code> | No | <code>"apps-github-actions-staging"</code> | No |
-| <code>github_apps_team</code> | _No description provided._ | <code>string</code> | No | <code>"apps-team-staging"</code> | No |
-| <code>github_client_id</code> | _No description provided._ | <code>string</code> | No | <code>""</code> | No |
-| <code>github_client_secret</code> | _No description provided._ | <code>string</code> | No | <code>""</code> | No |
-| <code>github_organization</code> | _No description provided._ | <code>string</code> | No | <code>"org-404"</code> | No |
-| <code>github_team</code> | _No description provided._ | <code>string</code> | No | <code>"ops-team-staging"</code> | No |
-| <code>github_token</code> | _No description provided._ | <code>string</code> | No | <code>""</code> | Yes |
-| <code>k3s_config</code> | _No description provided._ | <code>object({<br>    cluster_ca_certificate = string<br>    client_certificate     = string<br>    client_key             = string<br>  })</code> | Yes | &mdash; | Yes |
-| <code>k3s_endpoint</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>k3s_node_name</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>k3s_port</code> | _No description provided._ | <code>string</code> | No | <code>"6443"</code> | No |
+| <code>github_action_client_id</code> | Dex static client id used by GitHub Actions (token exchange). | <code>string</code> | No | <code>"apps-github-actions-staging"</code> | No |
+| <code>github_apps_team</code> | Apps team slug admitted by Dex (apps workspace). | <code>string</code> | No | <code>"apps-team-staging"</code> | No |
+| <code>github_client_id</code> | GitHub OAuth app client id for the Dex GitHub connector. | <code>string</code> | No | <code>""</code> | No |
+| <code>github_client_secret</code> | GitHub OAuth app client secret for the Dex GitHub connector. | <code>string</code> | No | <code>""</code> | No |
+| <code>github_organization</code> | GitHub organization managed by the integration. | <code>string</code> | No | <code>"org-404"</code> | No |
+| <code>github_team</code> | Ops team slug admitted by Dex and mapped to the ops group. | <code>string</code> | No | <code>"ops-team-staging"</code> | No |
+| <code>github_token</code> | GitHub API token for the org integration; empty when enable_github_integration is false (local). | <code>string</code> | No | <code>""</code> | Yes |
+| <code>k3s_config</code> | Cluster CA and client certificate/key from the network layer (Kubernetes provider auth). | <code>object({<br>    cluster_ca_certificate = string<br>    client_certificate     = string<br>    client_key             = string<br>  })</code> | Yes | &mdash; | Yes |
+| <code>k3s_endpoint</code> | Apiserver endpoint (host) of the cluster. | <code>string</code> | Yes | &mdash; | No |
+| <code>k3s_node_name</code> | Name of the node in the cluster. | <code>string</code> | Yes | &mdash; | No |
+| <code>k3s_port</code> | Apiserver port. | <code>string</code> | No | <code>"6443"</code> | No |
 | <code>k8s_ingress_class</code> | ingress class | <code>string</code> | No | <code>"nginx"</code> | No |
 | <code>letsencrypt_envs</code> | Letsencrypt Envs for staging and production | <code>object({<br>    staging = string<br>    prod    = string<br>  })</code> | No | [Structured value](#tf-root-paas-letsencrypt_envs-default) | No |
 | <code>letsencrypt_envs_ca_certs</code> | Letsencrypt Envs CA Certs for staging and production | <code>object({<br>    staging = string<br>    prod    = string<br>  })</code> | No | [Structured value](#tf-root-paas-letsencrypt_envs_ca_certs-default) | No |
@@ -857,14 +541,14 @@ Declared inputs: **47**.
 | <code>node_hostname</code> | OS hostname of the node = its NetBird peer name (kube.mesh A record lookup) | <code>string</code> | No | <code>"nixos"</code> | No |
 | <code>node_pod_ip</code> | Node's flannel.1 address: the reverse proxy's direct upstream for node-hosted services | <code>string</code> | No | <code>"10.42.1.0"</code> | No |
 | <code>object_storage</code> | S3-compatible object storage credentials (Contabo on prod, MinIO on local) | <code>object({<br>    access_key = string<br>    secret_key = string<br>    s3_url     = string<br>    region     = optional(string, "eu2")<br>  })</code> | No | [Structured value](#tf-root-paas-object_storage-default) | Yes |
-| <code>paas_base_domain</code> | _No description provided._ | <code>string</code> | No | <code>"kube.test"</code> | No |
+| <code>paas_base_domain</code> | Base domain of the platform (ingress hosts, mesh zone). | <code>string</code> | No | <code>"kube.test"</code> | No |
 | <code>password</code> | Network layer output `password`: the node's admin (SSH) login, shown in the credential view's node-admin entry. Empty when the network output is absent. | <code>string</code> | No | <code>""</code> | Yes |
-| <code>repo_variables_prefix</code> | _No description provided._ | <code>string</code> | No | <code>"staging_"</code> | No |
-| <code>services_subdomains</code> | _No description provided._ | <code>list</code> | No | [Structured value](#tf-root-paas-services_subdomains-default) | No |
+| <code>repo_variables_prefix</code> | Prefix for published repo variable names (separates staging/prod). | <code>string</code> | No | <code>"staging_"</code> | No |
+| <code>services_subdomains</code> | Subdomains reserved for platform services (DNS/ingress). | <code>list</code> | No | [Structured value](#tf-root-paas-services_subdomains-default) | No |
 | <code>t3_desktop_peer</code> | NetBird peer name (the machine's hostname, e.g. Windows-8-Phone.local) of the desktop T3 worker. Resolved to a peer id at plan time; must match exactly one peer. | <code>string</code> | No | <code>""</code> | No |
 | <code>t3_mesh_wide</code> | Gate the node T3 worker (and its /pairing/ page) with the built-in All group (any connected mesh peer) instead of ops-only. On: every peer can reach the UI, pair, and share claude sessions; NetBird identity is the only gate. Off: ops-only. | <code>bool</code> | No | <code>true</code> | No |
 
-##### Structured and multiline defaults
+#### Structured and multiline defaults
 
 <a id="tf-root-paas-ci_authorized_namespaces-default"></a>
 
@@ -927,44 +611,370 @@ Declared inputs: **47**.
 ]
 ```
 
-#### `tf-root-apps`
+## Layer 4 - apps
+
+```mermaid
+flowchart LR
+  n0["tf-modules-services/listmonk"]
+  n1["tf-modules-services/litellm"]
+  n2["tf-modules-services/mongodb"]
+  n3["tf-modules-services/n8n"]
+  n4["tf-modules-services/openbao-config"]
+  n5["tf-modules-services/playwright-mcp"]
+  n6["tf-modules-services/postgres"]
+  n7["tf-modules-services/smtp-relay"]
+  n8["tf-modules-services/supabase"]
+  n9["tf-modules-services/supabase-config"]
+  n10["tf-modules-services/valkey"]
+  n11["tf-modules-services/windmill"]
+  n12["tf-root-apps"]
+  n35["tf-modules-k8s/openbao-credentials"]
+  n0 -->|gotrue_postgres| n6
+  n3 -->|n8n_postgres| n6
+  n3 -->|valkey| n10
+  n11 -->|windmill_postgres| n6
+  n12 -->|litellm| n1
+  n12 -->|mail-relay| n7
+  n12 -->|n8n| n3
+  n12 -->|openbao_config| n4
+  n12 -->|openbao_credentials| n35
+  n12 -->|playwright_mcp| n5
+  n12 -->|supabase| n8
+  n12 -->|supabase_config| n9
+  n12 -->|windmill| n11
+```
+
+### `tf-modules-services/listmonk`
+
+Declared inputs: **10**.
+
+| Name | Description | Type | Required | Default | Sensitive |
+|---|---|---|---|---|---|
+| <code>cert_manager_cluster_issuer</code> | cert-manager ClusterIssuer that issues the ingress TLS certificate. | <code>string</code> | Yes | &mdash; | No |
+| <code>chart_version</code> | Version du Helm chart | <code>string</code> | No | <code>"0.1.12"</code> | No |
+| <code>domain</code> | Public hostname of the Listmonk UI. | <code>string</code> | Yes | &mdash; | No |
+| <code>ingress_annotations</code> | nginx-ingress annotations gating the admin Ingress (the NetBird mesh source-range allowlist) | <code>map(string)</code> | No | <code>{}</code> | No |
+| <code>k8s_ingress_class</code> | Ingress class for the Listmonk ingress. | <code>string</code> | No | <code>"nginx"</code> | No |
+| <code>listmonk_smtp_main_host</code> | SMTP server host | <code>string</code> | No | <code>"smtp.gmail.com"</code> | No |
+| <code>listmonk_smtp_main_password</code> | SMTP password | <code>string</code> | Yes | &mdash; | Yes |
+| <code>listmonk_smtp_main_port</code> | SMTP port (587 or 465) | <code>number</code> | No | <code>587</code> | No |
+| <code>listmonk_smtp_main_username</code> | SMTP username | <code>string</code> | Yes | &mdash; | No |
+| <code>namespace</code> | Namespace pour Listmonk | <code>string</code> | No | <code>"listmonk"</code> | No |
+
+### `tf-modules-services/litellm`
+
+Declared inputs: **8**.
+
+| Name | Description | Type | Required | Default | Sensitive |
+|---|---|---|---|---|---|
+| <code>alibaba_token_api_key</code> | Alibaba token plan API key (top-level SOPS env YAML key) | <code>string</code> | Yes | &mdash; | Yes |
+| <code>credentials</code> | Values read from OpenBao by the root module. Empty on a fresh environment: the local generators seed the store instead. | <code>map(string)</code> | No | <code>{}</code> | Yes |
+| <code>image</code> | Gateway image built from nixpkgs/litellm-gateway.nix; CI (.github/workflows/litellm-image.yml) keeps only the latest tag. | <code>string</code> | No | <code>"ghcr.io/loic-roux-404/plateforme/litellm:latest"</code> | No |
+| <code>mesh_host</code> | Gateway host inside the mesh zone (required: no public ingress). Served by the NetBird reverse proxy (paas layer); every LLM route still authenticates with the generated master key. | <code>string</code> | Yes | &mdash; | No |
+| <code>opencode_api_key</code> | OpenCode Zen API key (top-level SOPS env YAML key, same name as darwin.yaml) | <code>string</code> | Yes | &mdash; | Yes |
+| <code>registry_password</code> | GHCR pull password/token paired with registry_username. | <code>string</code> | No | <code>""</code> | Yes |
+| <code>registry_username</code> | GHCR pull credentials for the (private) gateway package. Same credentials the root already uses for ghcr OCI helm registries. Empty = no pull secret (works only if the package is public). | <code>string</code> | No | <code>""</code> | No |
+| <code>zai_api_key</code> | Z.ai coding plan API key (top-level SOPS env YAML key) | <code>string</code> | Yes | &mdash; | Yes |
+
+### `tf-modules-services/mongodb`
+
+Declared inputs: **9**.
+
+| Name | Description | Type | Required | Default | Sensitive |
+|---|---|---|---|---|---|
+| <code>chart_version</code> | Bitnami MongoDB Helm chart version. | <code>string</code> | No | <code>"20.0.20"</code> | No |
+| <code>credentials</code> | Values read from OpenBao by the root module. Empty on a fresh environment: the local generators seed the store instead. | <code>map(string)</code> | No | <code>{}</code> | Yes |
+| <code>mongodb_persistence_size</code> | Size of the MongoDB data PVC. | <code>string</code> | No | <code>"512Mi"</code> | No |
+| <code>mongodb_resource_preset</code> | Bitnami resource preset name (none/nano/micro/small/medium/large/xlarge/2xlarge). | <code>string</code> | No | <code>"small"</code> | No |
+| <code>mongodb_storage_class</code> | StorageClass for the MongoDB data PVC. | <code>string</code> | No | <code>"local-path"</code> | No |
+| <code>name</code> | Helm release name for MongoDB. | <code>string</code> | No | <code>"mongodb"</code> | No |
+| <code>namespace</code> | Namespace where MongoDB will be deployed | <code>string</code> | Yes | &mdash; | No |
+| <code>replica_count</code> | Number of MongoDB replicas. | <code>number</code> | No | <code>1</code> | No |
+| <code>replicaset</code> | Force replicaset architecture even with replica_count 1 (MongoDB change streams need a replicaset) | <code>bool</code> | No | <code>false</code> | No |
+
+### `tf-modules-services/n8n`
+
+Declared inputs: **12**.
+
+| Name | Description | Type | Required | Default | Sensitive |
+|---|---|---|---|---|---|
+| <code>cert_manager_cluster_issuer</code> | cert-manager ClusterIssuer that issues the ingress TLS certificate. | <code>string</code> | Yes | &mdash; | No |
+| <code>credentials</code> | Values read from OpenBao by the root module. Empty on a fresh environment: the local generators seed the store instead. | <code>map(string)</code> | No | <code>{}</code> | Yes |
+| <code>k8s_ingress_class</code> | Ingress class for the n8n ingress. | <code>string</code> | No | <code>"nginx"</code> | No |
+| <code>mesh_host</code> | Admin UI host inside the mesh zone (required: the editor is never public). Served by the NetBird reverse proxy; pins editorBaseUrl. | <code>string</code> | Yes | &mdash; | No |
+| <code>n8n_hostname</code> | Public hostname of the n8n webhook/editor ingress. | <code>string</code> | Yes | &mdash; | No |
+| <code>n8n_persistence_size</code> | Size of the n8n data PVC. | <code>string</code> | No | <code>"128Mi"</code> | No |
+| <code>n8n_resources</code> | CPU/memory requests and limits for the n8n main node | <code>object({<br>    requests = optional(object({<br>      cpu    = optional(string)<br>      memory = optional(string)<br>    }))<br>    limits = optional(object({<br>      cpu    = optional(string)<br>      memory = optional(string)<br>    }))<br>  })</code> | No | [Structured value](#tf-modules-services-n8n-n8n_resources-default) | No |
+| <code>n8n_version</code> | community-charts/n8n chart version — see https://artifacthub.io/packages/helm/community-charts/n8n | <code>string</code> | No | <code>"1.24.43"</code> | No |
+| <code>postgres_persistence_size</code> | Size of the embedded PostgreSQL data PVC. | <code>string</code> | No | <code>"512Mi"</code> | No |
+| <code>public_paths</code> | Paths kept on the public host when mesh_host is set (webhooks/forms carry their own auth) | <code>list(string)</code> | No | [Structured value](#tf-modules-services-n8n-public_paths-default) | No |
+| <code>storage_class</code> | StorageClass for the n8n, PostgreSQL and Valkey PVCs. | <code>string</code> | No | <code>"local-path"</code> | No |
+| <code>valkey_persistence_size</code> | Size of the embedded Valkey data PVC. | <code>string</code> | No | <code>"256Mi"</code> | No |
+
+#### Structured and multiline defaults
+
+<a id="tf-modules-services-n8n-n8n_resources-default"></a>
+
+**`n8n_resources`**
+
+```json
+{
+  "limits": {
+    "cpu": "500m",
+    "memory": "1536Mi"
+  },
+  "requests": {
+    "cpu": "100m",
+    "memory": "256Mi"
+  }
+}
+```
+
+<a id="tf-modules-services-n8n-public_paths-default"></a>
+
+**`public_paths`**
+
+```json
+[
+  "/webhook",
+  "/webhook-waiting",
+  "/form",
+  "/form-waiting"
+]
+```
+
+### `tf-modules-services/openbao-config`
+
+Declared inputs: **5**.
+
+| Name | Description | Type | Required | Default | Sensitive |
+|---|---|---|---|---|---|
+| <code>mesh_host</code> | Mesh hostname of the OpenBao UI (openbao.mesh.&lt;paas_base_domain&gt;); the OIDC callback is built from it. | <code>string</code> | Yes | &mdash; | No |
+| <code>mount</code> | KV v2 mount created by the OpenBao server's self-init (paas layer) | <code>string</code> | No | <code>"platform"</code> | No |
+| <code>oidc_client</code> | Dex static client for OpenBao (paas layer dex_clients, id 'openbao'). null = no OIDC login, userpass only. | <code>object({<br>    issuer        = string<br>    client_id     = string<br>    client_secret = string<br>  })</code> | No | <code>null</code> | Yes |
+| <code>oidc_discovery_ca_pem</code> | PEM CA chain used to validate the OIDC discovery URL. Set it where the issuer's certificate is not publicly trusted (local pebble); null uses the server's system roots. | <code>string</code> | No | <code>null</code> | No |
+| <code>ops_group_claim</code> | Dex groups claim of the ops team, &lt;github_organization&gt;:&lt;github_team name&gt;. Only this group gets a token. | <code>string</code> | Yes | &mdash; | No |
+
+### `tf-modules-services/playwright-mcp`
+
+Declared inputs: **1**.
+
+| Name | Description | Type | Required | Default | Sensitive |
+|---|---|---|---|---|---|
+| <code>namespace</code> | Existing namespace for the cluster-internal Playwright MCP server | <code>string</code> | No | <code>"default"</code> | No |
+
+### `tf-modules-services/postgres`
+
+Declared inputs: **9**.
+
+| Name | Description | Type | Required | Default | Sensitive |
+|---|---|---|---|---|---|
+| <code>credentials</code> | Values read from OpenBao by the root module. Empty on a fresh environment: the local generators seed the store instead. | <code>map(string)</code> | No | <code>{}</code> | Yes |
+| <code>postgres_db</code> | Application database name created at init. | <code>string</code> | Yes | &mdash; | No |
+| <code>postgres_initdb_scripts</code> | bitnami initdbScripts: filename -&gt; SQL, run as the postgres superuser on FIRST init only (empty PGDATA). Existing PVCs never re-run these. | <code>map(string)</code> | No | <code>{}</code> | No |
+| <code>postgres_namespace</code> | Namespace PostgreSQL is deployed into. | <code>string</code> | No | <code>"postgresql"</code> | No |
+| <code>postgres_persistence_size</code> | Size of the PostgreSQL data PVC. | <code>string</code> | No | <code>"512Mi"</code> | No |
+| <code>postgres_service_name</code> | Kubernetes Service name for PostgreSQL. | <code>string</code> | No | <code>"postgresql"</code> | No |
+| <code>postgres_storage_class</code> | StorageClass for the PostgreSQL data PVC. | <code>string</code> | No | <code>"local-path"</code> | No |
+| <code>postgres_user</code> | Application database user created at init. | <code>string</code> | No | <code>"app"</code> | No |
+| <code>postgresql_version</code> | Bitnami PostgreSQL Helm chart version. | <code>string</code> | No | <code>"18.12.20"</code> | No |
+
+### `tf-modules-services/smtp-relay`
+
+Declared inputs: **11**.
+
+| Name | Description | Type | Required | Default | Sensitive |
+|---|---|---|---|---|---|
+| <code>allowed_sender_domains</code> | List of domains allowed to send via this relay (ALLOWED_SENDER_DOMAINS) | <code>list(string)</code> | No | [Structured value](#tf-modules-services-smtp-relay-allowed_sender_domains-default) | No |
+| <code>chart_version</code> | Version of the bokysan/mail Helm chart to deploy | <code>string</code> | No | <code>"5.2.1"</code> | No |
+| <code>config_postfix_overrides</code> | Extra config.postfix key-values for the mail chart | <code>map(string)</code> | No | <code>{}</code> | No |
+| <code>extra_secret_env</code> | Additional secret environment variables for the mail chart | <code>map(string)</code> | No | <code>{}</code> | No |
+| <code>namespace</code> | Namespace pour Smtp relay | <code>string</code> | No | <code>"smtp-relay"</code> | No |
+| <code>persistence_size</code> | Persistent volume size for Postfix queue | <code>string</code> | No | <code>"128Mi"</code> | No |
+| <code>persistence_storage_class</code> | StorageClass for Postfix queue PVC | <code>string</code> | No | <code>"local-path"</code> | No |
+| <code>relay_host</code> | Postfix RELAYHOST value, e.g. smtp.example.com:25 | <code>string</code> | No | <code>"smtp.gmail.com"</code> | No |
+| <code>relay_password</code> | Postfix RELAYHOST_PASSWORD for authenticated relay | <code>string</code> | Yes | &mdash; | Yes |
+| <code>relay_tls_security_level</code> | Postfix POSTFIX_smtp_tls_security_level value | <code>string</code> | No | <code>"may"</code> | No |
+| <code>relay_username</code> | Postfix RELAYHOST_USERNAME for authenticated relay | <code>string</code> | Yes | &mdash; | No |
+
+#### Structured and multiline defaults
+
+<a id="tf-modules-services-smtp-relay-allowed_sender_domains-default"></a>
+
+**`allowed_sender_domains`**
+
+```json
+[
+  "gmail.com"
+]
+```
+
+### `tf-modules-services/supabase`
+
+Declared inputs: **21**.
+
+| Name | Description | Type | Required | Default | Sensitive |
+|---|---|---|---|---|---|
+| <code>cert_manager_cluster_issuer</code> | cert-manager ClusterIssuer that issues the ingress TLS certificate. | <code>string</code> | Yes | &mdash; | No |
+| <code>chart_version</code> | Version du Helm chart | <code>string</code> | No | <code>"0.8.0"</code> | No |
+| <code>credentials</code> | Values read from OpenBao by the root module. Empty on a fresh environment: the local generators seed the store instead. | <code>map(string)</code> | No | <code>{}</code> | Yes |
+| <code>domain</code> | Public hostname of the Supabase API/Studio ingress. | <code>string</code> | Yes | &mdash; | No |
+| <code>github_client_id</code> | GitHub OAuth app client ID (public, not secret) | <code>string</code> | No | <code>""</code> | No |
+| <code>github_client_secret</code> | GitHub OAuth app client secret | <code>string</code> | No | <code>""</code> | Yes |
+| <code>github_oauth_enabled</code> | Enable GitHub OAuth for Supabase app users via GoTrue | <code>bool</code> | No | <code>false</code> | No |
+| <code>github_redirect_allow_list</code> | Extra allowed redirect origins as explicit globs (e.g. https://app.example.com/**). The module always prepends https://${domain}/** itself. | <code>list(string)</code> | No | <code>[]</code> | No |
+| <code>k8s_ingress_class</code> | Ingress class for the Supabase ingress. | <code>string</code> | No | <code>"nginx"</code> | No |
+| <code>litellm_api_key</code> | LiteLLM master key for the Studio AI assistant (secret.dashboard.openAiApiKey). Required when litellm_base_url is set. | <code>string</code> | No | <code>""</code> | Yes |
+| <code>litellm_base_url</code> | OpenAI-compatible base URL of the shared LiteLLM gateway (in-cluster Service). Empty disables the Studio AI assistant: no OPENAI_BASE_URL, empty OPENAI_API_KEY. Studio hardcodes model gpt-6-luna — the gateway must alias it. | <code>string</code> | No | <code>""</code> | No |
+| <code>namespace</code> | Namespace Supabase is deployed into. | <code>string</code> | No | <code>"supabase"</code> | No |
+| <code>persistence_db_size</code> | Size of persistentVolumeClaims for Supabase components | <code>string</code> | No | <code>"512Mi"</code> | No |
+| <code>persistence_minio_size</code> | Size of persistentVolumeClaims for Supabase components | <code>string</code> | No | <code>"512Mi"</code> | No |
+| <code>persistence_size</code> | Size of persistentVolumeClaims for Supabase components | <code>string</code> | No | <code>"256Mi"</code> | No |
+| <code>public_paths</code> | Supabase API paths kept on the public host (Studio stays behind the NetBird gate) | <code>list(string)</code> | No | [Structured value](#tf-modules-services-supabase-public_paths-default) | No |
+| <code>smtp_host</code> | SMTP host service name | <code>string</code> | Yes | &mdash; | No |
+| <code>smtp_pass</code> | SMTP password | <code>string</code> | Yes | &mdash; | Yes |
+| <code>smtp_port</code> | SMTP port | <code>number</code> | Yes | &mdash; | No |
+| <code>smtp_user</code> | SMTP username | <code>string</code> | Yes | &mdash; | No |
+| <code>storage_class</code> | StorageClass for Supabase PVCs | <code>string</code> | No | <code>"local-path"</code> | No |
+
+#### Structured and multiline defaults
+
+<a id="tf-modules-services-supabase-public_paths-default"></a>
+
+**`public_paths`**
+
+```json
+[
+  "/auth/v1",
+  "/rest/v1",
+  "/storage/v1",
+  "/realtime/v1",
+  "/functions/v1"
+]
+```
+
+### `tf-modules-services/supabase-config`
+
+Declared inputs: **3**.
+
+| Name | Description | Type | Required | Default | Sensitive |
+|---|---|---|---|---|---|
+| <code>buckets</code> | Storage buckets keyed by name. Destroy fails on a non-empty bucket (storage-api refuses) — empty it first. | <code>map(object({<br>    public             = optional(bool, false)<br>    file_size_limit    = optional(number)<br>    allowed_mime_types = optional(list(string))<br>  }))</code> | No | <code>{}</code> | No |
+| <code>enable_pgvector</code> | CREATE EXTENSION IF NOT EXISTS vector via pg-meta (idempotent). Embeddings/AI workloads need it. | <code>bool</code> | No | <code>true</code> | No |
+| <code>oidc_client</code> | Dex OIDC client for Supabase app-user SSO (paas layer client id 'supabase'): null registers no custom provider. issuer is the Dex base URL; GoTrue discovers endpoints from &lt;issuer&gt;/.well-known/openid-configuration. | <code>object({<br>    client_id     = string<br>    client_secret = string<br>    issuer        = string<br>  })</code> | No | <code>null</code> | Yes |
+
+### `tf-modules-services/valkey`
+
+Declared inputs: **9**.
+
+| Name | Description | Type | Required | Default | Sensitive |
+|---|---|---|---|---|---|
+| <code>data_storage_className</code> | StorageClass name for Valkey data PVC | <code>string</code> | No | <code>"local-path"</code> | No |
+| <code>data_storage_enabled</code> | Enable persistent data storage for Valkey | <code>bool</code> | No | <code>true</code> | No |
+| <code>data_storage_keepPvc</code> | Keep the PVC when uninstalling the Valkey release | <code>bool</code> | No | <code>false</code> | No |
+| <code>data_storage_requestedSize</code> | Requested size for Valkey data PVC | <code>string</code> | No | <code>"256Mi"</code> | No |
+| <code>replica_count</code> | Number of Valkey replicas | <code>number</code> | No | <code>1</code> | No |
+| <code>valkey_chart_version</code> | Version of the Valkey Helm chart | <code>string</code> | No | <code>"0.12.1"</code> | No |
+| <code>valkey_helm_repo</code> | OCI or HTTP Helm repository URL for the Valkey chart | <code>string</code> | No | <code>"https://valkey.io/valkey-helm"</code> | No |
+| <code>valkey_namespace</code> | Kubernetes namespace where Valkey will be installed | <code>string</code> | Yes | &mdash; | No |
+| <code>valkey_service_name</code> | Kubernetes Service name for Valkey | <code>string</code> | No | <code>"valkey"</code> | No |
+
+### `tf-modules-services/windmill`
+
+Declared inputs: **15**.
+
+| Name | Description | Type | Required | Default | Sensitive |
+|---|---|---|---|---|---|
+| <code>app_resources</code> | CPU/memory requests and limits for the Windmill app (server) pod | <code>object({<br>    requests = optional(object({<br>      cpu    = optional(string)<br>      memory = optional(string)<br>    }))<br>    limits = optional(object({<br>      cpu    = optional(string)<br>      memory = optional(string)<br>    }))<br>  })</code> | No | [Structured value](#tf-modules-services-windmill-app_resources-default) | No |
+| <code>cert_manager_cluster_issuer</code> | ClusterIssuer that issues the websocket ingress TLS certificate | <code>string</code> | No | <code>""</code> | No |
+| <code>chart_version</code> | Windmill Helm chart version. | <code>string</code> | No | <code>"4.0.367"</code> | No |
+| <code>credentials</code> | Values read from OpenBao by the root module (superadmin_secret, postgres_password). Empty seeds the store from the local generators. | <code>map(string)</code> | No | <code>{}</code> | Yes |
+| <code>enable_extra</code> | windmill-extra pod (LSP code completion, multiplayer editing, debugger) — off by default to fit the local VM. Also gates the public websocket ingress. | <code>bool</code> | No | <code>false</code> | No |
+| <code>k8s_ingress_class</code> | Public ingress class for the websocket ingress | <code>string</code> | No | <code>"nginx"</code> | No |
+| <code>litellm_api_key</code> | LiteLLM master key. Stored as the secret variable u/admin/litellm_master_key; the customai resource references it as $var, never inline. | <code>string</code> | No | <code>""</code> | Yes |
+| <code>litellm_base_url</code> | OpenAI-compatible base URL of the shared LiteLLM gateway (in-cluster Service). Empty disables the AI wiring: no customai resource, no ai_config. | <code>string</code> | No | <code>""</code> | No |
+| <code>mesh_host</code> | Mesh hostname served by the NetBird reverse proxy — pins Windmill BASE_URL | <code>string</code> | Yes | &mdash; | No |
+| <code>oidc_client</code> | Dex OIDC client for SSO (paas layer client id 'windmill'): null keeps password login as the only method. issuer is the Dex base URL; endpoints are &lt;issuer&gt;/auth, /token, /userinfo. | <code>object({<br>    client_id     = string<br>    client_secret = string<br>    issuer        = string<br>  })</code> | No | <code>null</code> | Yes |
+| <code>postgres_persistence_size</code> | Size of the embedded PostgreSQL data PVC. | <code>string</code> | No | <code>"512Mi"</code> | No |
+| <code>storage_class</code> | StorageClass for the Windmill and embedded PostgreSQL PVCs. | <code>string</code> | No | <code>"local-path"</code> | No |
+| <code>superadmin_secret</code> | SUPERADMIN_SECRET for the windmill server pod; the same value authenticates the restful provider in tf-root-apps as a full superadmin. | <code>string</code> | Yes | &mdash; | Yes |
+| <code>worker_resources</code> | CPU/memory requests and limits for the default worker group pods | <code>object({<br>    requests = optional(object({<br>      cpu    = optional(string)<br>      memory = optional(string)<br>    }))<br>    limits = optional(object({<br>      cpu    = optional(string)<br>      memory = optional(string)<br>    }))<br>  })</code> | No | [Structured value](#tf-modules-services-windmill-worker_resources-default) | No |
+| <code>ws_public_host</code> | Public hostname of the websocket ingress (LSP + debugger). The mesh UI reaches it through the ws_base_url instance setting. Empty disables the ingress. | <code>string</code> | No | <code>""</code> | No |
+
+#### Structured and multiline defaults
+
+<a id="tf-modules-services-windmill-app_resources-default"></a>
+
+**`app_resources`**
+
+```json
+{
+  "limits": {
+    "cpu": "1",
+    "memory": "1Gi"
+  },
+  "requests": {
+    "cpu": "100m",
+    "memory": "256Mi"
+  }
+}
+```
+
+<a id="tf-modules-services-windmill-worker_resources-default"></a>
+
+**`worker_resources`**
+
+```json
+{
+  "limits": {
+    "cpu": "1",
+    "memory": "1Gi"
+  },
+  "requests": {
+    "cpu": "100m",
+    "memory": "256Mi"
+  }
+}
+```
+
+### `tf-root-apps`
 
 Declared inputs: **40**.
 
 | Name | Description | Type | Required | Default | Sensitive |
 |---|---|---|---|---|---|
-| <code>alibaba_token_api_key</code> | _No description provided._ | <code>string</code> | No | <code>""</code> | Yes |
-| <code>cert_manager_cluster_issuer</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
+| <code>alibaba_token_api_key</code> | Alibaba token plan API key for the litellm gateway (top-level SOPS env YAML key). | <code>string</code> | No | <code>""</code> | Yes |
+| <code>cert_manager_cluster_issuer</code> | cert-manager ClusterIssuer that issues app ingress TLS certificates. | <code>string</code> | Yes | &mdash; | No |
 | <code>dex_clients</code> | Dex static clients (paas layer output `dex_clients`). Windmill SSO uses the client with id 'windmill'. | <code>list(object({<br>    id           = string<br>    redirectURIs = list(string)<br>    name         = string<br>    secret       = string<br>    public       = bool<br>  }))</code> | No | <code>[]</code> | Yes |
-| <code>dex_hostname</code> | _No description provided._ | <code>string</code> | No | <code>"dex.kube.test"</code> | No |
-| <code>dex_namespace</code> | _No description provided._ | <code>string</code> | No | <code>"dex"</code> | No |
+| <code>dex_hostname</code> | Public hostname of Dex (OIDC issuer for app SSO). | <code>string</code> | No | <code>"dex.kube.test"</code> | No |
+| <code>dex_namespace</code> | Namespace Dex runs in (paas layer). | <code>string</code> | No | <code>"dex"</code> | No |
 | <code>enable_litellm</code> | Shared LiteLLM gateway (CI + operator LLM traffic). Public host, generated master-key auth, no admin UI. | <code>bool</code> | No | <code>false</code> | No |
-| <code>enable_mail_relay</code> | _No description provided._ | <code>bool</code> | No | <code>true</code> | No |
+| <code>enable_mail_relay</code> | Deploy the smtp-relay (Postfix) mail relay. | <code>bool</code> | No | <code>true</code> | No |
 | <code>enable_mesh</code> | Admin UIs live on &lt;app&gt;.mesh.&lt;paas_base_domain&gt; behind the NetBird reverse proxy (paas layer output). Must be true: no admin ingress fallback exists. | <code>bool</code> | No | <code>false</code> | No |
 | <code>enable_n8n</code> | Per-app switches so a local unit can run one stack at a time (RAM). n8n is off by default in every environment: windmill covers its use cases. | <code>bool</code> | No | <code>false</code> | No |
 | <code>enable_playwright_mcp</code> | Cluster-internal Playwright MCP server; unauthenticated, so never exposed through ingress or the mesh | <code>bool</code> | No | <code>false</code> | No |
-| <code>enable_supabase</code> | _No description provided._ | <code>bool</code> | No | <code>true</code> | No |
-| <code>enable_windmill</code> | _No description provided._ | <code>bool</code> | No | <code>false</code> | No |
-| <code>github_apps_team</code> | _No description provided._ | <code>string</code> | No | <code>"apps-team-staging"</code> | No |
+| <code>enable_supabase</code> | Deploy the Supabase backend-as-a-service. | <code>bool</code> | No | <code>true</code> | No |
+| <code>enable_windmill</code> | Deploy Windmill workflow automation. | <code>bool</code> | No | <code>false</code> | No |
+| <code>github_apps_team</code> | Apps team slug admitted to the apps workspace. | <code>string</code> | No | <code>"apps-team-staging"</code> | No |
 | <code>github_ops_team</code> | Ops team name (paas layer output). Dex sends &lt;org&gt;:&lt;team name&gt; as the groups claim; the credential view admits only that group. | <code>string</code> | No | <code>"ops-team-staging"</code> | No |
-| <code>github_organization</code> | _No description provided._ | <code>string</code> | No | <code>"org-404"</code> | No |
-| <code>github_token</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>github_username</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>k3s_config</code> | _No description provided._ | <code>object({<br>    cluster_ca_certificate = string<br>    client_certificate     = string<br>    client_key             = string<br>  })</code> | Yes | &mdash; | Yes |
-| <code>k3s_endpoint</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>k3s_node_name</code> | _No description provided._ | <code>string</code> | Yes | &mdash; | No |
-| <code>k3s_port</code> | _No description provided._ | <code>string</code> | No | <code>"6443"</code> | No |
-| <code>k8s_ingress_class</code> | _No description provided._ | <code>string</code> | No | <code>"nginx"</code> | No |
-| <code>n8n_persistence_size</code> | _No description provided._ | <code>string</code> | No | <code>"128Mi"</code> | No |
-| <code>n8n_postgres_persistence_size</code> | _No description provided._ | <code>string</code> | No | <code>"512Mi"</code> | No |
+| <code>github_organization</code> | GitHub organization (Dex groups claim, repo integration). | <code>string</code> | No | <code>"org-404"</code> | No |
+| <code>github_token</code> | GitHub API token for the apps-layer repo integration. | <code>string</code> | Yes | &mdash; | No |
+| <code>github_username</code> | GitHub username used by the apps-layer integration. | <code>string</code> | Yes | &mdash; | No |
+| <code>k3s_config</code> | Cluster CA and client certificate/key from the network layer (Kubernetes provider auth). | <code>object({<br>    cluster_ca_certificate = string<br>    client_certificate     = string<br>    client_key             = string<br>  })</code> | Yes | &mdash; | Yes |
+| <code>k3s_endpoint</code> | Apiserver endpoint (host) of the cluster. | <code>string</code> | Yes | &mdash; | No |
+| <code>k3s_node_name</code> | Name of the node in the cluster. | <code>string</code> | Yes | &mdash; | No |
+| <code>k3s_port</code> | Apiserver port. | <code>string</code> | No | <code>"6443"</code> | No |
+| <code>k8s_ingress_class</code> | Ingress class for public app ingresses. | <code>string</code> | No | <code>"nginx"</code> | No |
+| <code>n8n_persistence_size</code> | Size of the n8n data PVC. | <code>string</code> | No | <code>"128Mi"</code> | No |
+| <code>n8n_postgres_persistence_size</code> | Size of the n8n PostgreSQL data PVC. | <code>string</code> | No | <code>"512Mi"</code> | No |
 | <code>n8n_public_paths</code> | n8n paths kept on the public host (webhooks and forms carry n8n's own auth). | <code>list(string)</code> | No | [Structured value](#tf-root-apps-n8n_public_paths-default) | No |
-| <code>n8n_subdomain</code> | _No description provided._ | <code>string</code> | No | <code>"n8n"</code> | No |
+| <code>n8n_subdomain</code> | Subdomain of the n8n public host. | <code>string</code> | No | <code>"n8n"</code> | No |
 | <code>openbao</code> | OpenBao connection + paas-layer entries (paas layer output). null when enable_openbao is off there. | <code>object({<br>    address  = string<br>    username = string<br>    password = string<br>    entries  = map(map(string))<br>    # internal ACME root (local only): the OpenBao server validates Dex's<br>    # discovery URL when the OIDC method is written. Optional so a paas state<br>    # predating it still validates.<br>    discovery_ca_pem = optional(string)<br>  })</code> | No | <code>null</code> | Yes |
 | <code>opencode_api_key</code> | Provider keys for the litellm gateway. Top-level keys in the SOPS env YAML (same names as darwin.yaml) land here by variable-name match. Defaults keep environments without them plan-safe; the module rejects empty keys when enable_litellm is true. | <code>string</code> | No | <code>""</code> | Yes |
-| <code>paas_base_domain</code> | _No description provided._ | <code>string</code> | No | <code>"kube.test"</code> | No |
+| <code>paas_base_domain</code> | Base domain of the platform. | <code>string</code> | No | <code>"kube.test"</code> | No |
 | <code>smtp_main_password</code> | SMTP password | <code>string</code> | Yes | &mdash; | Yes |
 | <code>smtp_main_username</code> | SMTP username | <code>string</code> | Yes | &mdash; | Yes |
-| <code>smtp_relay_persistence_size</code> | _No description provided._ | <code>string</code> | No | <code>"128Mi"</code> | No |
+| <code>smtp_relay_persistence_size</code> | Size of the Postfix relay queue PVC. | <code>string</code> | No | <code>"128Mi"</code> | No |
 | <code>smtp_relay_storage_class</code> | Kubernetes StorageClass for the Postfix relay queue PVC | <code>string</code> | No | <code>"local-path"</code> | No |
 | <code>storage_class</code> | Kubernetes StorageClass for stateful application PVCs (n8n, supabase, windmill) | <code>string</code> | No | <code>"local-path"</code> | No |
 | <code>supabase</code> | Supabase configuration from SOPS secrets (github OAuth client_id/client_secret) | <code>object({<br>    github = object({<br>      client_id     = string<br>      client_secret = string<br>    })<br>  })</code> | No | [Structured value](#tf-root-apps-supabase-default) | Yes |
@@ -972,9 +982,9 @@ Declared inputs: **40**.
 | <code>supabase_minio_persistence_size</code> | Size of the Supabase MinIO PVC (S3 backend for storage-api). Grow with the bronze lake; Longhorn volumes expand online. | <code>string</code> | No | <code>"512Mi"</code> | No |
 | <code>supabase_public_paths</code> | Supabase API paths kept on the public host (the Studio stays behind the gate). | <code>list(string)</code> | No | [Structured value](#tf-root-apps-supabase_public_paths-default) | No |
 | <code>windmill_enable_extra</code> | windmill-extra pod (LSP, debugger) and its public websocket ingress. Off by default to fit the local VM; contabo turns it on. | <code>bool</code> | No | <code>false</code> | No |
-| <code>zai_api_key</code> | _No description provided._ | <code>string</code> | No | <code>""</code> | Yes |
+| <code>zai_api_key</code> | Z.ai coding plan API key for the litellm gateway (top-level SOPS env YAML key). | <code>string</code> | No | <code>""</code> | Yes |
 
-##### Structured and multiline defaults
+#### Structured and multiline defaults
 
 <a id="tf-root-apps-n8n_public_paths-default"></a>
 
@@ -1018,11 +1028,11 @@ Declared inputs: **40**.
 
 ## Generation coverage
 
-- Non-empty leaf modules: **34**.
+- Non-empty leaf modules: **35**.
 - Composition roots: **3**.
 - Empty placeholders: **2**.
-- Documented inputs: **341**.
-- Local module source edges: **30**.
+- Documented inputs: **351**.
+- Local module source edges: **32**.
 
 The generator compares source `variable` and local `module` declarations with
 `terraform-docs` before writing. It fails on missing, duplicate, or unresolved entries.

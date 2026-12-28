@@ -1,11 +1,12 @@
 variable "namespace" {
-  description = "Namespace pour Listmonk"
+  description = "Namespace Supabase is deployed into."
   type        = string
   default     = "supabase"
 }
 
 variable "domain" {
-  type = string
+  description = "Public hostname of the Supabase API/Studio ingress."
+  type        = string
 }
 
 variable "chart_version" {
@@ -15,11 +16,13 @@ variable "chart_version" {
 }
 
 variable "k8s_ingress_class" {
-  default = "nginx"
+  description = "Ingress class for the Supabase ingress."
+  default     = "nginx"
 }
 
 variable "cert_manager_cluster_issuer" {
-  type = string
+  description = "cert-manager ClusterIssuer that issues the ingress TLS certificate."
+  type        = string
 }
 
 variable "public_paths" {

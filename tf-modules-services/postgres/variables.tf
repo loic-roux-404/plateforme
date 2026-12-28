@@ -1,30 +1,37 @@
 variable "postgresql_version" {
-  default = "18.12.20"
+  description = "Bitnami PostgreSQL Helm chart version."
+  default     = "18.12.20"
 }
 
 variable "postgres_namespace" {
-  default = "postgresql"
+  description = "Namespace PostgreSQL is deployed into."
+  default     = "postgresql"
 }
 
 variable "postgres_db" {
-  type = string
+  description = "Application database name created at init."
+  type        = string
 }
 
 variable "postgres_user" {
-  type    = string
-  default = "app"
+  description = "Application database user created at init."
+  type        = string
+  default     = "app"
 }
 
 variable "postgres_service_name" {
-  default = "postgresql"
+  description = "Kubernetes Service name for PostgreSQL."
+  default     = "postgresql"
 }
 
 variable "postgres_storage_class" {
-  default = "local-path"
+  description = "StorageClass for the PostgreSQL data PVC."
+  default     = "local-path"
 }
 
 variable "postgres_persistence_size" {
-  default = "512Mi"
+  description = "Size of the PostgreSQL data PVC."
+  default     = "512Mi"
 }
 
 # bitnami initdbScripts: filename -> SQL, run as the postgres superuser on
