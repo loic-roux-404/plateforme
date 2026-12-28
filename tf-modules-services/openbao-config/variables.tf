@@ -35,10 +35,3 @@ variable "ops_group_claim" {
   description = "Dex groups claim of the ops team, <github_organization>:<github_team name>. Only this group gets a token."
   type        = string
 }
-
-variable "entries" {
-  description = "One KV entry per service under the mount: entry name -> flat map of credential fields. Values come from Terraform outputs, never literals."
-  type        = map(map(string))
-  sensitive   = true
-  default     = {}
-}

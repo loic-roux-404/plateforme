@@ -1,3 +1,9 @@
+variable "manage_policy" {
+  description = "Own the terraform-admin policy. True in the layer that owns the server (paas); false elsewhere, so two states never fight over one policy."
+  type        = bool
+  default     = true
+}
+
 variable "mount" {
   description = "KV v2 mount holding one entry per service"
   type        = string

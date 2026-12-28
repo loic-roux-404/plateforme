@@ -101,14 +101,14 @@ data "external" "supabase_auth_keys" {
   program = ["node", "${path.module}/auth-keys.js"]
   query = {
     jwt_secret         = local.supabase_jwt_secret
-    private_key_pem    = tls_private_key.supabase_jwt_signing.private_key_pem
-    publishable_random = random_password.supabase_publishable_key_random.result
-    secret_random      = random_password.supabase_secret_key_random.result
+    private_key_pem    = local.cred_jwt_signing_private_key
+    publishable_random = local.cred_publishable_random
+    secret_random      = local.cred_secret_random
   }
 }
 
 locals {
-  supabase_jwt_secret = random_password.supabase_jwt_secret.result
+  supabase_jwt_secret = local.cred_jwt_secret
   # real HS256 signatures (auth-keys.js): storage's S3 protocol verifies
   # SERVICE_KEY as a JWT — a random suffix fails verifyJWT
   supabase_anon_key    = data.external.supabase_auth_keys.result.anonKeyHs256
@@ -156,12 +156,12 @@ locals {
       db = {
         # direct values: `secretRefKey` is a *key-name remapping* map for
         # existing secrets (secretRef), not where the value goes
-        password = random_password.supabase_db_password.result
+        password = local.cred_db_password
         database = "supabase-pg"
       }
       analytics = {
-        publicAccessToken  = random_password.supabase_analytics_public_token.result
-        privateAccessToken = random_password.supabase_analytics_private_token.result
+        publicAccessToken  = local.cred_analytics_public_token
+        privateAccessToken = local.cred_analytics_private_token
       }
       # the auth deployment reads SMTP credentials from this secret, not from
       # environment.auth
@@ -170,25 +170,25 @@ locals {
         password = var.smtp_pass
       }
       dashboard = {
-        username = random_password.supabase_dashboard_username.result
-        password = random_password.supabase_dashboard_password.result
+        username = local.cred_dashboard_username
+        password = local.cred_dashboard_password
         # Studio AI assistant key (chart renders OPENAI_API_KEY from this).
         # Empty = assistant off; the gateway master key when litellm is on.
         openAiApiKey = var.litellm_api_key
       }
       s3 = {
-        keyId     = random_password.supabase_s3_key_id.result
-        accessKey = random_password.supabase_s3_access_key.result
+        keyId     = local.cred_s3_key_id
+        accessKey = local.cred_s3_access_key
       }
       realtime = {
-        secretKeyBase = random_password.supabase_realtime_secret_key_base.result
+        secretKeyBase = local.cred_realtime_secret_key_base
       }
       meta = {
-        cryptoKey = random_password.supabase_meta_crypto_key.result
+        cryptoKey = local.cred_meta_crypto_key
       }
       minio = {
         user     = "supa-storage"
-        password = random_password.supabase_minio_password.result
+        password = local.cred_minio_password
       }
     }
 
@@ -458,13 +458,13 @@ output "supabase_db_service_name" {
 
 output "supabase_dashboard_username" {
   description = "Supabase Studio (Kong basic-auth) username"
-  value       = random_password.supabase_dashboard_username.result
+  value       = local.cred_dashboard_username
   sensitive   = true
 }
 
 output "supabase_dashboard_password" {
   description = "Supabase Studio (Kong basic-auth) password"
-  value       = random_password.supabase_dashboard_password.result
+  value       = local.cred_dashboard_password
   sensitive   = true
 }
 
@@ -487,7 +487,7 @@ output "credentials" {
   description = "All generated Supabase credentials (OpenBao entry 'supabase')"
   sensitive   = true
   value = {
-    jwt_secret               = local.supabase_jwt_secret
+    jwt_secret               = random_password.supabase_jwt_secret.result
     jwt_signing_private_key  = tls_private_key.supabase_jwt_signing.private_key_pem
     db_user                  = random_password.supabase_db_user.result
     db_password              = random_password.supabase_db_password.result
@@ -495,7 +495,7 @@ output "credentials" {
     analytics_private_token  = random_password.supabase_analytics_private_token.result
     realtime_secret_key_base = random_password.supabase_realtime_secret_key_base.result
     meta_crypto_key          = random_password.supabase_meta_crypto_key.result
-    minio_user               = local.generated_values.secret.minio.user
+    minio_user               = "supa-storage"
     minio_password           = random_password.supabase_minio_password.result
     minio_endpoint           = "http://${local.minio_service_name}:9000"
     dashboard_username       = random_password.supabase_dashboard_username.result
@@ -504,21 +504,49 @@ output "credentials" {
     s3_access_key            = random_password.supabase_s3_access_key.result
     s3_region                = local.s3_region
     s3_endpoint              = "https://${var.domain}/storage/v1/s3"
-    publishable_key          = data.external.supabase_auth_keys.result.publishableKey
-    secret_key               = data.external.supabase_auth_keys.result.secretKey
+    publishable_random       = random_password.supabase_publishable_key_random.result
+    secret_random            = random_password.supabase_secret_key_random.result
   }
 }
 
 output "supabase_s3" {
   description = "S3 access for lakehouse clients (DuckDB httpfs, aws-cli). key_id/access_key sign against the public storage-api endpoint (region must match); minio_user/minio_password against the in-cluster MinIO endpoint. S3 keys bypass storage RLS — server-side only."
   value = {
-    key_id         = random_password.supabase_s3_key_id.result
-    access_key     = random_password.supabase_s3_access_key.result
+    key_id         = local.cred_s3_key_id
+    access_key     = local.cred_s3_access_key
     region         = local.s3_region
     endpoint       = "https://${var.domain}/storage/v1/s3"
     minio_endpoint = "http://${local.minio_service_name}:9000"
     minio_user     = local.generated_values.secret.minio.user
-    minio_password = random_password.supabase_minio_password.result
+    minio_password = local.cred_minio_password
   }
   sensitive = true
+}
+
+
+# Store wins: OpenBao is authoritative once the entry exists; the legacy
+# generator below is only the seed for a fresh environment.
+locals {
+  cred_jwt_secret               = try(var.credentials["jwt_secret"], random_password.supabase_jwt_secret.result)
+  cred_db_user                  = try(var.credentials["db_user"], random_password.supabase_db_user.result)
+  cred_db_password              = try(var.credentials["db_password"], random_password.supabase_db_password.result)
+  cred_analytics_public_token   = try(var.credentials["analytics_public_token"], random_password.supabase_analytics_public_token.result)
+  cred_analytics_private_token  = try(var.credentials["analytics_private_token"], random_password.supabase_analytics_private_token.result)
+  cred_realtime_secret_key_base = try(var.credentials["realtime_secret_key_base"], random_password.supabase_realtime_secret_key_base.result)
+  cred_meta_crypto_key          = try(var.credentials["meta_crypto_key"], random_password.supabase_meta_crypto_key.result)
+  cred_minio_password           = try(var.credentials["minio_password"], random_password.supabase_minio_password.result)
+  cred_dashboard_username       = try(var.credentials["dashboard_username"], random_password.supabase_dashboard_username.result)
+  cred_dashboard_password       = try(var.credentials["dashboard_password"], random_password.supabase_dashboard_password.result)
+  cred_s3_key_id                = try(var.credentials["s3_key_id"], random_password.supabase_s3_key_id.result)
+  cred_s3_access_key            = try(var.credentials["s3_access_key"], random_password.supabase_s3_access_key.result)
+  cred_publishable_random       = try(var.credentials["publishable_random"], random_password.supabase_publishable_key_random.result)
+  cred_secret_random            = try(var.credentials["secret_random"], random_password.supabase_secret_key_random.result)
+  cred_jwt_signing_private_key  = try(var.credentials["jwt_signing_private_key"], tls_private_key.supabase_jwt_signing.private_key_pem)
+}
+
+variable "credentials" {
+  description = "Values read from OpenBao by the root module. Empty on a fresh environment: the local generators seed the store instead."
+  type        = map(string)
+  sensitive   = true
+  default     = {}
 }

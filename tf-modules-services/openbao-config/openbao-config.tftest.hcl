@@ -1,5 +1,5 @@
 # Plan-level proof without a server: the ops login is read-only and bound to
-# the ops team claim, entries map 1:1 to KV secrets, and no Dex client means
+# the ops team claim, and no Dex client means
 # no OIDC method (userpass only).
 
 mock_provider "vault" {}
@@ -17,10 +17,6 @@ run "no_oidc_without_a_dex_client" {
     error_message = "no OIDC method without the paas layer's openbao Dex client."
   }
 
-  assert {
-    condition     = length(vault_kv_secret_v2.entry) == 0
-    error_message = "no entries by default."
-  }
 }
 
 run "ops_login_is_read_only" {
@@ -31,10 +27,6 @@ run "ops_login_is_read_only" {
       issuer        = "https://dex.kube.test"
       client_id     = "openbao"
       client_secret = "test-secret"
-    }
-    entries = {
-      litellm  = { master_key = "sk-test", url = "https://litellm.mesh.kube.test" }
-      supabase = { username = "admin", password = "test-password" }
     }
     oidc_discovery_ca_pem = "-----BEGIN CERTIFICATE-----test-root-----END CERTIFICATE-----"
   }
@@ -69,18 +61,6 @@ run "ops_login_is_read_only" {
     error_message = "the OIDC method must discover Dex, the platform's only identity provider."
   }
 
-  assert {
-    condition     = length(vault_kv_secret_v2.entry) == 2 && vault_kv_secret_v2.entry["litellm"].data_json == jsonencode({ master_key = "sk-test", url = "https://litellm.mesh.kube.test" })
-    error_message = "one KV entry per service, written verbatim from the layer outputs."
-  }
 
-  assert {
-    condition     = vault_kv_secret_v2.entry["litellm"].mount == "platform"
-    error_message = "entries go to the mount the server's self-init created (paas layer)."
-  }
 
-  assert {
-    condition     = vault_kv_secret_v2.entry["litellm"].delete_all_versions == false
-    error_message = "credentials must stay recoverable: a destroy may only soft-delete."
-  }
 }

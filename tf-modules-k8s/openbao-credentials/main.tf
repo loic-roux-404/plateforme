@@ -17,6 +17,8 @@
 # converges it, and the login picks the new capabilities up on its next token.
 # Keep in sync with the self-init copy in tf-modules-k8s/openbao.
 resource "vault_policy" "terraform_admin" {
+  count = var.manage_policy ? 1 : 0
+
   name = "terraform-admin"
 
   policy = <<-EOT

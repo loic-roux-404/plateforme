@@ -22,6 +22,7 @@ locals {
 }
 
 module "n8n" {
+  credentials                 = try(module.openbao_credentials[0].values["n8n"], {})
   source                      = "../tf-modules-services/n8n"
   count                       = var.enable_n8n ? 1 : 0
   n8n_hostname                = local.n8n_hostname
@@ -43,9 +44,10 @@ module "mail-relay" {
 }
 
 module "supabase" {
-  source = "../tf-modules-services/supabase"
-  count  = var.enable_supabase ? 1 : 0
-  domain = "supabase.${var.paas_base_domain}"
+  credentials = try(module.openbao_credentials[0].values["supabase"], {})
+  source      = "../tf-modules-services/supabase"
+  count       = var.enable_supabase ? 1 : 0
+  domain      = "supabase.${var.paas_base_domain}"
 
   smtp_host                   = var.enable_mail_relay ? module.mail-relay[0].smtp_infos.host : ""
   smtp_port                   = var.enable_mail_relay ? module.mail-relay[0].smtp_infos.port : 587
@@ -106,6 +108,7 @@ resource "random_password" "windmill_superadmin" {
 }
 
 module "windmill" {
+  credentials   = try(module.openbao_credentials[0].values["windmill"], {})
   source        = "../tf-modules-services/windmill"
   count         = var.enable_windmill ? 1 : 0
   storage_class = var.storage_class
@@ -115,7 +118,7 @@ module "windmill" {
   ws_public_host              = "windmill-ws.${var.paas_base_domain}"
   cert_manager_cluster_issuer = var.cert_manager_cluster_issuer
   k8s_ingress_class           = var.k8s_ingress_class
-  superadmin_secret           = one(random_password.windmill_superadmin[*].result)
+  superadmin_secret           = try(module.openbao_credentials[0].values["windmill"].superadmin_secret, one(random_password.windmill_superadmin[*].result))
 
   oidc_client = local.windmill_oidc_client != null ? {
     client_id     = local.windmill_oidc_client.id
@@ -133,6 +136,7 @@ module "playwright_mcp" {
 }
 
 module "litellm" {
+  credentials           = try(module.openbao_credentials[0].values["litellm"], {})
   source                = "../tf-modules-services/litellm"
   count                 = var.enable_litellm ? 1 : 0
   mesh_host             = "litellm.mesh.${var.paas_base_domain}"
@@ -204,9 +208,9 @@ locals {
     for client in var.dex_clients : client if client.id == "openbao"
   ][0], null)
 
-  # One KV entry per service carrying EVERY credential it generates, not just
-  # the login pair: OpenBao is where the operator reads and rotates them.
-  openbao_service_entries = merge(
+  # Seeds for the store: the RAW generators of each enabled service. The
+  # store wins once an entry exists, so these only matter on a fresh env.
+  openbao_service_seeds = merge(
     var.enable_supabase ? {
       supabase = merge(module.supabase[0].credentials, {
         url = "https://supabase.mesh.${var.paas_base_domain}"
@@ -216,7 +220,9 @@ locals {
       litellm = module.litellm[0].credentials
     } : {},
     var.enable_windmill ? {
-      windmill = module.windmill[0].credentials
+      windmill = merge(module.windmill[0].credentials, {
+        superadmin_secret = one(random_password.windmill_superadmin[*].result)
+      })
     } : {},
     var.enable_n8n ? {
       n8n = module.n8n[0].credentials
@@ -243,9 +249,16 @@ module "openbao_config" {
   # and the discovery document is fetched when the OIDC method is written
   oidc_discovery_ca_pem = try(var.openbao.discovery_ca_pem, null)
 
-  # only this layer's services: dex-clients, github-actions and node-admin are
-  # written by the paas layer, which owns those values
-  entries = local.openbao_service_entries
+}
+
+# The store: seeded once from the raw generators, read back for every consumer.
+# manage_policy = false — the paas layer owns the bootstrap policy.
+module "openbao_credentials" {
+  source = "../tf-modules-k8s/openbao-credentials"
+  count  = nonsensitive(var.openbao != null) ? 1 : 0
+
+  manage_policy = false
+  seed          = local.openbao_service_seeds
 }
 
 output "openbao_ui_url" {

@@ -7,8 +7,3 @@ output "mount_path" {
   description = "KV v2 mount holding one entry per service"
   value       = var.mount
 }
-
-output "entry_names" {
-  description = "Entry names written under the mount (values are never output)"
-  value       = sort(nonsensitive(keys(var.entries)))
-}

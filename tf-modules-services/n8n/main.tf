@@ -48,7 +48,7 @@ locals {
       password = module.n8n_postgres.postgres_password
     }
 
-    encryptionKey = random_password.n8n_encryption_key.result
+    encryptionKey = local.cred_encryption_key
 
     # the chart templates NODE_OPTIONS for every pod from this list; the
     # default 300MB heap OOM-kills n8n 2.x at startup ("Ineffective
@@ -170,7 +170,7 @@ resource "helm_release" "n8n" {
 
 output "n8n_encryption_key" {
   description = "The generated encryption key for n8n (save this securely!)"
-  value       = random_password.n8n_encryption_key.result
+  value       = local.cred_encryption_key
   sensitive   = true
 }
 
@@ -199,4 +199,18 @@ output "n8n_postgres_password" {
   description = "password for postgres user n8n"
   value       = module.n8n_postgres.postgres_password
   sensitive   = true
+}
+
+
+# Store wins: OpenBao is authoritative once the entry exists; the legacy
+# generator below is only the seed for a fresh environment.
+locals {
+  cred_encryption_key = try(var.credentials["encryption_key"], random_password.n8n_encryption_key.result)
+}
+
+variable "credentials" {
+  description = "Values read from OpenBao by the root module. Empty on a fresh environment: the local generators seed the store instead."
+  type        = map(string)
+  sensitive   = true
+  default     = {}
 }

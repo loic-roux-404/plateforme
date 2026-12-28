@@ -39,6 +39,9 @@ locals {
 module "windmill_postgres" {
   source = "../postgres"
 
+  # store wins for the embedded database too
+  credentials = try({ password = var.credentials["postgres_password"] }, {})
+
   postgres_db               = "windmill"
   postgres_user             = "windmill"
   postgres_service_name     = "windmill-postgres"
@@ -499,10 +502,16 @@ output "credentials" {
   description = "All generated Windmill credentials"
   sensitive   = true
   value = {
-    superadmin_secret = var.superadmin_secret
     url               = "https://${var.mesh_host}"
-    postgres_password = module.windmill_postgres.postgres_password
-    postgres_user     = module.windmill_postgres.postgres_user
-    postgres_db       = module.windmill_postgres.postgres_db
+    postgres_password = module.windmill_postgres.credentials.password
+    postgres_user     = module.windmill_postgres.credentials.user
+    postgres_db       = module.windmill_postgres.credentials.database
   }
+}
+
+variable "credentials" {
+  description = "Values read from OpenBao by the root module (superadmin_secret, postgres_password). Empty seeds the store from the local generators."
+  type        = map(string)
+  sensitive   = true
+  default     = {}
 }

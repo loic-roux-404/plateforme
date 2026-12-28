@@ -84,16 +84,13 @@ resource "vault_jwt_auth_backend_role" "ops" {
   token_ttl      = 28800 # one working session; the UI keeps the token in localStorage
 }
 
-# Keys are service names (not secret); the values are read from the sensitive
-# map so they never appear in the plan. A sensitive for_each map is rejected
-# by Terraform (AGENTS pitfall: github fan-out).
-resource "vault_kv_secret_v2" "entry" {
-  for_each = toset(nonsensitive(keys(var.entries)))
+# Entries moved to tf-modules-k8s/openbao-credentials (seed once, read back).
+# Forget them here without destroying: the values must survive the handover,
+# and the new module writes the identical seeds.
+removed {
+  from = vault_kv_secret_v2.entry
 
-  mount     = var.mount
-  name      = each.key
-  data_json = jsonencode(var.entries[each.key])
-
-  # soft delete only: these are credentials, a destroy must stay recoverable
-  delete_all_versions = false
+  lifecycle {
+    destroy = false
+  }
 }

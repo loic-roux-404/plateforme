@@ -23,7 +23,7 @@ resource "helm_release" "postgresql" {
       auth = {
         database = var.postgres_db
         username = var.postgres_user
-        password = random_password.postgres_password.result
+        password = local.cred_password
       }
       primary = {
         # chart default nano preset (192Mi limit) OOMKills postgres under load
@@ -137,7 +137,7 @@ locals {
   cluster_ip   = data.kubernetes_service_v1.postgresql.spec[0].cluster_ip
   host         = "${local.service_name}.${var.postgres_namespace}.svc.cluster.local"
   service_port = data.kubernetes_service_v1.postgresql.spec[0].port[0].port
-  password     = random_password.postgres_password.result
+  password     = local.cred_password
 }
 
 output "postgres_password" {
@@ -151,10 +151,9 @@ output "credentials" {
   description = "All generated PostgreSQL credentials"
   sensitive   = true
   value = {
-    password = local.password
+    password = random_password.postgres_password.result
     user     = var.postgres_user
     database = var.postgres_db
-    service  = local.service_name
   }
 }
 
@@ -187,4 +186,18 @@ output "postgres_service_port" {
 
 output "connection_string" {
   value = "postgresql://${var.postgres_user}:${local.password}@${local.service_name}.${var.postgres_namespace}.svc.cluster.local:${local.service_port}/${var.postgres_db}?sslmode=disable"
+}
+
+
+# Store wins: OpenBao is authoritative once the entry exists; the legacy
+# generator below is only the seed for a fresh environment.
+locals {
+  cred_password = try(var.credentials["password"], random_password.postgres_password.result)
+}
+
+variable "credentials" {
+  description = "Values read from OpenBao by the root module. Empty on a fresh environment: the local generators seed the store instead."
+  type        = map(string)
+  sensitive   = true
+  default     = {}
 }

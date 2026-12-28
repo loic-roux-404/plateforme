@@ -25,7 +25,7 @@ resource "kubernetes_secret_v1" "litellm" {
     OPENCODE_API_KEY      = var.opencode_api_key
     ZAI_API_KEY           = var.zai_api_key
     ALIBABA_TOKEN_API_KEY = var.alibaba_token_api_key
-    LITELLM_MASTER_KEY    = "sk-${random_password.master_key.result}"
+    LITELLM_MASTER_KEY    = local.cred_master_key
   }
 
   lifecycle {
@@ -176,7 +176,7 @@ resource "kubernetes_service_v1" "litellm" {
 
 output "litellm_master_key" {
   description = "Master key for every gateway route (Authorization: Bearer / x-api-key). Retrieve: make terragrunt/apps/contabo 1='output -json litellm_master_key'"
-  value       = "sk-${random_password.master_key.result}"
+  value       = local.cred_master_key
   sensitive   = true
 }
 
@@ -193,4 +193,17 @@ output "credentials" {
     master_key = "sk-${random_password.master_key.result}"
     url        = "https://${var.mesh_host}"
   }
+}
+
+# Store wins: OpenBao is authoritative once the entry exists; the legacy
+# generator below is only the seed for a fresh environment.
+locals {
+  cred_master_key = try(var.credentials["master_key"], "sk-${random_password.master_key.result}")
+}
+
+variable "credentials" {
+  description = "Values read from OpenBao by the root module. Empty on a fresh environment: the local generators seed the store instead."
+  type        = map(string)
+  sensitive   = true
+  default     = {}
 }

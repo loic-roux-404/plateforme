@@ -59,7 +59,7 @@ provider "restful" {
   security = {
     http = {
       token = {
-        token  = var.enable_windmill ? random_password.windmill_superadmin[0].result : ""
+        token  = var.enable_windmill ? try(module.openbao_credentials[0].values["windmill"].superadmin_secret, random_password.windmill_superadmin[0].result) : ""
         scheme = "Bearer"
       }
     }

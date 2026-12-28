@@ -33,11 +33,11 @@ resource "random_string" "mongodb_database" {
 }
 
 locals {
-  auth_root_password = random_password.mongodb_root_password.result
-  auth_username      = random_string.mongodb_username.result
-  auth_password      = random_password.mongodb_password.result
-  auth_database      = random_string.mongodb_database.result
-  replica_set_key    = random_password.mongodb_replica_set_key.result
+  auth_root_password = local.cred_root_password
+  auth_username      = local.cred_username
+  auth_password      = local.cred_password
+  auth_database      = local.cred_database
+  replica_set_key    = local.cred_replica_set_key
 }
 
 resource "helm_release" "mongodb" {
@@ -148,13 +148,11 @@ output "credentials" {
   description = "All generated MongoDB credentials"
   sensitive   = true
   value = {
-    username        = local.auth_username
-    password        = local.auth_password
-    root_password   = local.auth_root_password
-    database        = local.auth_database
+    username        = random_string.mongodb_username.result
+    password        = random_password.mongodb_password.result
+    root_password   = random_password.mongodb_root_password.result
+    database        = random_string.mongodb_database.result
     replica_set_key = random_password.mongodb_replica_set_key.result
-    host            = local.host
-    port            = tostring(local.port)
     replicaset      = "rs0"
   }
 }
@@ -162,4 +160,22 @@ output "credentials" {
 output "connection_string" {
   value     = "mongodb://${local.db_user_enc}:${local.db_password_enc}@${local.host}:${local.port}/${local.auth_database}?authSource=${local.auth_database}${local.db_replica_set_query}"
   sensitive = true
+}
+
+
+# Store wins: OpenBao is authoritative once the entry exists; the legacy
+# generator below is only the seed for a fresh environment.
+locals {
+  cred_root_password   = try(var.credentials["root_password"], random_password.mongodb_root_password.result)
+  cred_password        = try(var.credentials["password"], random_password.mongodb_password.result)
+  cred_replica_set_key = try(var.credentials["replica_set_key"], random_password.mongodb_replica_set_key.result)
+  cred_username        = try(var.credentials["username"], random_string.mongodb_username.result)
+  cred_database        = try(var.credentials["database"], random_string.mongodb_database.result)
+}
+
+variable "credentials" {
+  description = "Values read from OpenBao by the root module. Empty on a fresh environment: the local generators seed the store instead."
+  type        = map(string)
+  sensitive   = true
+  default     = {}
 }
