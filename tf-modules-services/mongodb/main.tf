@@ -143,6 +143,22 @@ output "replicaset_name" {
   value = "rs0"
 }
 
+# One map for the OpenBao credential store (entry 'mongodb').
+output "credentials" {
+  description = "All generated MongoDB credentials"
+  sensitive   = true
+  value = {
+    username        = local.auth_username
+    password        = local.auth_password
+    root_password   = local.auth_root_password
+    database        = local.auth_database
+    replica_set_key = random_password.mongodb_replica_set_key.result
+    host            = local.host
+    port            = tostring(local.port)
+    replicaset      = "rs0"
+  }
+}
+
 output "connection_string" {
   value     = "mongodb://${local.db_user_enc}:${local.db_password_enc}@${local.host}:${local.port}/${local.auth_database}?authSource=${local.auth_database}${local.db_replica_set_query}"
   sensitive = true

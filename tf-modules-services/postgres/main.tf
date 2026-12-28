@@ -145,6 +145,19 @@ output "postgres_password" {
   sensitive = true
 }
 
+# One map for the OpenBao credential store (entry 'postgres', or nested under
+# the service that embeds this module, e.g. windmill).
+output "credentials" {
+  description = "All generated PostgreSQL credentials"
+  sensitive   = true
+  value = {
+    password = local.password
+    user     = var.postgres_user
+    database = var.postgres_db
+    service  = local.service_name
+  }
+}
+
 output "postgres_db" {
   value = var.postgres_db
 }

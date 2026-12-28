@@ -108,7 +108,7 @@ data "external" "supabase_auth_keys" {
 }
 
 locals {
-  supabase_jwt_secret  = random_password.supabase_jwt_secret.result
+  supabase_jwt_secret = random_password.supabase_jwt_secret.result
   # real HS256 signatures (auth-keys.js): storage's S3 protocol verifies
   # SERVICE_KEY as a JWT — a random suffix fails verifyJWT
   supabase_anon_key    = data.external.supabase_auth_keys.result.anonKeyHs256
@@ -478,6 +478,35 @@ output "supabase_secret_key" {
   description = "Server-side API key (sb_secret_...) — bypasses RLS, never ship to a browser"
   value       = data.external.supabase_auth_keys.result.secretKey
   sensitive   = true
+}
+
+# Every generated credential in one map: the apps layer writes it as the
+# OpenBao entry 'supabase', so the store holds the whole service, not just
+# the Studio login. Values are unchanged — this only publishes them.
+output "credentials" {
+  description = "All generated Supabase credentials (OpenBao entry 'supabase')"
+  sensitive   = true
+  value = {
+    jwt_secret               = local.supabase_jwt_secret
+    jwt_signing_private_key  = tls_private_key.supabase_jwt_signing.private_key_pem
+    db_user                  = random_password.supabase_db_user.result
+    db_password              = random_password.supabase_db_password.result
+    analytics_public_token   = random_password.supabase_analytics_public_token.result
+    analytics_private_token  = random_password.supabase_analytics_private_token.result
+    realtime_secret_key_base = random_password.supabase_realtime_secret_key_base.result
+    meta_crypto_key          = random_password.supabase_meta_crypto_key.result
+    minio_user               = local.generated_values.secret.minio.user
+    minio_password           = random_password.supabase_minio_password.result
+    minio_endpoint           = "http://${local.minio_service_name}:9000"
+    dashboard_username       = random_password.supabase_dashboard_username.result
+    dashboard_password       = random_password.supabase_dashboard_password.result
+    s3_key_id                = random_password.supabase_s3_key_id.result
+    s3_access_key            = random_password.supabase_s3_access_key.result
+    s3_region                = local.s3_region
+    s3_endpoint              = "https://${var.domain}/storage/v1/s3"
+    publishable_key          = data.external.supabase_auth_keys.result.publishableKey
+    secret_key               = data.external.supabase_auth_keys.result.secretKey
+  }
 }
 
 output "supabase_s3" {

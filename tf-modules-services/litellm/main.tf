@@ -184,3 +184,13 @@ output "litellm_url" {
   description = "OpenAI- and Anthropic-compatible base URL on the mesh (CI: ANTHROPIC_BASE_URL / OPENAI_BASE_URL; runners join NetBird first)"
   value       = "https://${var.mesh_host}"
 }
+
+# One map for the OpenBao credential store (entry 'litellm').
+output "credentials" {
+  description = "All generated LiteLLM credentials"
+  sensitive   = true
+  value = {
+    master_key = "sk-${random_password.master_key.result}"
+    url        = "https://${var.mesh_host}"
+  }
+}

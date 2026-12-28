@@ -492,3 +492,17 @@ output "service_name" {
 output "service_port" {
   value = 8000
 }
+
+# One map for the OpenBao credential store (entry 'windmill'), including the
+# embedded PostgreSQL credentials.
+output "credentials" {
+  description = "All generated Windmill credentials"
+  sensitive   = true
+  value = {
+    superadmin_secret = var.superadmin_secret
+    url               = "https://${var.mesh_host}"
+    postgres_password = module.windmill_postgres.postgres_password
+    postgres_user     = module.windmill_postgres.postgres_user
+    postgres_db       = module.windmill_postgres.postgres_db
+  }
+}

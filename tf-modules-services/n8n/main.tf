@@ -174,6 +174,15 @@ output "n8n_encryption_key" {
   sensitive   = true
 }
 
+# One map for the OpenBao credential store (entry 'n8n').
+output "credentials" {
+  description = "All generated n8n credentials"
+  sensitive   = true
+  value = {
+    encryption_key = random_password.n8n_encryption_key.result
+  }
+}
+
 output "n8n_postgres_db" {
   description = "postgres db for n8n"
   value       = module.n8n_postgres.postgres_db

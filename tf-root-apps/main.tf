@@ -204,25 +204,22 @@ locals {
     for client in var.dex_clients : client if client.id == "openbao"
   ][0], null)
 
+  # One KV entry per service carrying EVERY credential it generates, not just
+  # the login pair: OpenBao is where the operator reads and rotates them.
   openbao_service_entries = merge(
     var.enable_supabase ? {
-      supabase = {
-        url      = "https://supabase.mesh.${var.paas_base_domain}"
-        username = module.supabase[0].supabase_dashboard_username
-        password = module.supabase[0].supabase_dashboard_password
-      }
+      supabase = merge(module.supabase[0].credentials, {
+        url = "https://supabase.mesh.${var.paas_base_domain}"
+      })
     } : {},
     var.enable_litellm ? {
-      litellm = {
-        url        = module.litellm[0].litellm_url
-        master_key = module.litellm[0].litellm_master_key
-      }
+      litellm = module.litellm[0].credentials
     } : {},
     var.enable_windmill ? {
-      windmill = {
-        url               = "https://windmill.mesh.${var.paas_base_domain}"
-        superadmin_secret = random_password.windmill_superadmin[0].result
-      }
+      windmill = module.windmill[0].credentials
+    } : {},
+    var.enable_n8n ? {
+      n8n = module.n8n[0].credentials
     } : {},
   )
 }
