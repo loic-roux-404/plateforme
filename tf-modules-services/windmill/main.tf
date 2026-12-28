@@ -341,6 +341,8 @@ resource "kubernetes_job_v1" "customai" {
           image             = "curlimages/curl:8.11.1"
           image_pull_policy = "IfNotPresent"
           command = ["/bin/sh", "-ec", <<-SH
+            # retry transient DNS/connect errors (curl exit 6/7) during cluster churn
+            curl() { command curl --retry 6 --retry-all-errors --retry-delay 2 --connect-timeout 8 "$@"; }
             BASE=http://windmill-app.windmill.svc.cluster.local:8000
             AUTH="Authorization: Bearer $SUPERADMIN_SECRET"
             CT="Content-Type: application/json"
@@ -451,6 +453,8 @@ resource "kubernetes_job_v1" "auto_add" {
           image             = "curlimages/curl:8.11.1"
           image_pull_policy = "IfNotPresent"
           command = ["/bin/sh", "-ec", <<-SH
+            # retry transient DNS/connect errors (curl exit 6/7) during cluster churn
+            curl() { command curl --retry 6 --retry-all-errors --retry-delay 2 --connect-timeout 8 "$@"; }
             BASE=http://windmill-app.windmill.svc.cluster.local:8000
             AUTH="Authorization: Bearer $SUPERADMIN_SECRET"
             CT="Content-Type: application/json"
