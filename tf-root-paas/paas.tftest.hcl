@@ -146,14 +146,14 @@ run "reverse_proxy_is_the_only_gate" {
   # DNS records) live in tf-modules-k8s/netbird/netbird.tftest.hcl; here the
   # catalog wiring and the module boundary are the subject.
   assert {
-    condition     = length(module.netbird.service_names) == 8
-    error_message = "one NetBird-Only service per admin surface (longhorn, windmill, n8n, supabase, litellm, openbao, metrics, logs)."
+    condition     = length(module.netbird.service_names) == 7
+    error_message = "one NetBird-Only service per admin surface (longhorn, windmill, n8n, supabase, litellm, openbao, metrics)."
   }
 
   assert {
-    condition = (local.admin_services.metrics.access == "ops" && local.admin_services.logs.access == "ops" &&
-    contains(local.mesh_services, "metrics.mesh") && contains(local.mesh_services, "logs.mesh"))
-    error_message = "the observability UIs have no login and accept writes: ops group only, with the usual mesh host and cert SAN."
+    condition = (local.admin_services.metrics.access == "ops" &&
+      contains(local.mesh_services, "metrics.mesh") && !contains(local.mesh_services, "logs.mesh"))
+    error_message = "Perses (metrics + logs) has no login and accepts writes: ops group only. VictoriaLogs' own UI has no mesh route."
   }
 
   assert {
@@ -226,8 +226,8 @@ run "t3_worker_is_mesh_wide_behind_the_proxy" {
   }
 
   assert {
-    condition     = length(module.netbird.service_names) == 9 && contains(module.netbird.service_names, "t3")
-    error_message = "the t3 worker adds one NetBird-Only service to the eight admin UIs."
+    condition     = length(module.netbird.service_names) == 8 && contains(module.netbird.service_names, "t3")
+    error_message = "the t3 worker adds one NetBird-Only service to the seven admin UIs."
   }
 
   assert {
@@ -280,8 +280,8 @@ run "t3_desktop_is_an_ops_only_peer_service" {
   }
 
   assert {
-    condition     = length(module.netbird.service_names) == 10 && contains(module.netbird.service_names, "mac")
-    error_message = "the desktop worker adds one NetBird-Only service to the eight admin UIs and the node worker."
+    condition     = length(module.netbird.service_names) == 9 && contains(module.netbird.service_names, "mac")
+    error_message = "the desktop worker adds one NetBird-Only service to the seven admin UIs and the node worker."
   }
 
   assert {
@@ -437,7 +437,7 @@ run "openbao_off_removes_the_view" {
   }
 
   assert {
-    condition     = length(module.netbird.service_names) == 7 && !contains(local.mesh_services, "openbao.mesh")
+    condition     = length(module.netbird.service_names) == 6 && !contains(local.mesh_services, "openbao.mesh")
     error_message = "the mesh service and the certificate SAN must go with the server."
   }
 

@@ -51,6 +51,12 @@ variable "alert_chart_version" {
   default     = "0.56.0"
 }
 
+variable "perses_chart_version" {
+  description = "perses helm chart version (metrics UI: dashboards with namespace/pod variable selects)"
+  type        = string
+  default     = "0.24.2"
+}
+
 variable "dex_namespace" {
   description = "Namespace of the Dex Service (telemetry scrape)"
   type        = string

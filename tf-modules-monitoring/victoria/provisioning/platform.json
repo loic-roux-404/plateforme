@@ -1,0 +1,148 @@
+{
+  "kind": "Dashboard",
+  "metadata": { "name": "platform", "project": "paas" },
+  "spec": {
+    "display": { "name": "Platform" },
+    "duration": "1h",
+    "panels": {
+      "longhorn_unhealthy": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "Longhorn volumes not healthy" },
+          "plugin": { "kind": "TimeSeriesChart", "spec": {} },
+          "queries": [{ "kind": "TimeSeriesQuery", "spec": { "plugin": { "kind": "PrometheusTimeSeriesQuery", "spec": {
+            "query": "longhorn_volume_robustness{state=~\"degraded|faulted\"} == 1",
+            "seriesNameFormat": "{{volume}} {{state}}"
+          } } } }]
+        }
+      },
+      "longhorn_storage_used": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "Longhorn node storage used %" },
+          "plugin": { "kind": "TimeSeriesChart", "spec": { "yAxis": { "format": { "unit": "percent" } } } },
+          "queries": [{ "kind": "TimeSeriesQuery", "spec": { "plugin": { "kind": "PrometheusTimeSeriesQuery", "spec": {
+            "query": "100 * longhorn_node_storage_usage_bytes / longhorn_node_storage_capacity_bytes",
+            "seriesNameFormat": "{{node}}"
+          } } } }]
+        }
+      },
+      "cert_expiry": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "Certificate expiry" },
+          "plugin": { "kind": "TimeSeriesChart", "spec": { "yAxis": { "label": "days" } } },
+          "queries": [{ "kind": "TimeSeriesQuery", "spec": { "plugin": { "kind": "PrometheusTimeSeriesQuery", "spec": {
+            "query": "(certmanager_certificate_expiration_timestamp_seconds - time()) / 86400",
+            "seriesNameFormat": "{{namespace}}/{{name}}"
+          } } } }]
+        }
+      },
+      "targets_down": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "Scrape targets down" },
+          "plugin": { "kind": "TimeSeriesChart", "spec": {} },
+          "queries": [{ "kind": "TimeSeriesQuery", "spec": { "plugin": { "kind": "PrometheusTimeSeriesQuery", "spec": {
+            "query": "sum(vm_promscrape_targets{status=\"down\"}) by (job)",
+            "seriesNameFormat": "{{job}}"
+          } } } }]
+        }
+      },
+      "ingress_rate": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "Ingress request rate" },
+          "plugin": { "kind": "TimeSeriesChart", "spec": { "yAxis": { "format": { "unit": "requests/sec" } } } },
+          "queries": [{ "kind": "TimeSeriesQuery", "spec": { "plugin": { "kind": "PrometheusTimeSeriesQuery", "spec": {
+            "query": "sum(rate(nginx_ingress_controller_requests[5m])) by (ingress)",
+            "seriesNameFormat": "{{ingress}}"
+          } } } }]
+        }
+      },
+      "ingress_5xx": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "Ingress 5xx rate" },
+          "plugin": { "kind": "TimeSeriesChart", "spec": { "yAxis": { "format": { "unit": "requests/sec" } } } },
+          "queries": [{ "kind": "TimeSeriesQuery", "spec": { "plugin": { "kind": "PrometheusTimeSeriesQuery", "spec": {
+            "query": "sum(rate(nginx_ingress_controller_requests{status=~\"5..\"}[5m])) by (ingress)",
+            "seriesNameFormat": "{{ingress}}"
+          } } } }]
+        }
+      },
+      "ingress_p95": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "Ingress latency p95" },
+          "plugin": { "kind": "TimeSeriesChart", "spec": { "yAxis": { "format": { "unit": "seconds" } } } },
+          "queries": [{ "kind": "TimeSeriesQuery", "spec": { "plugin": { "kind": "PrometheusTimeSeriesQuery", "spec": {
+            "query": "histogram_quantile(0.95, sum(rate(nginx_ingress_controller_request_duration_seconds_bucket[5m])) by (le, ingress))",
+            "seriesNameFormat": "{{ingress}}"
+          } } } }]
+        }
+      },
+      "n8n_executions": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "n8n workflow executions" },
+          "plugin": { "kind": "TimeSeriesChart", "spec": {} },
+          "queries": [{ "kind": "TimeSeriesQuery", "spec": { "plugin": { "kind": "PrometheusTimeSeriesQuery", "spec": {
+            "query": "sum(rate(n8n_production_workflow_executions_total[5m])) by (status)",
+            "seriesNameFormat": "{{status}}"
+          } } } }]
+        }
+      },
+      "litellm_requests": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "LiteLLM requests" },
+          "plugin": { "kind": "TimeSeriesChart", "spec": {} },
+          "queries": [{ "kind": "TimeSeriesQuery", "spec": { "plugin": { "kind": "PrometheusTimeSeriesQuery", "spec": {
+            "query": "sum(rate(litellm_requests_metric_total[5m])) by (model)",
+            "seriesNameFormat": "{{model}}"
+          } } } }]
+        }
+      },
+      "litellm_p95": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "LiteLLM latency p95" },
+          "plugin": { "kind": "TimeSeriesChart", "spec": { "yAxis": { "format": { "unit": "seconds" } } } },
+          "queries": [{ "kind": "TimeSeriesQuery", "spec": { "plugin": { "kind": "PrometheusTimeSeriesQuery", "spec": {
+            "query": "histogram_quantile(0.95, sum(rate(litellm_llm_api_latency_metric_bucket[5m])) by (le, model))",
+            "seriesNameFormat": "{{model}}"
+          } } } }]
+        }
+      }
+    },
+    "layouts": [
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": { "title": "Storage and certificates", "collapse": { "open": true } },
+          "items": [
+            { "x": 0, "y": 0, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/longhorn_unhealthy" } },
+            { "x": 12, "y": 0, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/longhorn_storage_used" } },
+            { "x": 0, "y": 6, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/cert_expiry" } },
+            { "x": 12, "y": 6, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/targets_down" } }
+          ]
+        }
+      },
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": { "title": "Ingress and services", "collapse": { "open": true } },
+          "items": [
+            { "x": 0, "y": 0, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/ingress_rate" } },
+            { "x": 12, "y": 0, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/ingress_5xx" } },
+            { "x": 0, "y": 6, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/ingress_p95" } },
+            { "x": 12, "y": 6, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/n8n_executions" } },
+            { "x": 0, "y": 12, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/litellm_requests" } },
+            { "x": 12, "y": 12, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/litellm_p95" } }
+          ]
+        }
+      }
+    ]
+  }
+}

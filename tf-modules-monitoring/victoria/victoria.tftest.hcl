@@ -31,10 +31,38 @@ run "stack_defaults" {
   }
 
   assert {
-    condition = (yamldecode(helm_release.victoria.values[0]).vmsingle.spec.extraArgs["vmui.customDashboardsPath"] == "/etc/vm/dashboards" &&
-      yamldecode(helm_release.victoria.values[0]).vmsingle.spec.volumeMounts[0].mountPath == "/etc/vm/dashboards" &&
-    length(kubernetes_config_map_v1.dashboards.data) == 3)
-    error_message = "vmui gets the three dashboards from the mounted ConfigMap."
+    condition = (helm_release.perses.chart == "perses" &&
+      yamldecode(helm_release.perses.values[0]).persistence.enabled == true &&
+      yamldecode(helm_release.perses.values[0]).volumeMounts[0].mountPath == "/etc/perses/provisioning" &&
+    length(kubernetes_config_map_v1.perses_provisioning.data) == 7)
+    error_message = "Perses is the metrics + logs UI: persistent file DB, project + two datasources + four dashboards provisioned from the mounted ConfigMap."
+  }
+
+  assert {
+    condition = (jsondecode(kubernetes_config_map_v1.perses_provisioning.data["logs-datasource.json"]).spec.default == false &&
+      jsondecode(kubernetes_config_map_v1.perses_provisioning.data["logs-datasource.json"]).spec.plugin.kind == "VictoriaLogsDatasource" &&
+    strcontains(kubernetes_config_map_v1.perses_provisioning.data["logs-datasource.json"], "http://vlsingle-vm.monitoring.svc:9428"))
+    error_message = "VictoriaLogs is a second, non-default datasource: logs queries select it explicitly, metrics queries keep the default."
+  }
+
+  assert {
+    condition = ([for v in jsondecode(kubernetes_config_map_v1.perses_provisioning.data["logs.json"]).spec.variables : v.spec.name] == ["namespace", "pod", "search"] &&
+      jsondecode(kubernetes_config_map_v1.perses_provisioning.data["logs.json"]).spec.variables[0].spec.plugin.spec.fieldName == "kubernetes.pod_namespace" &&
+    jsondecode(kubernetes_config_map_v1.perses_provisioning.data["logs.json"]).spec.panels.logs_table.spec.plugin.kind == "LogsTable")
+    error_message = "Logs dashboard: namespace/pod selects from vlagent stream fields, a LogsQL search box, and a LogsTable panel."
+  }
+
+  assert {
+    condition = (jsondecode(kubernetes_config_map_v1.perses_provisioning.data["datasource.json"]).spec.default == true &&
+    strcontains(kubernetes_config_map_v1.perses_provisioning.data["datasource.json"], "http://vmsingle-vm.monitoring.svc:8428"))
+    error_message = "The default datasource proxies VictoriaMetrics through the Perses server."
+  }
+
+  assert {
+    condition = ([for v in jsondecode(kubernetes_config_map_v1.perses_provisioning.data["workloads.json"]).spec.variables : v.spec.name] == ["namespace", "pod"] &&
+      jsondecode(kubernetes_config_map_v1.perses_provisioning.data["workloads.json"]).spec.variables[1].spec.plugin.spec.matchers[0] == "container_memory_working_set_bytes{container!=\"\",container!=\"POD\",namespace=~\"$namespace\"}" &&
+    strcontains(kubernetes_config_map_v1.perses_provisioning.data["workloads.json"], "pod=~\\\"$pod\\\""))
+    error_message = "Workloads has namespace and pod selects; the pod list follows the namespace selection and the pod panels filter on both."
   }
 
   assert {

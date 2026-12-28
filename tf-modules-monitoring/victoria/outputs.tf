@@ -4,12 +4,17 @@ output "namespace" {
 }
 
 output "metrics_service" {
-  description = "VictoriaMetrics Service (vmui at /vmui, port 8428)"
+  description = "VictoriaMetrics Service (query API, port 8428; Perses proxies it)"
   value       = local.metrics_service
 }
 
+output "perses_service" {
+  description = "Perses Service (metrics dashboards UI, port 8080)"
+  value       = "perses"
+}
+
 output "logs_service" {
-  description = "VictoriaLogs Service (log UI at /select/vmui, port 9428)"
+  description = "VictoriaLogs Service (ingest/query API, port 9428; Perses proxies queries, journald posts directly)"
   value       = local.logs_service
 }
 

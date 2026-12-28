@@ -3,8 +3,10 @@
 # stack release runs vmsingle + vmagent + vmalert + Alertmanager + vlsingle +
 # vlagent + node-exporter + kube-state-metrics; a second vmalert evaluates
 # LogsQL rules, because one vmalert instance queries one datasource.
-# No Prometheus server, no Grafana, no Loki: the UIs are vmui (/vmui) and
-# VictoriaLogs (/select/vmui), both fronted by the NetBird reverse proxy.
+# No Prometheus server, no Grafana, no Loki: Perses is the single UI for
+# metrics and logs (dashboards, namespace/pod variable selects, LogsQL search),
+# fronted by the NetBird reverse proxy. The databases' built-in UIs stay
+# in-cluster only.
 
 resource "kubernetes_namespace_v1" "monitoring" {
   metadata {
@@ -12,17 +14,46 @@ resource "kubernetes_namespace_v1" "monitoring" {
   }
 }
 
-# vmui reads predefined dashboards from a directory (-vmui.customDashboardsPath).
-resource "kubernetes_config_map_v1" "dashboards" {
+# Perses provisioning: project, datasource and dashboards are injected from
+# this directory at startup and re-injected every 10m (provisioning.interval),
+# so UI edits to the managed dashboards are reverted. The datasource URL is
+# rendered here because it follows var.namespace.
+resource "kubernetes_config_map_v1" "perses_provisioning" {
   metadata {
-    name      = local.dashboards_configmap
+    name      = local.perses_provisioning_configmap
     namespace = kubernetes_namespace_v1.monitoring.metadata[0].name
   }
 
   data = {
-    "node.json"      = file("${path.module}/dashboards/node.json")
-    "workloads.json" = file("${path.module}/dashboards/workloads.json")
-    "platform.json"  = file("${path.module}/dashboards/platform.json")
+    "project.json" = file("${path.module}/provisioning/project.json")
+    "datasource.json" = jsonencode({
+      kind     = "Datasource"
+      metadata = { name = "victoriametrics", project = "paas" }
+      spec = {
+        default = true
+        plugin = {
+          kind = "PrometheusDatasource"
+          spec = { proxy = { kind = "HTTPProxy", spec = { url = local.metrics_url } } }
+        }
+      }
+    })
+    "logs-datasource.json" = jsonencode({
+      kind     = "Datasource"
+      metadata = { name = "victorialogs", project = "paas" }
+      spec = {
+        # victoriametrics stays the default; every logs query/variable
+        # selects this datasource explicitly.
+        default = false
+        plugin = {
+          kind = "VictoriaLogsDatasource"
+          spec = { proxy = { kind = "HTTPProxy", spec = { url = local.logs_url } } }
+        }
+      }
+    })
+    "node.json"      = file("${path.module}/provisioning/node.json")
+    "workloads.json" = file("${path.module}/provisioning/workloads.json")
+    "platform.json"  = file("${path.module}/provisioning/platform.json")
+    "logs.json"      = file("${path.module}/provisioning/logs.json")
   }
 }
 
@@ -61,7 +92,7 @@ resource "kubernetes_network_policy_v1" "longhorn_scrape" {
 }
 
 locals {
-  dashboards_configmap = "vm-dashboards"
+  perses_provisioning_configmap = "perses-provisioning"
 
   # Operator-generated Service names: <kind>-<release>.
   metrics_service      = "vmsingle-vm"
@@ -202,7 +233,7 @@ locals {
     # Keeps the operator's object names at <kind>-vm (vmsingle-vm, vlsingle-vm).
     fullnameOverride  = "vm"
     grafana           = { enabled = false }
-    defaultDashboards = { enabled = false } # Grafana-sidecar dashboards; vmui uses the ConfigMap
+    defaultDashboards = { enabled = false } # Grafana-sidecar dashboards; Perses uses its own ConfigMap
     defaultRules      = { enabled = true }
 
     # RKE2 embeds these in rke2-server: scheduler and controller-manager listen
@@ -230,17 +261,6 @@ locals {
           requests = { cpu = "100m", memory = "256Mi" }
           limits   = { memory = "768Mi" }
         }
-        extraArgs = {
-          "vmui.customDashboardsPath" = "/etc/vm/dashboards"
-        }
-        volumes = [{
-          name      = "dashboards"
-          configMap = { name = local.dashboards_configmap }
-        }]
-        volumeMounts = [{
-          name      = "dashboards"
-          mountPath = "/etc/vm/dashboards"
-        }]
       }
     }
 
@@ -377,6 +397,48 @@ locals {
       }
     }
   }
+}
+
+# Perses: the metrics UI (replaces vmui). Chart defaults already disable auth
+# (NetBird ops is the gate), keep the file DB at /perses and provision from
+# /etc/perses/provisioning. Persistence keeps UI-created dashboards across
+# restarts; the provisioned ones are re-injected from the ConfigMap anyway.
+resource "helm_release" "perses" {
+  name             = "perses"
+  repository       = "https://perses.github.io/helm-charts/"
+  chart            = "perses"
+  version          = var.perses_chart_version
+  namespace        = kubernetes_namespace_v1.monitoring.metadata[0].name
+  timeout          = 600
+  wait_for_jobs    = true
+  atomic           = true
+  take_ownership   = true
+  create_namespace = false
+
+  depends_on = [helm_release.victoria]
+
+  values = [yamlencode({
+    fullnameOverride = "perses"
+    testFramework    = { enabled = false }
+    persistence = {
+      enabled      = true
+      storageClass = var.storage_class
+      size         = "1Gi"
+    }
+    resources = {
+      requests = { cpu = "50m", memory = "64Mi" }
+      limits   = { memory = "256Mi" }
+    }
+    volumes = [{
+      name      = "provisioning"
+      configMap = { name = local.perses_provisioning_configmap }
+    }]
+    volumeMounts = [{
+      name      = "provisioning"
+      mountPath = "/etc/perses/provisioning"
+      readOnly  = true
+    }]
+  })]
 }
 
 resource "helm_release" "victoria" {

@@ -39,10 +39,11 @@ locals {
       n8n      = { service = "n8n", namespace = "n8n", port = 5678, mesh_wide = false }
       supabase = { service = "supabase-supabase-kong", namespace = "supabase", port = 8000, mesh_wide = true }
       litellm  = { service = "litellm", namespace = "litellm", port = 4000, mesh_wide = true }
-      # Observability UIs: vmui (/vmui) and VictoriaLogs (/select/vmui). No
-      # login of their own, and both can write/delete data: ops group only.
-      metrics = { service = module.monitoring.metrics_service, namespace = module.monitoring.namespace, port = 8428, mesh_wide = false }
-      logs    = { service = module.monitoring.logs_service, namespace = module.monitoring.namespace, port = 9428, mesh_wide = false }
+      # Observability UI: Perses serves metrics AND logs (LogsQL dashboard).
+      # No login of its own, and it can write/delete data: ops group only.
+      # VictoriaLogs' own UI is not exposed; journald ingestion goes straight
+      # to the fixed ClusterIP, never through the proxy.
+      metrics = { service = module.monitoring.perses_service, namespace = module.monitoring.namespace, port = 8080, mesh_wide = false }
     },
     # the credential view holds every operator credential: ops/ci only
     local.openbao ? {
@@ -66,9 +67,9 @@ locals {
     mac = { peer = var.t3_desktop_peer, port = 3773, ui_port = 3774 }
   } : {}
 
-  # Surfaces narrower than ops/ci: the observability UIs accept writes and
-  # deletes from anyone who reaches them, so CI gets no route either.
-  ops_only_admin_services = toset(["metrics", "logs"])
+  # Surfaces narrower than ops/ci: the observability UI accepts writes and
+  # deletes from anyone who reaches it, so CI gets no route either.
+  ops_only_admin_services = toset(["metrics"])
 
   # Catalog only: which app gets which gate (access = all | ops_ci | ops).
   # Group-id resolution and target shaping live in the netbird module.

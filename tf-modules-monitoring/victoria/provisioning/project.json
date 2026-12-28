@@ -1,0 +1,5 @@
+{
+  "kind": "Project",
+  "metadata": { "name": "paas" },
+  "spec": { "display": { "name": "PaaS" } }
+}

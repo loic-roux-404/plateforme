@@ -1,0 +1,162 @@
+{
+  "kind": "Dashboard",
+  "metadata": { "name": "workloads", "project": "paas" },
+  "spec": {
+    "display": { "name": "Workloads" },
+    "duration": "1h",
+    "variables": [
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "name": "namespace",
+          "display": { "name": "Namespace" },
+          "allowAllValue": true,
+          "allowMultiple": true,
+          "customAllValue": ".*",
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "PrometheusLabelValuesVariable",
+            "spec": {
+              "labelName": "namespace",
+              "matchers": ["container_memory_working_set_bytes{container!=\"\",container!=\"POD\"}"]
+            }
+          }
+        }
+      },
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "name": "pod",
+          "display": { "name": "Pod" },
+          "allowAllValue": true,
+          "allowMultiple": true,
+          "customAllValue": ".*",
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "PrometheusLabelValuesVariable",
+            "spec": {
+              "labelName": "pod",
+              "matchers": ["container_memory_working_set_bytes{container!=\"\",container!=\"POD\",namespace=~\"$namespace\"}"]
+            }
+          }
+        }
+      }
+    ],
+    "panels": {
+      "cpu_by_pod": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "CPU by pod" },
+          "plugin": { "kind": "TimeSeriesChart", "spec": {} },
+          "queries": [{ "kind": "TimeSeriesQuery", "spec": { "plugin": { "kind": "PrometheusTimeSeriesQuery", "spec": {
+            "query": "sum(rate(container_cpu_usage_seconds_total{container!=\"\",container!=\"POD\",namespace=~\"$namespace\",pod=~\"$pod\"}[5m])) by (namespace, pod)",
+            "seriesNameFormat": "{{namespace}}/{{pod}}"
+          } } } }]
+        }
+      },
+      "working_set": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "Working set by pod" },
+          "plugin": { "kind": "TimeSeriesChart", "spec": { "yAxis": { "format": { "unit": "bytes" } } } },
+          "queries": [{ "kind": "TimeSeriesQuery", "spec": { "plugin": { "kind": "PrometheusTimeSeriesQuery", "spec": {
+            "query": "sum(container_memory_working_set_bytes{container!=\"\",container!=\"POD\",namespace=~\"$namespace\",pod=~\"$pod\"}) by (namespace, pod)",
+            "seriesNameFormat": "{{namespace}}/{{pod}}"
+          } } } }]
+        }
+      },
+      "restarts": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "Container restarts" },
+          "plugin": { "kind": "TimeSeriesChart", "spec": {} },
+          "queries": [{ "kind": "TimeSeriesQuery", "spec": { "plugin": { "kind": "PrometheusTimeSeriesQuery", "spec": {
+            "query": "sum(kube_pod_container_status_restarts_total{namespace=~\"$namespace\",pod=~\"$pod\"}) by (namespace, pod)",
+            "seriesNameFormat": "{{namespace}}/{{pod}}"
+          } } } }]
+        }
+      },
+      "pods_not_running": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "Pods not Running" },
+          "plugin": { "kind": "TimeSeriesChart", "spec": {} },
+          "queries": [{ "kind": "TimeSeriesQuery", "spec": { "plugin": { "kind": "PrometheusTimeSeriesQuery", "spec": {
+            "query": "sum(kube_pod_status_phase{phase!~\"Running|Succeeded\",namespace=~\"$namespace\",pod=~\"$pod\"}) by (namespace)",
+            "seriesNameFormat": "{{namespace}}"
+          } } } }]
+        }
+      },
+      "deployments_missing": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "Deployment replicas missing" },
+          "plugin": { "kind": "TimeSeriesChart", "spec": {} },
+          "queries": [{ "kind": "TimeSeriesQuery", "spec": { "plugin": { "kind": "PrometheusTimeSeriesQuery", "spec": {
+            "query": "kube_deployment_spec_replicas{namespace=~\"$namespace\"} - kube_deployment_status_replicas_available{namespace=~\"$namespace\"}",
+            "seriesNameFormat": "{{namespace}}/{{deployment}}"
+          } } } }]
+        }
+      },
+      "daemonsets_missing": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "DaemonSet pods missing" },
+          "plugin": { "kind": "TimeSeriesChart", "spec": {} },
+          "queries": [{ "kind": "TimeSeriesQuery", "spec": { "plugin": { "kind": "PrometheusTimeSeriesQuery", "spec": {
+            "query": "kube_daemonset_status_desired_number_scheduled{namespace=~\"$namespace\"} - kube_daemonset_status_number_ready{namespace=~\"$namespace\"}",
+            "seriesNameFormat": "{{namespace}}/{{daemonset}}"
+          } } } }]
+        }
+      },
+      "pvc_used": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "PVC used %" },
+          "plugin": { "kind": "TimeSeriesChart", "spec": { "yAxis": { "format": { "unit": "percent" } } } },
+          "queries": [{ "kind": "TimeSeriesQuery", "spec": { "plugin": { "kind": "PrometheusTimeSeriesQuery", "spec": {
+            "query": "100 * kubelet_volume_stats_used_bytes{namespace=~\"$namespace\"} / kubelet_volume_stats_capacity_bytes{namespace=~\"$namespace\"}",
+            "seriesNameFormat": "{{namespace}}/{{persistentvolumeclaim}}"
+          } } } }]
+        }
+      },
+      "pvc_free": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "PVC free" },
+          "plugin": { "kind": "TimeSeriesChart", "spec": { "yAxis": { "format": { "unit": "bytes" } } } },
+          "queries": [{ "kind": "TimeSeriesQuery", "spec": { "plugin": { "kind": "PrometheusTimeSeriesQuery", "spec": {
+            "query": "kubelet_volume_stats_available_bytes{namespace=~\"$namespace\"}",
+            "seriesNameFormat": "{{namespace}}/{{persistentvolumeclaim}}"
+          } } } }]
+        }
+      }
+    },
+    "layouts": [
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": { "title": "Per pod", "collapse": { "open": true } },
+          "items": [
+            { "x": 0, "y": 0, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/cpu_by_pod" } },
+            { "x": 12, "y": 0, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/working_set" } },
+            { "x": 0, "y": 6, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/restarts" } },
+            { "x": 12, "y": 6, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/pods_not_running" } }
+          ]
+        }
+      },
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": { "title": "Controllers and storage", "collapse": { "open": true } },
+          "items": [
+            { "x": 0, "y": 0, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/deployments_missing" } },
+            { "x": 12, "y": 0, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/daemonsets_missing" } },
+            { "x": 0, "y": 6, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/pvc_used" } },
+            { "x": 12, "y": 6, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/pvc_free" } }
+          ]
+        }
+      }
+    ]
+  }
+}

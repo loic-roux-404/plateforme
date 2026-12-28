@@ -1,0 +1,111 @@
+{
+  "kind": "Dashboard",
+  "metadata": { "name": "logs", "project": "paas" },
+  "spec": {
+    "display": { "name": "Logs" },
+    "duration": "1h",
+    "variables": [
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "name": "namespace",
+          "display": { "name": "Namespace" },
+          "allowAllValue": true,
+          "allowMultiple": true,
+          "customAllValue": ".*",
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "VictoriaLogsFieldValuesVariable",
+            "spec": {
+              "datasource": { "kind": "VictoriaLogsDatasource", "name": "victorialogs" },
+              "fieldName": "kubernetes.pod_namespace"
+            }
+          }
+        }
+      },
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "name": "pod",
+          "display": { "name": "Pod" },
+          "allowAllValue": true,
+          "allowMultiple": true,
+          "customAllValue": ".*",
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "VictoriaLogsFieldValuesVariable",
+            "spec": {
+              "datasource": { "kind": "VictoriaLogsDatasource", "name": "victorialogs" },
+              "fieldName": "kubernetes.pod_name",
+              "query": "kubernetes.pod_namespace:~\"$namespace\""
+            }
+          }
+        }
+      },
+      {
+        "kind": "TextVariable",
+        "spec": {
+          "name": "search",
+          "display": { "name": "Search (LogsQL)" },
+          "value": "*"
+        }
+      }
+    ],
+    "panels": {
+      "log_volume": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "Log volume" },
+          "plugin": { "kind": "TimeSeriesChart", "spec": { "visual": { "display": "bar" } } },
+          "queries": [{ "kind": "TimeSeriesQuery", "spec": { "plugin": { "kind": "VictoriaLogsTimeSeriesQuery", "spec": {
+            "datasource": { "kind": "VictoriaLogsDatasource", "name": "victorialogs" },
+            "query": "$search kubernetes.pod_namespace:~\"$namespace\" kubernetes.pod_name:~\"$pod\" | stats by (_time:1m) count() logs"
+          } } } }]
+        }
+      },
+      "panics": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "Panics" },
+          "plugin": { "kind": "TimeSeriesChart", "spec": { "visual": { "display": "bar" } } },
+          "queries": [{ "kind": "TimeSeriesQuery", "spec": { "plugin": { "kind": "VictoriaLogsTimeSeriesQuery", "spec": {
+            "datasource": { "kind": "VictoriaLogsDatasource", "name": "victorialogs" },
+            "query": "\"panic:\" kubernetes.pod_namespace:~\"$namespace\" kubernetes.pod_name:~\"$pod\" | stats by (_time:5m) count() panics"
+          } } } }]
+        }
+      },
+      "logs_table": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "Logs" },
+          "plugin": { "kind": "LogsTable", "spec": { "showTime": true, "enableDetails": true } },
+          "queries": [{ "kind": "LogQuery", "spec": { "plugin": { "kind": "VictoriaLogsLogQuery", "spec": {
+            "datasource": { "kind": "VictoriaLogsDatasource", "name": "victorialogs" },
+            "query": "$search kubernetes.pod_namespace:~\"$namespace\" kubernetes.pod_name:~\"$pod\""
+          } } } }]
+        }
+      }
+    },
+    "layouts": [
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": { "title": "Volume and errors", "collapse": { "open": true } },
+          "items": [
+            { "x": 0, "y": 0, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/log_volume" } },
+            { "x": 12, "y": 0, "width": 12, "height": 6, "content": { "$ref": "#/spec/panels/panics" } }
+          ]
+        }
+      },
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": { "title": "Logs", "collapse": { "open": true } },
+          "items": [
+            { "x": 0, "y": 0, "width": 24, "height": 12, "content": { "$ref": "#/spec/panels/logs_table" } }
+          ]
+        }
+      }
+    ]
+  }
+}

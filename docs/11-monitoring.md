@@ -3,9 +3,9 @@
 Metrics live in **VictoriaMetrics**, logs in **VictoriaLogs** (VictoriaMetrics
 itself stores no logs). `vmagent` scrapes, `vlagent` collects, `vmalert`
 evaluates rules and sends them to Alertmanager. No Prometheus server, no
-Grafana, no Loki, no in-cluster web cluster UI: **Perses** serves the metrics
-dashboards (with namespace/pod variable selects), VictoriaLogs keeps its own
-log UI, and ad-hoc cluster inspection runs from VS Code over the kubectl path.
+Grafana, no Loki, no in-cluster web cluster UI: **Perses** is the single UI
+for metrics and logs (dashboards with namespace/pod variable selects, LogsQL
+search), and ad-hoc cluster inspection runs from VS Code over the kubectl path.
 
 Everything is one module, `tf-modules-monitoring/victoria`, applied by the
 paas layer: one `victoria-metrics-k8s-stack` release (operator, vmsingle,
@@ -24,7 +24,7 @@ instance queries one datasource), and a `perses` release for the dashboards.
 | rke2-server, kernel, SSH, NetBird, T3 | `systemd-journal-upload` to `http://10.43.0.250:9428/insert/journald` | `nixos/configuration.nix` |
 | Longhorn | `VMServiceScrape` on the `manager` port | module |
 | cert-manager, Dex | `VMServiceScrape` on `tcp-prometheus-servicemonitor` / `telemetry` | module |
-| n8n | `N8N_METRICS=true`, `N8N_METRICS_INCLUDE_QUEUE_METRICS=true` | n8n module |
+| n8n | `N8N_METRICS=true`, `N8N_METRICS_INCLUDE_QUEUE_METRICS=true`; off by default, so no scrape ships — re-add a `VMServiceScrape` (targetPort 5678) when enabling it, or the empty pool raises `ScrapePoolHasNoTargets` | n8n module |
 | LiteLLM | `prometheus` callback, dedicated port 4001 | gateway nix + litellm module |
 | Ingress (rate, errors, latency) | `rke2-ingress-nginx-controller-metrics` Service | `paas.manifests."rke2-ingress-nginx-config.yaml"` |
 | Windmill | no scrape (its Prometheus endpoint is Enterprise-only); scripts push their own numbers | your scripts |
@@ -35,27 +35,32 @@ VictoriaLogs has the fixed ClusterIP `10.43.0.250` (`logs_cluster_ip`): the
 host's journald uploader cannot resolve cluster DNS. The upload unit retries
 until VictoriaLogs answers, so the node can come up before the stack.
 
-## UIs (NetBird, ops group only)
+## UI (NetBird, ops group only)
 
 | UI | URL | Gate |
 |---|---|---|
-| Metrics + dashboards (Perses) | `https://metrics.mesh.<paas_base_domain>/` | NetBird `ops` |
-| Logs | `https://logs.mesh.<paas_base_domain>/select/vmui` | NetBird `ops` |
+| Metrics + logs (Perses) | `https://metrics.mesh.<paas_base_domain>/` | NetBird `ops` |
 
-Neither UI has its own login, and anyone who reaches them can also write data
-and delete series: that is why they are `ops`-only, narrower than the other
-admin surfaces. See [NetBird admin access](5-mesh-access.md).
+Perses has no login of its own, and anyone who reaches it can also write data
+and delete series: that is why it is `ops`-only, narrower than the other
+admin surfaces. The databases' built-in UIs (vmui, VictoriaLogs
+`/select/vmui`) are not exposed — they answer only on their in-cluster
+Services. See [NetBird admin access](5-mesh-access.md).
 
 Dashboards are Perses resources in
-`tf-modules-monitoring/victoria/provisioning/` (project `paas`, a default
-datasource proxying vmsingle, and the Node, Workloads, Platform dashboards).
-The ConfigMap mounts at `/etc/perses/provisioning`; Perses injects the files
-at startup and re-injects them every 10 minutes, so UI edits to these three
-dashboards are reverted — change the JSON and apply instead. Dashboards you
-create in the UI persist on a 1 Gi Longhorn volume. The Workloads dashboard
-has `Namespace` and `Pod` multi-select variables (the pod list follows the
-namespace selection); byte panels use Perses' `bytes` unit, which scales to
-KB/MB/GB automatically.
+`tf-modules-monitoring/victoria/provisioning/` (project `paas`, two
+datasources proxying vmsingle and vlsingle, and the Node, Workloads, Platform
+and Logs dashboards). The ConfigMap mounts at `/etc/perses/provisioning`;
+Perses injects the files at startup and re-injects them every 10 minutes, so
+UI edits to these four dashboards are reverted — change the JSON and apply
+instead. Dashboards you create in the UI persist on a 1 Gi Longhorn volume.
+The Workloads dashboard has `Namespace` and `Pod` multi-select variables (the
+pod list follows the namespace selection); byte panels use Perses' `bytes`
+unit, which scales to KB/MB/GB automatically. The Logs dashboard has the same
+selects (from the vlagent stream fields `kubernetes.pod_namespace` /
+`kubernetes.pod_name`), a free-text LogsQL search box, log-volume and panic
+charts, and a logs table; journald entries have no kubernetes fields, so they
+show with the selects on "All".
 
 ## Alerts
 
@@ -124,7 +129,9 @@ Alertmanager image is pinned to v0.35.1 in the module — `discord_configs`
 needs >= 0.27, and an older image rejects the config at startup. Grouping
 (`group_wait 30s`, `group_interval 5m`, `repeat_interval 12h`) keeps posting
 well under Discord's webhook rate limits; message content is capped at 2000
-characters by Discord.
+characters by Discord. `Watchdog` (the always-firing dead-man's switch) is
+muted by a child route to `blackhole` — Discord only carries actionable
+alerts.
 
 The node needs outbound HTTPS to `discord.com` for Alertmanager's posts, and
 the machine running Terraform (CI runner or desktop) needs it for the
