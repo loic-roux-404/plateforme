@@ -37,6 +37,13 @@ run "seed_is_written_verbatim" {
     condition     = vault_kv_secret_v2.entry["dex-clients"].delete_all_versions == false
     error_message = "credentials must stay recoverable after a destroy."
   }
+
+  # self-init only runs on an empty volume: the live policy must be converged
+  # here, or a server with data never gains the entropy grant (403 on generate)
+  assert {
+    condition     = strcontains(vault_policy.terraform_admin.policy, "sys/tools/random/*")
+    error_message = "the bootstrap policy must grant sys/tools/random on every apply, not only at self-init."
+  }
 }
 
 run "new_fields_use_openbao_entropy" {

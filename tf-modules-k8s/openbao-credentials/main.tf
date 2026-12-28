@@ -12,6 +12,26 @@
 # Adding a field to an existing entry needs a targeted replace of that entry
 # (or an edit in the UI) — ignore_changes will not merge it in by itself.
 
+# Self-init only runs on an empty volume, so a grant added there never reaches
+# a server that already has data. Own the bootstrap policy here: every apply
+# converges it, and the login picks the new capabilities up on its next token.
+# Keep in sync with the self-init copy in tf-modules-k8s/openbao.
+resource "vault_policy" "terraform_admin" {
+  name = "terraform-admin"
+
+  policy = <<-EOT
+    path "sys/mounts" { capabilities = ["read", "list"] }
+    path "sys/mounts/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
+    path "sys/auth" { capabilities = ["read", "list"] }
+    path "sys/auth/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
+    path "sys/policies/acl/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+    path "auth/token/create" { capabilities = ["create", "update"] }
+    path "sys/tools/random/*" { capabilities = ["update"] }
+    path "auth/oidc/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+    path "${var.mount}/*" { capabilities = ["create", "read", "update", "delete", "list", "patch"] }
+  EOT
+}
+
 resource "vault_generic_endpoint" "entropy" {
   for_each = local.gen_specs
 
@@ -22,6 +42,8 @@ resource "vault_generic_endpoint" "entropy" {
   ignore_absent_fields = true
   # response fields are relative to the response's data object
   write_fields = ["random_bytes"]
+
+  depends_on = [vault_policy.terraform_admin]
 }
 
 locals {
