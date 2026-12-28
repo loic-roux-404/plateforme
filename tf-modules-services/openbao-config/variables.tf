@@ -1,3 +1,9 @@
+variable "mount" {
+  description = "KV v2 mount created by the OpenBao server's self-init (paas layer)"
+  type        = string
+  default     = "platform"
+}
+
 variable "mesh_host" {
   description = "Mesh hostname of the OpenBao UI (openbao.mesh.<paas_base_domain>); the OIDC callback is built from it."
   type        = string

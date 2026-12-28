@@ -8,24 +8,28 @@
 # `state rm module.openbao_config[0]` first — the provider cannot authenticate
 # to a server that no longer exists (docs/5-mesh-access.md).
 
-resource "vault_mount" "platform" {
-  path        = "platform"
-  type        = "kv"
-  options     = { version = "2" }
-  description = "Platform credentials, one entry per service (read-only for the ops team)"
+# The mount is created by the server's self-init (paas layer) so the paas layer
+# can write credentials before this layer runs. Forget it here without
+# destroying it: the data must survive.
+removed {
+  from = vault_mount.platform
+
+  lifecycle {
+    destroy = false
+  }
 }
 
 # Read and list only: the UI masks values and offers a copy button, and every
 # write (create, update, delete, patch) is refused for an ops login.
 data "vault_policy_document" "ops_read" {
   rule {
-    path         = "${vault_mount.platform.path}/data/*"
+    path         = "${var.mount}/data/*"
     capabilities = ["read", "list"]
     description  = "read the credential entries"
   }
 
   rule {
-    path         = "${vault_mount.platform.path}/metadata/*"
+    path         = "${var.mount}/metadata/*"
     capabilities = ["read", "list"]
     description  = "list entries and their versions in the UI"
   }
@@ -86,10 +90,10 @@ resource "vault_jwt_auth_backend_role" "ops" {
 resource "vault_kv_secret_v2" "entry" {
   for_each = toset(nonsensitive(keys(var.entries)))
 
-  mount     = vault_mount.platform.path
+  mount     = var.mount
   name      = each.key
   data_json = jsonencode(var.entries[each.key])
 
-  # a destroy must remove the data, not leave deleted versions behind
-  delete_all_versions = true
+  # soft delete only: these are credentials, a destroy must stay recoverable
+  delete_all_versions = false
 }

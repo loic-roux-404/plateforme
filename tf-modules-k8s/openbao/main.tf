@@ -73,6 +73,16 @@ locals {
     }
 
     initialize "bootstrap" {
+      request "kv-mount" {
+        operation = "create"
+        path      = "sys/mounts/platform"
+        data = {
+          type        = "kv"
+          description = "Platform credentials, one entry per service"
+          options     = { version = "2" }
+        }
+      }
+
       request "userpass-auth" {
         operation = "create"
         path      = "sys/auth/userpass"
@@ -96,6 +106,7 @@ locals {
             path "sys/auth/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
             path "sys/policies/acl/*" { capabilities = ["create", "read", "update", "delete", "list"] }
             path "auth/token/create" { capabilities = ["create", "update"] }
+            path "sys/tools/random/*" { capabilities = ["update"] }
             path "auth/oidc/*" { capabilities = ["create", "read", "update", "delete", "list"] }
             path "platform/*" { capabilities = ["create", "read", "update", "delete", "list", "patch"] }
           POLICY

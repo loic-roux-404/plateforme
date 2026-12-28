@@ -75,7 +75,12 @@ run "ops_login_is_read_only" {
   }
 
   assert {
-    condition     = vault_mount.platform.options.version == "2"
-    error_message = "KV v2: the UI masks values and offers a copy button per version."
+    condition     = vault_kv_secret_v2.entry["litellm"].mount == "platform"
+    error_message = "entries go to the mount the server's self-init created (paas layer)."
+  }
+
+  assert {
+    condition     = vault_kv_secret_v2.entry["litellm"].delete_all_versions == false
+    error_message = "credentials must stay recoverable: a destroy may only soft-delete."
   }
 }

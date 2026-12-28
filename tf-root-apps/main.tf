@@ -243,7 +243,9 @@ module "openbao_config" {
   # and the discovery document is fetched when the OIDC method is written
   oidc_discovery_ca_pem = try(var.openbao.discovery_ca_pem, null)
 
-  entries = merge(try(var.openbao.entries, {}), local.openbao_service_entries)
+  # only this layer's services: dex-clients, github-actions and node-admin are
+  # written by the paas layer, which owns those values
+  entries = local.openbao_service_entries
 }
 
 output "openbao_ui_url" {

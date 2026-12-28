@@ -244,14 +244,14 @@ module "dex" {
       "http://127.0.0.1/oidc/callback",
       "http://localhost:8000"
     ]
-    secret = random_password.github_ops_client_secret.result
+    secret = try(local.dex_secrets[local.ops_team_name], local.dex_client_seeds[local.ops_team_name])
     public = false
     }, {
     id           = var.github_action_client_id
     name         = var.github_action_client_id
     public       = true
     redirectURIs = []
-    secret       = random_password.github_action_client_secret.result
+    secret       = try(local.dex_secrets[var.github_action_client_id], local.dex_client_seeds[var.github_action_client_id])
     }, {
     # Windmill SSO: the mesh UI logs in through this Dex client (GitHub
     # connector, org members of the ops/apps teams). Callback path is
@@ -262,7 +262,7 @@ module "dex" {
     redirectURIs = [
       "https://windmill.mesh.${var.paas_base_domain}/user/login_callback/dex"
     ]
-    secret = random_password.github_apps_client_secret.result
+    secret = try(local.dex_secrets["windmill"], local.dex_client_seeds["windmill"])
     public = false
     }, {
     # Supabase app-user SSO: GoTrue custom OIDC provider (supabase-config
@@ -274,7 +274,7 @@ module "dex" {
     redirectURIs = [
       "https://supabase.${var.paas_base_domain}/auth/v1/callback"
     ]
-    secret = random_password.github_apps_client_secret.result
+    secret = try(local.dex_secrets["supabase"], local.dex_client_seeds["supabase"])
     public = false
     }], local.openbao ? [{
     # OpenBao credential view: the ops team signs in through Dex (OIDC).
@@ -287,7 +287,7 @@ module "dex" {
       "https://openbao.mesh.${var.paas_base_domain}/ui/vault/auth/oidc/oidc/callback",
       "http://localhost:8250/oidc/callback"
     ]
-    secret = random_password.github_apps_client_secret.result
+    secret = try(local.dex_secrets["openbao"], local.dex_client_seeds["openbao"])
     public = false
   }] : [])
 }
@@ -299,6 +299,38 @@ module "openbao" {
   count     = local.openbao ? 1 : 0
   source    = "../tf-modules-k8s/openbao"
   mesh_host = "openbao.${local.mesh_domain}"
+}
+
+# Credentials this layer owns. Seeded once from the legacy random_password
+# values (no rotation), then OpenBao is authoritative: the store is read back,
+# so a value rotated in the UI reaches Dex on the next apply. New credentials
+# go in `generate` and get their entropy from OpenBao itself.
+module "openbao_credentials" {
+  count  = local.openbao ? 1 : 0
+  source = "../tf-modules-k8s/openbao-credentials"
+
+  # the mesh service and its certificate must exist before the API is reachable
+  depends_on = [module.openbao, module.netbird]
+
+  seed = {
+    dex-clients    = local.dex_client_seeds
+    github-actions = local.ci_repo_secrets
+    node-admin     = { host = var.k3s_endpoint, username = "admin", password = var.password }
+  }
+}
+
+locals {
+  # Legacy generators: kept only to seed the store on first apply. Once the
+  # entry exists they are inert — remove them with a state rm, not a destroy.
+  dex_client_seeds = {
+    (local.ops_team_name)         = random_password.github_ops_client_secret.result
+    (var.github_action_client_id) = random_password.github_action_client_secret.result
+    windmill                      = random_password.github_apps_client_secret.result
+    supabase                      = random_password.github_apps_client_secret.result
+    openbao                       = random_password.github_apps_client_secret.result
+  }
+
+  dex_secrets = local.openbao ? module.openbao_credentials[0].values["dex-clients"] : local.dex_client_seeds
 }
 
 resource "kubernetes_cluster_role_binding_v1" "dex_github_cluster_admin" {

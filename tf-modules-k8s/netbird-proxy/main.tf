@@ -42,6 +42,20 @@ resource "kubernetes_manifest" "proxy_certificate" {
       }
     }
   }
+
+  # The paas layer talks to OpenBao over this certificate's mesh host, so the
+  # apply must not continue before it is issued.
+  wait {
+    condition {
+      type   = "Ready"
+      status = "True"
+    }
+  }
+
+  timeouts {
+    create = "10m"
+    update = "10m"
+  }
 }
 
 # shortcut: the embedded peer identity is in-memory only (the proxy

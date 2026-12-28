@@ -5,7 +5,7 @@ output "ui_url" {
 
 output "mount_path" {
   description = "KV v2 mount holding one entry per service"
-  value       = vault_mount.platform.path
+  value       = var.mount
 }
 
 output "entry_names" {

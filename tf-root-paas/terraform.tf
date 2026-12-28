@@ -37,6 +37,23 @@ terraform {
       source  = "magodo/restful"
       version = "0.26.0"
     }
+    vault = {
+      source  = "hashicorp/vault"
+      version = "5.14.0"
+    }
+  }
+}
+
+# OpenBao credential store, mesh-only. Logs in as the bootstrap userpass admin
+# the server's self-init created, so the paas layer can seed and read credentials
+# before any human login. The certificate wait in netbird-proxy guarantees the
+# mesh host is serving TLS by the time this provider is used.
+provider "vault" {
+  address = local.openbao ? "https://openbao.${local.mesh_domain}" : "https://127.0.0.1:8200"
+
+  auth_login_userpass {
+    username = "admin"
+    password = local.openbao ? module.openbao[0].connection.password : ""
   }
 }
 

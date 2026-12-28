@@ -15,6 +15,28 @@ mock_provider "time" {}
 mock_provider "netbird" {}
 mock_provider "http" {}
 mock_provider "restful" {}
+mock_provider "vault" {}
+
+# The credential store reads back after it writes, so its values are unknown
+# during a plan. Pin them: the store's own behaviour is tested in
+# tf-modules-k8s/openbao-credentials, here the wiring is the subject.
+override_module {
+  target = module.openbao_credentials
+  outputs = {
+    values = {
+      dex-clients = {
+        "local-ops-team"              = "test-ops-secret"
+        "apps-github-actions-staging" = "test-action-secret"
+        windmill                      = "test-apps-secret"
+        supabase                      = "test-apps-secret"
+        openbao                       = "test-apps-secret"
+      }
+      github-actions = {}
+      node-admin     = {}
+    }
+    generated_fields = []
+  }
+}
 
 # The mocked cluster lookup answers null; the gateway IP is derived from it.
 override_module {
