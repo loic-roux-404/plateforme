@@ -16,7 +16,8 @@ type t3Provider struct{}
 
 // New builds the provider. Configuration is a map of environments, each with
 // the server URL and a bearer session token (t3 auth session issue --scope
-// access:read --scope access:write --scope orchestration:read). Tokens are operator-managed secrets
+// access:read --scope access:write --scope orchestration:read --scope
+// settings:write). Tokens are operator-managed secrets
 // (SOPS in the wrapper), never minted by the provider.
 func New() provider.Provider { return &t3Provider{} }
 
@@ -44,7 +45,7 @@ func (p *t3Provider) Schema(_ context.Context, _ provider.SchemaRequest, resp *p
 						"token": schema.StringAttribute{
 							Required:    true,
 							Sensitive:   true,
-							Description: "Bearer session with access:read + access:write + orchestration:read scopes.",
+							Description: "Bearer session with access:read + access:write + orchestration:read scopes (+ settings:write for t3_github_token).",
 						},
 					},
 				},
@@ -108,7 +109,7 @@ func (p *t3Provider) Configure(ctx context.Context, req provider.ConfigureReques
 }
 
 func (p *t3Provider) Resources(_ context.Context) []func() resource.Resource {
-	return []func() resource.Resource{NewPeerLinkResource}
+	return []func() resource.Resource{NewPeerLinkResource, NewGithubTokenResource}
 }
 
 func (p *t3Provider) DataSources(_ context.Context) []func() datasource.DataSource {

@@ -52,8 +52,8 @@ EOF
 start_server env-a 3798
 start_server env-b 3799
 
-token_a="$(t3 auth session issue --base-dir "$TMP/env-a" --scope access:read --scope access:write --scope orchestration:read --ttl 10m --label test --token-only)"
-token_b="$(t3 auth session issue --base-dir "$TMP/env-b" --scope access:read --scope access:write --scope orchestration:read --ttl 10m --label test --token-only)"
+token_a="$(t3 auth session issue --base-dir "$TMP/env-a" --scope access:read --scope access:write --scope orchestration:read --scope settings:write --ttl 10m --label test --token-only)"
+token_b="$(t3 auth session issue --base-dir "$TMP/env-b" --scope access:read --scope access:write --scope orchestration:read --scope settings:write --ttl 10m --label test --token-only)"
 
 TF_DIR="$TMP/tf"
 mkdir -p "$TF_DIR"
@@ -68,6 +68,10 @@ module "topology" {
   tokens = {
     env-a = "$token_a"
     env-b = "$token_b"
+  }
+  github_tokens = {
+    env-a = "ghp-test-a"
+    env-b = "ghp-test-b"
   }
   inbound_ceilings = {
     env-b = { "env-a" = "read-only" }
@@ -92,7 +96,13 @@ links="$(t3 environment list --base-dir "$TMP/env-a" --json)"
 echo "$links" | jq -e 'length == 1 and .[0].access == "read-only"' >/dev/null \
   || { echo "apply: expected one read-only link on env-a, got: $links" >&2; exit 1; }
 
-# Re-plan is a no-op while the link is unexpired and unchanged.
+# GitHub token landed in the server's source-control settings (value moved
+# to the secret store, redacted in settings.json — check the key, not value).
+jq -e '.sourceControlHosts.github.tokens | has("github.com")' "$TMP/env-a/userdata/settings.json" >/dev/null \
+  || { echo "apply: no github.com token in env-a settings" >&2; exit 1; }
+
+# Re-plan is a no-op while the link is unexpired and unchanged; it also
+# proves the GitHub-token Read finds both tokens present (redacted reads).
 set +e
 tf plan -detailed-exitcode -input=false >/dev/null 2>&1
 plan_rc=$?
@@ -105,4 +115,4 @@ links="$(t3 environment list --base-dir "$TMP/env-a" --json)"
 echo "$links" | jq -e 'length == 0' >/dev/null \
   || { echo "destroy: link still present on env-a: $links" >&2; exit 1; }
 
-echo "t3-provider tests passed: apply, idempotent plan, destroy over the orchestration API"
+echo "t3-provider tests passed: apply, idempotent plan, destroy over the orchestration API (links + GitHub tokens)"

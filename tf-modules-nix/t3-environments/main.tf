@@ -41,6 +41,17 @@ locals {
   }
 }
 
+# GitHub token for T3's source-control integration (pull requests, issues).
+# The server stores it in its secret store (redacted on read); the bearer
+# session needs settings:write. Empty map = no token managed.
+resource "t3_github_token" "github" {
+  # Keys only: for_each cannot carry the sensitive token values; indexing the
+  # map keeps each token sensitive.
+  for_each    = toset(nonsensitive(keys(var.github_tokens)))
+  environment = each.key
+  token       = var.github_tokens[each.key]
+}
+
 resource "t3_peer_link" "edge" {
   for_each = local.edges
 

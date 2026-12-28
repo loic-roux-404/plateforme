@@ -41,10 +41,31 @@ variable "environments" {
   }
 }
 
+variable "github_tokens" {
+  description = <<-EOT
+    GitHub personal access token per environment slug, for T3's source-control
+    integration (pull requests, issues). Written through server.updateSettings;
+    the server keeps it in its secret store and redacts reads, so Terraform can
+    only check presence, not drift of the value. The environment's bearer
+    session needs the settings:write scope. Keys must be environment slugs;
+    the empty default manages no token.
+  EOT
+  type        = map(string)
+  sensitive   = true
+  default     = {}
+  validation {
+    condition = alltrue([
+      for k, t in var.github_tokens : contains(keys(var.environments), k) && length(t) > 0
+    ])
+    error_message = "github_tokens keys must be environment slugs and values non-empty tokens."
+  }
+}
+
 variable "tokens" {
   description = <<-EOT
     Bearer session per environment slug (scopes access:read, access:write,
-    orchestration:read) — long-lived, unlike one-time pairing codes. Node:
+    orchestration:read, plus settings:write when github_tokens is set) —
+    long-lived, unlike one-time pairing codes. Node:
     the network layer output t3_terraform_token, issued by the node's Nix
     activation and read back over the deploy SSH. Mac: issued ON the Mac
     (t3 auth session issue ... --label terraform --token-only), wrapper SOPS.

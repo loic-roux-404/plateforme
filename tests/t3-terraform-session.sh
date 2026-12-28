@@ -2,7 +2,8 @@
 # Fake-state test for scripts/t3-terraform-session.sh: no real t3, no root.
 # A fake t3 keeps sessions in $HOME/.fake-t3-sessions.json; a fake runuser
 # drops the privilege step. Covers: first issue, idempotent keep, lost-file
-# reissue (old session revoked), expired-session reissue.
+# reissue (old session revoked), expired-session reissue, scope-gate reissue
+# (a live session without settings:write predates the GitHub-token resource).
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -22,10 +23,11 @@ case "$1 $2 $3" in
   "auth session list")
     cat "$STATE" ;;
   "auth session issue")
-    label=""; shift 3
+    label=""; scopes="[]"; shift 3
     while [ $# -gt 0 ]; do
       case "$1" in
         --label) label="$2"; shift 2 ;;
+        --scope) scopes="$(jq --arg s "$2" '. + [$s]' <<<"$scopes")"; shift 2 ;;
         --token-only) shift ;;
         *) shift ;;
       esac
@@ -34,8 +36,8 @@ case "$1 $2 $3" in
     n=$(( $(cat "$COUNTER" 2>/dev/null || echo 0) + 1 ))
     echo "$n" > "$COUNTER"
     tok="tok-$n"
-    jq --arg id "sid-$n" --arg label "$label" --arg tok "$tok" \
-      '. + [{sessionId:$id, client:{label:$label}, expiresAt:"2099-01-01T00:00:00.000Z", token:$tok}]' \
+    jq --arg id "sid-$n" --arg label "$label" --arg tok "$tok" --argjson scopes "$scopes" \
+      '. + [{sessionId:$id, client:{label:$label}, scopes:$scopes, expiresAt:"2099-01-01T00:00:00.000Z", token:$tok}]' \
       "$STATE" > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
     printf '%s' "$tok" ;;
   "auth session revoke")
@@ -85,4 +87,12 @@ jq '[.[] | .expiresAt = "2020-01-01T00:00:00.000Z"]' "$HOME/.fake-t3-sessions.js
 run
 [ "$(cat "$TOKEN_FILE")" = "tok-3" ] || { echo "expired: not reissued" >&2; exit 1; }
 
-echo "t3-terraform-session tests passed: first issue, keep, lost-file reissue + revoke, expired reissue"
+# 5. Live session without settings:write (pre-GitHub-token scope set): reissue.
+jq '[.[] | .scopes = ["access:read","access:write","orchestration:read"]]' "$HOME/.fake-t3-sessions.json" > "$TMP/s" \
+  && mv "$TMP/s" "$HOME/.fake-t3-sessions.json"
+run
+[ "$(cat "$TOKEN_FILE")" = "tok-4" ] || { echo "scope gate: not reissued" >&2; exit 1; }
+jq -e '.[0].scopes | index("settings:write")' "$HOME/.fake-t3-sessions.json" >/dev/null \
+  || { echo "scope gate: new session lacks settings:write" >&2; exit 1; }
+
+echo "t3-terraform-session tests passed: first issue, keep, lost-file reissue + revoke, expired reissue, scope-gate reissue"

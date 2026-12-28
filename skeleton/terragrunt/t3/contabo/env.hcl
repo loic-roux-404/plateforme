@@ -7,7 +7,10 @@
 #   t3_desktop_token  bearer session issued ON the desktop, once a year:
 #                       t3 auth session issue --scope access:read \
 #                         --scope access:write --scope orchestration:read \
+#                         --scope settings:write \
 #                         --ttl 8760h --label terraform --token-only
+#                     (settings:write lets the unit manage the GitHub token;
+#                     sessions issued without it must be reissued)
 #   t3_desktop_name   the desktop's T3 environment name (`t3 environment name`)
 #
 # The node needs no operator step: its session is issued by the node's Nix
@@ -54,5 +57,14 @@ locals {
       }
     }
     force_relink = false
+    # GitHub source-control token (PRs/issues in T3): the operator PAT already
+    # in the wrapper SOPS file (gh_token, same one the MCP servers use). Both
+    # servers get it; missing key = no token managed.
+    github_tokens = {
+      for k, t in {
+        contabo-master-0 = try(local.secret_vars.gh_token, "")
+        desktop          = try(local.secret_vars.gh_token, "")
+      } : k => t if t != ""
+    }
   }
 }

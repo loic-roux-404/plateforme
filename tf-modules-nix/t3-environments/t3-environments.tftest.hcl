@@ -14,7 +14,7 @@ variables {
       name     = "Windows 8 Phone"
       url      = "https://mac.mesh.paas.example.com" # peers reach it through its mesh front
       exposure = "public"
-      api_url  = "http://127.0.0.1:3773"            # Terraform runs on it: loopback
+      api_url  = "http://127.0.0.1:3773" # Terraform runs on it: loopback
     }
   }
   tokens = {
@@ -172,9 +172,9 @@ run "rejects_missing_token" {
         url  = "https://t3.mesh.paas.example.com"
       }
     }
-    tokens        = { node = "" }
+    tokens           = { node = "" }
     inbound_ceilings = {}
-    machine_links = {}
+    machine_links    = {}
   }
   expect_failures = [var.tokens]
 }
@@ -189,9 +189,9 @@ run "rejects_bad_exposure" {
         exposure = "mesh"
       }
     }
-    tokens        = { node = "t" }
+    tokens           = { node = "t" }
     inbound_ceilings = {}
-    machine_links = {}
+    machine_links    = {}
   }
   expect_failures = [var.environments]
 }
@@ -206,9 +206,9 @@ run "rejects_exposure_url_mismatch" {
         exposure = "public"
       }
     }
-    tokens        = { node = "t" }
+    tokens           = { node = "t" }
     inbound_ceilings = {}
-    machine_links = {}
+    machine_links    = {}
   }
   expect_failures = [var.environments]
 }
@@ -241,4 +241,46 @@ run "empty_ceilings_refuse_every_inbound_link" {
     inbound_ceilings = {}
   }
   expect_failures = [t3_peer_link.edge]
+}
+
+run "github_token_per_environment" {
+  command = plan
+  variables {
+    github_tokens = {
+      contabo-master-0 = "ghp-node"
+      windows-8-phone  = "ghp-mac"
+    }
+  }
+  assert {
+    condition     = length(t3_github_token.github) == 2
+    error_message = "one GitHub token resource per environment slug"
+  }
+  assert {
+    condition     = t3_github_token.github["contabo-master-0"].environment == "contabo-master-0" && t3_github_token.github["windows-8-phone"].environment == "windows-8-phone"
+    error_message = "each token must target its own environment"
+  }
+}
+
+run "no_github_tokens_by_default" {
+  command = plan
+  assert {
+    condition     = length(t3_github_token.github) == 0
+    error_message = "empty github_tokens must manage no token"
+  }
+}
+
+run "rejects_github_token_unknown_environment" {
+  command = plan
+  variables {
+    github_tokens = { no-such-node = "ghp-x" }
+  }
+  expect_failures = [var.github_tokens]
+}
+
+run "rejects_empty_github_token" {
+  command = plan
+  variables {
+    github_tokens = { contabo-master-0 = "" }
+  }
+  expect_failures = [var.github_tokens]
 }

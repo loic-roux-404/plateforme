@@ -14,14 +14,15 @@ import (
 // fakeT3 speaks the verified 0.1.17 wire protocol: HTTP mint + ticket, WS
 // orchestration RPC (Request/Exit envelope). Links live in memory.
 type fakeT3 struct {
-	t     *testing.T
-	links []peerLink
-	mints int
-	srv   *httptest.Server
+	t            *testing.T
+	links        []peerLink
+	mints        int
+	githubTokens map[string]string // host -> token, like the server's secret store
+	srv          *httptest.Server
 }
 
 func newFakeT3(t *testing.T) *fakeT3 {
-	f := &fakeT3{t: t}
+	f := &fakeT3{t: t, githubTokens: map[string]string{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/auth/pairing-token", func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer test-token" {
@@ -116,6 +117,34 @@ func (f *fakeT3) dispatch(method string, payload json.RawMessage) (any, string) 
 			}
 		}
 		return map[string]bool{"removed": false}, ""
+	case "server.updateSettings":
+		var p struct {
+			Patch struct {
+				SourceControlHosts map[string]struct {
+					Tokens map[string]string `json:"tokens"`
+				} `json:"sourceControlHosts"`
+			} `json:"patch"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, "bad patch"
+		}
+		for host, tok := range p.Patch.SourceControlHosts["github"].Tokens {
+			if tok == "" {
+				delete(f.githubTokens, host) // empty literal clears the token
+			} else {
+				f.githubTokens[host] = tok
+			}
+		}
+		return map[string]any{}, ""
+	case "server.getSettings":
+		// Secret fields read back redacted, never as the stored value.
+		tokens := map[string]any{}
+		for host := range f.githubTokens {
+			tokens[host] = "••••••"
+		}
+		return map[string]any{"sourceControlHosts": map[string]any{
+			"github": map[string]any{"tokens": tokens},
+		}}, ""
 	}
 	return nil, "unknown method " + method
 }
@@ -150,6 +179,38 @@ func TestClientFullCycle(t *testing.T) {
 	links, _ = c.list(ctx)
 	if len(links) != 0 {
 		t.Fatalf("links after unlink = %v", links)
+	}
+}
+
+func TestClientGithubTokenCycle(t *testing.T) {
+	f := newFakeT3(t)
+	c := newClient(f.srv.URL, f.srv.URL, "test-token")
+	ctx := context.Background()
+
+	if present, err := c.githubTokenPresent(ctx, "github.com"); err != nil || present {
+		t.Fatalf("present before set = %v, %v", present, err)
+	}
+	if err := c.setGithubToken(ctx, "github.com", "ghp-secret"); err != nil {
+		t.Fatal(err)
+	}
+	if f.githubTokens["github.com"] != "ghp-secret" {
+		t.Fatalf("stored = %q", f.githubTokens["github.com"])
+	}
+	if present, err := c.githubTokenPresent(ctx, "github.com"); err != nil || !present {
+		t.Fatalf("present after set = %v, %v", present, err)
+	}
+	// Rotation updates in place; other hosts stay untouched.
+	if err := c.setGithubToken(ctx, "github.com", "ghp-rotated"); err != nil {
+		t.Fatal(err)
+	}
+	if f.githubTokens["github.com"] != "ghp-rotated" {
+		t.Fatalf("rotated = %q", f.githubTokens["github.com"])
+	}
+	if err := c.setGithubToken(ctx, "github.com", ""); err != nil {
+		t.Fatal(err)
+	}
+	if present, err := c.githubTokenPresent(ctx, "github.com"); err != nil || present {
+		t.Fatalf("present after clear = %v, %v", present, err)
 	}
 }
 

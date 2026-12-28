@@ -117,6 +117,34 @@ func (c *client) unlink(ctx context.Context, environmentID string) (unlinkResult
 	return out, err
 }
 
+// setGithubToken writes the GitHub source-control token through the settings
+// API (server.updateSettings). The server moves the literal into its secret
+// store and redacts it on read; an empty token clears it. The patch touches
+// sourceControlHosts only, so the session needs settings:write (not
+// providers:manage, which a secret-reference patch would require).
+func (c *client) setGithubToken(ctx context.Context, host, token string) error {
+	patch := map[string]any{"sourceControlHosts": map[string]any{
+		"github": map[string]any{"tokens": map[string]any{host: token}},
+	}}
+	return c.rpc(ctx, "server.updateSettings", map[string]any{"patch": patch}, nil)
+}
+
+// githubTokenPresent reports whether the server holds a token for host.
+// Reads are redacted (secret reference or mask), so the value itself cannot
+// be compared — only presence.
+func (c *client) githubTokenPresent(ctx context.Context, host string) (bool, error) {
+	var out struct {
+		SourceControlHosts map[string]struct {
+			Tokens map[string]json.RawMessage `json:"tokens"`
+		} `json:"sourceControlHosts"`
+	}
+	if err := c.rpc(ctx, "server.getSettings", map[string]any{}, &out); err != nil {
+		return false, err
+	}
+	v, ok := out.SourceControlHosts["github"].Tokens[host]
+	return ok && string(v) != `""` && string(v) != "null", nil
+}
+
 // rpc runs one orchestration call over a fresh WebSocket: issue a ticket over
 // HTTP (Bearer), upgrade with ?orchestrationProtocol=2&wsTicket=…, send one
 // Request, await its Exit. One connection per call keeps applies stateless.
