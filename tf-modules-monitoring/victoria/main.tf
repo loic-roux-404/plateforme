@@ -119,17 +119,10 @@ locals {
         endpoints         = [{ port = "telemetry" }]
       }
     },
-    {
-      apiVersion = "operator.victoriametrics.com/v1beta1"
-      kind       = "VMServiceScrape"
-      metadata   = { name = "n8n", namespace = var.namespace }
-      spec = {
-        selector          = { matchLabels = { "app.kubernetes.io/name" = "n8n" } }
-        namespaceSelector = { matchNames = ["n8n"] }
-        endpoints         = [{ targetPort = 5678 }]
-      }
-    },
   ]
+  # n8n is optional and off in every env; an unconditional scrape for it left
+  # an empty pool and a permanent ScrapePoolHasNoTargets alert. Re-add a scrape
+  # (targetPort 5678) when n8n is actually enabled.
 
   # On top of the chart's default Kubernetes/node rules.
   extra_rules = {
@@ -186,6 +179,12 @@ locals {
       group_wait      = "30s"
       group_interval  = "5m"
       repeat_interval = "12h"
+      # Watchdog is the always-firing dead-man's switch, not an incident:
+      # mute it so Discord only carries actionable alerts.
+      routes = [{
+        receiver = "blackhole"
+        matchers = ["alertname=\"Watchdog\""]
+      }]
     }
     receivers = concat(
       [{ name = "blackhole" }],

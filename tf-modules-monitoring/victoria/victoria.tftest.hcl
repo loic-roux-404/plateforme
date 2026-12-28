@@ -53,6 +53,12 @@ run "stack_defaults" {
     condition     = yamldecode(helm_release.victoria.values[0]).alertmanager.spec.image.tag == "v0.35.1"
     error_message = "Alertmanager is pinned >= 0.27: discord_configs needs the Discord receiver."
   }
+
+  assert {
+    condition = (yamldecode(helm_release.victoria.values[0]).alertmanager.config.route.routes[0].receiver == "blackhole" &&
+    yamldecode(helm_release.victoria.values[0]).alertmanager.config.route.routes[0].matchers[0] == "alertname=\"Watchdog\"")
+    error_message = "Watchdog (always-firing dead-man's switch) is muted, not posted to Discord."
+  }
 }
 
 run "discord_webhook_routes_alerts" {
@@ -77,8 +83,8 @@ run "scrapes" {
     condition = (length([
       for o in yamldecode(helm_release.victoria.values[0]).extraObjects : o
       if o.kind == "VMServiceScrape"
-    ]) == 5)
-    error_message = "One convention scrape plus longhorn, cert-manager, dex and n8n."
+    ]) == 4)
+    error_message = "One convention scrape plus longhorn, cert-manager and dex; no n8n scrape while n8n is off (empty pool alert)."
   }
 
   assert {
