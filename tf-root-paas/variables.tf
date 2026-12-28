@@ -248,6 +248,21 @@ variable "enable_mesh" {
   }
 }
 
+variable "monitoring_alert_email" {
+  description = <<-EOT
+    Alertmanager email receiver for the observability stack. Leave null until
+    the apps-layer smtp-relay is running (alerts then go to the blackhole
+    receiver). The from domain must be allowed by the relay; smarthost is the
+    in-cluster relay, e.g. smtp-relay-mail.smtp-relay.svc:587.
+  EOT
+  type = object({
+    to        = string
+    from      = string
+    smarthost = string
+  })
+  default = null
+}
+
 variable "enable_openbao" {
   type        = bool
   default     = true

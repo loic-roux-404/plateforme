@@ -1,0 +1,130 @@
+# Plan-level proof of the observability wiring without a cluster: one stack
+# release (metrics + logs + agents + alerting), a second vmalert for LogsQL,
+# the label-based scrape convention and the platform scrapes, and an
+# Alertmanager that only mails once the relay is configured.
+mock_provider "helm" {}
+mock_provider "kubernetes" {}
+
+run "stack_defaults" {
+  command = plan
+
+  assert {
+    condition = (yamldecode(helm_release.victoria.values[0]).vlsingle.enabled == true &&
+      yamldecode(helm_release.victoria.values[0]).vlsingle.spec.serviceSpec.spec.clusterIP == "10.43.0.250" &&
+    yamldecode(helm_release.victoria.values[0]).vlsingle.spec.serviceSpec.useAsDefault == true)
+    error_message = "VictoriaLogs runs in the stack, and the fixed ClusterIP the journald uploader dials lands on the main Service (useAsDefault), not an additional one."
+  }
+
+  assert {
+    condition = (yamldecode(helm_release.victoria.values[0]).vmsingle.spec.retentionPeriod == "14d" &&
+      yamldecode(helm_release.victoria.values[0]).vlsingle.spec.retentionPeriod == "14d" &&
+      yamldecode(helm_release.victoria.values[0]).vmsingle.spec.storage.storageClassName == "longhorn" &&
+    yamldecode(helm_release.victoria.values[0]).vlsingle.spec.storage.resources.requests.storage == "10Gi")
+    error_message = "Both databases keep 14 days on a 10Gi Longhorn volume."
+  }
+
+  assert {
+    condition = (yamldecode(helm_release.victoria.values[0]).grafana.enabled == false &&
+      yamldecode(helm_release.victoria.values[0]).defaultRules.enabled == true &&
+    yamldecode(helm_release.victoria.values[0]).fullnameOverride == "vm")
+    error_message = "No Grafana; the chart's default rules stay on; object names stay <kind>-vm."
+  }
+
+  assert {
+    condition = (yamldecode(helm_release.victoria.values[0]).vmsingle.spec.extraArgs["vmui.customDashboardsPath"] == "/etc/vm/dashboards" &&
+      yamldecode(helm_release.victoria.values[0]).vmsingle.spec.volumeMounts[0].mountPath == "/etc/vm/dashboards" &&
+    length(kubernetes_config_map_v1.dashboards.data) == 3)
+    error_message = "vmui gets the three dashboards from the mounted ConfigMap."
+  }
+
+  assert {
+    condition = (yamldecode(helm_release.victoria.values[0]).vlagent.spec.k8sCollector.enabled == true &&
+      strcontains(yamldecode(helm_release.victoria.values[0]).vlagent.spec.extraArgs["fileCollector.glob"], "/var/lib/rancher/rke2/agent/logs/kubelet.log") &&
+    strcontains(yamldecode(helm_release.victoria.values[0]).vlagent.spec.extraArgs["fileCollector.glob"], "/var/lib/rancher/rke2/agent/containerd/containerd.log"))
+    error_message = "vlagent collects pod logs and the RKE2 kubelet/containerd files."
+  }
+
+  assert {
+    condition     = (yamldecode(helm_release.victoria.values[0]).alertmanager.config.route.receiver == "blackhole")
+    error_message = "Without alert_email nothing is mailed: the relay lives in the apps layer."
+  }
+}
+
+run "alert_email_routes_to_the_relay" {
+  command = plan
+
+  variables {
+    alert_email = {
+      to        = "ops@example.com"
+      from      = "alerts@example.com"
+      smarthost = "smtp-relay-mail.smtp-relay.svc:587"
+    }
+  }
+
+  assert {
+    condition = (yamldecode(helm_release.victoria.values[0]).alertmanager.config.route.receiver == "email" &&
+      yamldecode(helm_release.victoria.values[0]).alertmanager.config.receivers[1].email_configs[0].smarthost == "smtp-relay-mail.smtp-relay.svc:587" &&
+    yamldecode(helm_release.victoria.values[0]).alertmanager.config.receivers[1].email_configs[0].require_tls == false)
+    error_message = "alert_email switches the route to the relay (in-cluster SMTP, no TLS)."
+  }
+}
+
+run "scrapes" {
+  command = plan
+
+  assert {
+    condition = (length([
+      for o in yamldecode(helm_release.victoria.values[0]).extraObjects : o
+      if o.kind == "VMServiceScrape"
+    ]) == 5)
+    error_message = "One convention scrape plus longhorn, cert-manager, dex and n8n."
+  }
+
+  assert {
+    condition = (yamldecode(helm_release.victoria.values[0]).extraObjects[0].spec.selector.matchLabels.monitoring == "true" &&
+      yamldecode(helm_release.victoria.values[0]).extraObjects[0].spec.namespaceSelector.any == true &&
+    yamldecode(helm_release.victoria.values[0]).extraObjects[0].spec.endpoints[0].port == "metrics")
+    error_message = "Apps are scraped by Service label monitoring=true and a port named metrics, in any namespace."
+  }
+
+  assert {
+    condition = ([
+      for o in yamldecode(helm_release.victoria.values[0]).extraObjects : o.spec.endpoints[0]
+      if o.metadata.name == "longhorn"
+      ][0].port == "manager" && [
+      for o in yamldecode(helm_release.victoria.values[0]).extraObjects : o.spec.endpoints[0]
+      if o.metadata.name == "dex"
+    ][0].port == "telemetry")
+    error_message = "Longhorn uses the manager port, Dex the telemetry port."
+  }
+}
+
+run "platform_rules" {
+  command = plan
+
+  assert {
+    condition = (length(flatten([
+      for g in yamldecode(helm_release.victoria.values[0]).extraRules.longhorn.groups : g.rules
+      ])) == 1 && length(flatten([
+      for g in yamldecode(helm_release.victoria.values[0]).extraRules.platform.groups : g.rules
+    ])) == 2)
+    error_message = "Extra rules: unhealthy Longhorn volume, expiring certificate, kernel OOM kill."
+  }
+}
+
+run "logs_vmalert" {
+  command = plan
+
+  assert {
+    condition = (yamldecode(helm_release.logs_alert.values[0]).server.datasource.url == "http://vlsingle-vm.monitoring.svc:9428" &&
+      yamldecode(helm_release.logs_alert.values[0]).server.remoteWrite.url == "http://vmsingle-vm.monitoring.svc:8428" &&
+    yamldecode(helm_release.logs_alert.values[0]).server.notifier.url == "http://vmalertmanager-vm.monitoring.svc:9093")
+    error_message = "The second vmalert queries VictoriaLogs, persists state in VictoriaMetrics and notifies the stack's Alertmanager."
+  }
+
+  assert {
+    condition = (yamldecode(helm_release.logs_alert.values[0]).server.config.alerts.groups[0].type == "vlogs" &&
+    yamldecode(helm_release.logs_alert.values[0]).alertmanager.enabled == false)
+    error_message = "LogsQL group type, and no second Alertmanager."
+  }
+}

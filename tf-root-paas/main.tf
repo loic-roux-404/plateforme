@@ -39,6 +39,10 @@ locals {
       n8n      = { service = "n8n", namespace = "n8n", port = 5678, mesh_wide = false }
       supabase = { service = "supabase-supabase-kong", namespace = "supabase", port = 8000, mesh_wide = true }
       litellm  = { service = "litellm", namespace = "litellm", port = 4000, mesh_wide = true }
+      # Observability UIs: vmui (/vmui) and VictoriaLogs (/select/vmui). No
+      # login of their own, and both can write/delete data: ops group only.
+      metrics = { service = module.monitoring.metrics_service, namespace = module.monitoring.namespace, port = 8428, mesh_wide = false }
+      logs    = { service = module.monitoring.logs_service, namespace = module.monitoring.namespace, port = 9428, mesh_wide = false }
     },
     # the credential view holds every operator credential: ops/ci only
     local.openbao ? {
@@ -62,6 +66,10 @@ locals {
     mac = { peer = var.t3_desktop_peer, port = 3773 }
   } : {}
 
+  # Surfaces narrower than ops/ci: the observability UIs accept writes and
+  # deletes from anyone who reaches them, so CI gets no route either.
+  ops_only_admin_services = toset(["metrics", "logs"])
+
   # Catalog only: which app gets which gate (access = all | ops_ci | ops).
   # Group-id resolution and target shaping live in the netbird module.
   admin_services = merge(
@@ -70,7 +78,7 @@ locals {
         host    = "${s.service}.${s.namespace}.svc.cluster.local"
         port    = s.port
         ui_port = null
-        access  = s.mesh_wide ? "all" : "ops_ci"
+        access  = contains(local.ops_only_admin_services, name) ? "ops" : (s.mesh_wide ? "all" : "ops_ci")
       }
     },
     {
@@ -151,6 +159,18 @@ module "longhorn" {
   # local dev runs on a 16 GiB VM: the 25% default reserve blocks every new
   # replica once containerd images fill the disk
   storage_minimal_available_percentage = var.cert_manager_letsencrypt_env == "local" ? 5 : 25
+}
+
+# Observability: VictoriaMetrics (metrics) + VictoriaLogs (logs), scraped by
+# vmagent and collected by vlagent, alerts through vmalert -> Alertmanager.
+# Needs Longhorn for the two databases' volumes. alert_email stays null until
+# the apps-layer smtp-relay runs.
+module "monitoring" {
+  source     = "../tf-modules-monitoring/victoria"
+  depends_on = [module.longhorn]
+
+  dex_namespace = var.dex_namespace
+  alert_email   = var.monitoring_alert_email
 }
 
 module "contabo_s3_longhorn" {

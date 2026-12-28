@@ -128,6 +128,15 @@ in
   # currently a bug in latest kernel versions 6.12-lts and 7
   systemd.services.rke2-server.environment.LIBMOUNT_FORCE_MOUNT2 = "always";
 
+  # Host journal (rke2-server, kernel, SSH, NetBird, T3) to VictoriaLogs.
+  # Fixed ClusterIP, the same address as logs_cluster_ip in
+  # tf-modules-monitoring/victoria: the host cannot resolve cluster DNS.
+  # kubelet/containerd logs are files, not journal entries: vlagent reads them.
+  services.journald.upload = {
+    enable = true;
+    settings.Upload.URL = "http://10.43.0.250:9428/insert/journald";
+  };
+
   systemd.tmpfiles.rules =
     (builtins.attrValues (
       builtins.mapAttrs (

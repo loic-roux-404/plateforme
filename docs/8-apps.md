@@ -67,6 +67,17 @@ paas tg apps/local output -json n8n_encryption_key   # needed to restore importe
 - **Windmill**: default superadmin `admin@windmill.dev` / `changeme` — replace
   it on first login.
 
+### Metrics
+
+n8n exposes `/metrics` on 5678 (`N8N_METRICS`,
+`N8N_METRICS_INCLUDE_QUEUE_METRICS` in the module); the LiteLLM gateway serves
+Prometheus metrics on a dedicated port 4001 (`prometheus` callback in the
+shared gateway nix, `PROMETHEUS_METRICS_PORT` in the module). The LiteLLM
+Service carries the `monitoring: "true"` label, n8n has an explicit scrape;
+both are consumed by the paas-layer observability stack
+([11. Monitoring](11-monitoring.md)). Windmill has no Prometheus endpoint on
+Community Edition: its scripts push their own numbers.
+
 ### Windmill AI
 
 The apps apply wires windmill's AI to the shared LiteLLM gateway when

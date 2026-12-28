@@ -1,61 +1,142 @@
 # Monitoring
 
-Cluster observability runs from **VS Code**, over the same kubectl path as
-the terminal — no in-cluster web UI (Headlamp was removed), no time-series
-database, no log aggregation, no alerting. The smallest footprint that
-answers "what is running, what does it consume, what did it log".
+Metrics live in **VictoriaMetrics**, logs in **VictoriaLogs** (VictoriaMetrics
+itself stores no logs). `vmagent` scrapes, `vlagent` collects, `vmalert`
+evaluates rules and sends them to Alertmanager. No Prometheus server, no
+Grafana, no Loki, no in-cluster web cluster UI: the databases' own UIs
+(`vmui`) are the dashboards, and ad-hoc cluster inspection runs from VS Code
+over the kubectl path.
 
-## What is monitored
+Everything is one module, `tf-modules-monitoring/victoria`, applied by the
+paas layer: one `victoria-metrics-k8s-stack` release (operator, vmsingle,
+vmagent, vmalert, Alertmanager, vlsingle, vlagent, node-exporter,
+kube-state-metrics) plus a second `vmalert` for LogsQL rules, because one
+vmalert instance queries one datasource.
 
-| Surface | Source | Data | Retention |
-|---|---|---|---|
-| Workload metrics (every pod) | metrics-server (`metrics.k8s.io`) | current CPU + memory per pod/container (`kubectl top pods`) | none (live values only) |
-| Node metrics | metrics-server | current CPU + memory per node (`kubectl top nodes`) | none |
-| Pod logs | Kubernetes API (`pods/log`) | live tail + previous container instance | whatever the node's container logs hold |
-| Events | Kubernetes API | warning/error events per resource | cluster event TTL (~1 h) |
-| Workload state | Kubernetes API | status, restarts, probes, YAML, resource tree | live |
+## What is collected
 
-Every namespace is covered automatically — metrics-server scrapes all
-kubelets, and the Kubernetes API needs no per-service wiring.
+| Source | How it gets in | Where it is set |
+|---|---|---|
+| Node CPU, memory, disk, network | node-exporter (chart) | module |
+| Pods, containers, deployments | kubelet/cAdvisor + kube-state-metrics (chart) | module |
+| Pod logs | vlagent `k8sCollector` | module |
+| kubelet and containerd logs | vlagent `fileCollector.glob` on `/var/lib/rancher/rke2/agent/logs/kubelet.log` and `.../containerd/containerd.log` (RKE2 keeps them in files, not journald) | module |
+| rke2-server, kernel, SSH, NetBird, T3 | `systemd-journal-upload` to `http://10.43.0.250:9428/insert/journald` | `nixos/configuration.nix` |
+| Longhorn | `VMServiceScrape` on the `manager` port | module |
+| cert-manager, Dex | `VMServiceScrape` on `tcp-prometheus-servicemonitor` / `telemetry` | module |
+| n8n | `N8N_METRICS=true`, `N8N_METRICS_INCLUDE_QUEUE_METRICS=true` | n8n module |
+| LiteLLM | `prometheus` callback, dedicated port 4001 | gateway nix + litellm module |
+| Ingress (rate, errors, latency) | `rke2-ingress-nginx-controller-metrics` Service | `paas.manifests."rke2-ingress-nginx-config.yaml"` |
+| Windmill | no scrape (its Prometheus endpoint is Enterprise-only); scripts push their own numbers | your scripts |
+| Your apps | Service label `monitoring: "true"` + a port named `metrics` | each app |
 
-**Not monitored (yet):** metric history and trends, disk usage over time,
-centralized log search, alerts. The `tf-modules-monitoring/` placeholders
-(grafana, loki, victoria) are empty; a Prometheus/Loki stack is the upgrade
-path when history or alerting is needed. App-level Prometheus exporters are
-not wired in any service module — enabling them without a scraper gains
-nothing.
+Retention is 14 days for both databases, on two 10 GiB Longhorn volumes.
+VictoriaLogs has the fixed ClusterIP `10.43.0.250` (`logs_cluster_ip`): the
+host's journald uploader cannot resolve cluster DNS. The upload unit retries
+until VictoriaLogs answers, so the node can come up before the stack.
 
-## VS Code setup (automatic)
+## UIs (NetBird, ops group only)
 
-Two pieces, both configured in the repo's `.vscode/` directory:
+| UI | URL | Gate |
+|---|---|---|
+| Metrics + dashboards | `https://metrics.mesh.<paas_base_domain>/vmui` | NetBird `ops` |
+| Logs | `https://logs.mesh.<paas_base_domain>/select/vmui` | NetBird `ops` |
 
-- **Kubernetes extension** (`ms-kubernetes-tools.vscode-kubernetes-tools`,
-  recommended in `.vscode/extensions.json` — VS Code offers to install it on
-  first open). Cluster tree, pod logs, events, describe, YAML view/edit,
-  port-forward. It reads the default kubeconfig (`$KUBECONFIG` or
-  `~/.kube/config`), so the `plateforme` context written by `make login`
-  appears with no extension configuration.
-- **`kubernetes` MCP server** (`.vscode/mcp.json`,
-  `kubernetes-mcp-server --read-only`): read-only cluster inspection for AI
-  agents (pods, services, ingress, logs). Same kubeconfig discovery — no
-  path pinned, no token.
+Neither UI has its own login, and anyone who reaches them can also write data
+and delete series: that is why they are `ops`-only, narrower than the other
+admin surfaces. See [NetBird admin access](5-mesh-access.md).
 
-Connect once per session with the VS Code task
-**"kube: login (contabo)"** (or **"kube: login (local)"**):
-Terminal → Run Task. The task runs `make login`, which joins NetBird when
-the machine is not a connected peer (`sudo netbird up`, browser SSO) and
-activates the `plateforme` context (Dex OIDC exec plugin — `kubectl` and
-`kubelogin-oidc` are home-manager packages). Both the extension and the MCP
-server pick the context up automatically; refresh the cluster tree after
-the first login.
+Dashboards are the JSON files in `tf-modules-monitoring/victoria/dashboards/`
+(Node, Workloads, Platform), mounted into vmsingle and served through
+`-vmui.customDashboardsPath`. Add a file there and the Dashboards tab picks it
+up on the next page load after the apply.
 
-No login token to paste and no mesh URL: access rides the kubectl path
-(`kube.mesh.<paas_base_domain>:6443`, NetBird peer + Dex OIDC). Permissions
-are the Dex user's own RBAC (ops team → `cluster-admin`), not a shared
-static token. See [NetBird admin access](5-mesh-access.md) for the mesh and
-[7. CI access](7-ci-access.md) for CI.
+## Alerts
 
-Terminal equivalents:
+The chart's default Kubernetes and node rules (synced by the chart's sync-job)
+plus, in the module: unhealthy Longhorn volume, certificate expiring within 14
+days, kernel OOM kill, and `panic:` in pod logs (LogsQL, second vmalert).
+
+Alertmanager mails only when `monitoring_alert_email` is set on the paas unit
+(`to`, `from`, `smarthost`); the relay lives in the apps layer, so leave it null
+until `smtp-relay` runs. Without it, alerts go to the `blackhole` receiver.
+The `from` domain must be allowed by the relay.
+
+```hcl
+# wrapper paas/<env>/env.hcl inputs
+monitoring_alert_email = {
+  to        = "you@example.com"
+  from      = "alerts@example.com"
+  smarthost = "smtp-relay-mail.smtp-relay.svc:587"
+}
+```
+
+With one node, a node failure also takes down the alerting: keep an external
+uptime check on the public hosts.
+
+## Instrumenting your own code
+
+**Long-running app:** expose `/metrics` with a Prometheus client library, then
+label the Service and name the port:
+
+```hcl
+metadata {
+  labels = { monitoring = "true" }
+}
+spec {
+  port {
+    name = "metrics"
+    port = 9000
+  }
+}
+```
+
+**Windmill script or batch job:** push at the end of the run:
+
+```python
+import requests
+
+requests.post(
+    "http://vmsingle-vm.monitoring.svc:8428/api/v1/import/prometheus",
+    data='valuation_rows_total{exchange="SIX"} 42\n',
+    timeout=5,
+)
+```
+
+**Logs:** write one JSON object per line to stdout with `msg`, `level` and your
+own fields; vlagent parses JSON automatically. No log library or sidecar.
+
+**OpenTelemetry:** metrics to `:8428/opentelemetry/v1/metrics`, logs to
+`:9428/insert/opentelemetry/v1/logs`.
+
+**A chart that ships a `ServiceMonitor`:** the VictoriaMetrics operator
+converts prometheus-operator objects by default, so installing the Prometheus
+CRDs is enough; otherwise write the matching `VMServiceScrape` in the module.
+
+## Checks after apply
+
+```bash
+kubectl --context plateforme -n monitoring get pods          # all Running
+kubectl --context plateforme -n monitoring port-forward svc/vmagent-vm 8429
+# open http://127.0.0.1:8429/targets: every target up?
+```
+
+- Logs UI: `source:kubelet`, `kubernetes.pod_namespace:"n8n"`,
+  `_SYSTEMD_UNIT:"rke2-server.service"` (host journal).
+- Metrics UI: Dashboards tab, Node / Workloads / Platform.
+- If node-exporter is down, allow TCP 9100 from the pod network in the node
+  firewall.
+- LiteLLM: the callback ships in the nix-built image. If the apps apply ran
+  before `litellm-image.yml` published it, restart the pod:
+  `kubectl -n litellm rollout restart deploy/litellm`.
+
+## Ad-hoc cluster inspection (VS Code)
+
+Workloads, logs, events and live resource usage without the stack: the
+Kubernetes extension (`ms-kubernetes-tools.vscode-kubernetes-tools`) and the
+read-only `kubernetes` MCP server, both in `.vscode/`. Connect with the task
+**"kube: login (contabo)"** (or local), which runs `make login` (NetBird join +
+Dex OIDC). Permissions are the Dex user's own RBAC.
 
 ```bash
 make login ENV=contabo                      # or: make login (local)
@@ -64,9 +145,12 @@ kubectl --context plateforme logs -n <namespace> <pod> --tail=50
 kubectl --context plateforme get events -A --sort-by=.lastTimestamp
 ```
 
-## Metrics source
+metrics-server (bundled with RKE2) backs `kubectl top`; it keeps no history,
+which is what VictoriaMetrics adds.
 
-metrics-server is bundled with RKE2; the `tf-modules-k8s/metrics-server`
-module exists for clusters without it. When the metrics API is absent,
-`kubectl top` returns an error instead of values — everything else
-(logs, events, state) keeps working.
+## Local environment
+
+The local libvirt VM has ~6 GiB RAM. The stack's memory limits add up to about
+2.3 GiB (requests ~1 GiB) on top of Longhorn, Dex and the rest of the paas
+layer: check `ssh admin@<node_ip> free -m` before applying, and test apps one
+at a time as usual.

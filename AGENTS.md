@@ -87,10 +87,10 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 ├── tf-modules-github/        # Terraform modules for GitHub
 │   ├── repos-config/         # Repository secrets/variables
 │   └── team/                 # Team management
-├── tf-modules-monitoring/    # Monitoring stack (WIP)
-│   ├── grafana/              # (empty)
-│   ├── loki/                 # (empty)
-│   └── victoria/             # (empty)
+├── tf-modules-monitoring/    # Observability (paas layer)
+│   ├── grafana/              # (empty placeholder: no Grafana in the chosen stack)
+│   ├── loki/                 # (empty placeholder: no Loki in the chosen stack)
+│   └── victoria/             # VictoriaMetrics + VictoriaLogs, vmagent/vlagent, vmalert -> Alertmanager, vmui dashboards
 ├── tf-root-*/                # Terraform root modules (composition layer)
 │   ├── tf-root-network/      # Network layer composition
 │   ├── tf-root-paas/         # PaaS layer composition
@@ -179,11 +179,17 @@ cp -R tf-modules-services /tmp/paas-tf-modules-services
 terraform -chdir=/tmp/paas-tf-modules-services/n8n init -backend=false && terraform -chdir=/tmp/paas-tf-modules-services/n8n test
 terraform -chdir=/tmp/paas-tf-modules-services/supabase init -backend=false && terraform -chdir=/tmp/paas-tf-modules-services/supabase test
 
+# Observability module gates (mock providers): one stack release for metrics +
+# logs + agents, the fixed VictoriaLogs ClusterIP, the label-based scrape
+# convention, the LogsQL vmalert, and email only when alert_email is set.
+cp -R tf-modules-monitoring /tmp/paas-tf-modules-monitoring
+terraform -chdir=/tmp/paas-tf-modules-monitoring/victoria init -backend=false && terraform -chdir=/tmp/paas-tf-modules-monitoring/victoria test
+
 # Paas root gates (mock providers, no cluster or GitHub org): enable_mesh must
 # be true, the operator class is mandatory (no allowlist fallback), and the CI setup
 # key needs only the NetBird token. Same scratch-copy rule, plus the sibling
 # modules the root sources.
-mkdir -p /tmp/paas-tf-root/tf-modules-cloud && cp -R tf-root-paas tf-modules-k8s tf-modules-github /tmp/paas-tf-root/ && cp -R tf-modules-cloud/contabo-s3 /tmp/paas-tf-root/tf-modules-cloud/
+mkdir -p /tmp/paas-tf-root/tf-modules-cloud && cp -R tf-root-paas tf-modules-k8s tf-modules-github tf-modules-monitoring /tmp/paas-tf-root/ && cp -R tf-modules-cloud/contabo-s3 /tmp/paas-tf-root/tf-modules-cloud/
 terraform -chdir=/tmp/paas-tf-root/tf-root-paas init -backend=false && terraform -chdir=/tmp/paas-tf-root/tf-root-paas test
 
 # NetBird module gates (mock providers): NetBird-Only services, access-group
@@ -350,6 +356,7 @@ The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps ch
 - **TLS**: cert-manager with Let's Encrypt (staging/prod) or internal CA (local)
 - **Auth**: Dex OIDC for kube login (GitHub org/team based) and Windmill SSO (Dex static client id `windmill`, apps layer `oauths` entry keyed `dex`; Dex admits org members of the ops/apps teams, windmill creates each SSO user at first login; on Community Edition the `admins` workspace is superadmin-only, so SSO users land in the team workspace `apps` (auto-add, developer role) — group-to-role mapping is Enterprise Edition). Admin UIs have one gate: NetBird identity — NetBird Reverse Proxy (BYOP pod `tf-modules-k8s/netbird-proxy`, paas layer) with NetBird-Only Access (groups `ops`/`ci`; windmill, supabase and litellm use the built-in `All` group — any connected mesh peer, app login or the LiteLLM master key is the account gate), direct-upstream targets on the admin ClusterIP Services. No admin ingress, no operator routing peer; the five services are `restful_resource` objects (the netbird provider lacks `private`/`access_groups`). Cluster inspection runs from VS Code over the kubectl path (Kubernetes extension + read-only `kubernetes` MCP server, `.vscode/`), not a web UI. The node's T3 Code worker (`nixos/t3code.nix`, bound to the node's `flannel.1` address) is fronted the same way as `t3.mesh.<paas_base_domain>`, `ops`-only, when `enable_t3_worker` is set; `/pairing/` on that host is a small one-time-token mint page, and `paas t3 pair` links a desktop after deployment. `node.mesh.<paas_base_domain>` is the node's generic mesh name. See `docs/5-mesh-access.md`. Public routes rely on the app's own auth (n8n webhook auth, Supabase API keys and JWT).
 - **Storage**: Longhorn with S3 backup target
+- **Observability**: VictoriaMetrics (metrics) + VictoriaLogs (logs) in `tf-modules-monitoring/victoria` (paas layer): vmagent scrapes, vlagent collects pod logs and the RKE2 kubelet/containerd files, the host journal goes through `systemd-journal-upload`, vmalert -> Alertmanager (mail only with `monitoring_alert_email`). UIs `metrics.mesh.<domain>/vmui` and `logs.mesh.<domain>/select/vmui`, NetBird `ops` only. Apps are scraped by Service label `monitoring: "true"` + a port named `metrics`. See `docs/11-monitoring.md`.
 - **DNS**: CoreDNS wildcard for internal hosts (local), Gandi for production
 
 ## Common Pitfalls

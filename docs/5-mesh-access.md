@@ -5,7 +5,9 @@ Admin UIs (n8n editor, Supabase Studio, Windmill, Longhorn) and the LiteLLM gate
 Longhorn and n8n additionally require peers in the `ops`/`ci` groups;
 **Windmill, Supabase and LiteLLM accept any connected mesh peer** (built-in
 `All` group). The app's own login or LiteLLM's master key remains the
-account gate. Public apps keep their own auth on the public ingress; kubectl
+account gate. The observability UIs (vmui, VictoriaLogs) are narrower still:
+`ops` only, because they have no login of their own and accept writes and
+deletes. Public apps keep their own auth on the public ingress; kubectl
 keeps the `wt0` + Dex path; SSH is gated separately (see
 [6. Nix options](6-nix-options.md)); CI access has its own page
 ([7. CI access](7-ci-access.md)).
@@ -28,6 +30,8 @@ public ingress returns 404 for them: there is no admin Ingress at all.
 | Supabase Studio | `https://supabase.mesh.kube.test/` | any NetBird peer (`All`) + Kong basic auth |
 | LiteLLM gateway | `https://litellm.mesh.kube.test/` | any NetBird peer (`All`) + master key |
 | OpenBao (credentials) | `https://openbao.mesh.kube.test/ui/` | NetBird `ops`/`ci` + Dex OIDC (ops team), read-only |
+| Metrics + dashboards (vmui) | `https://metrics.mesh.kube.test/vmui` | NetBird `ops` only |
+| Logs (VictoriaLogs) | `https://logs.mesh.kube.test/select/vmui` | NetBird `ops` only |
 | n8n webhooks/forms | `https://n8n.kube.test/webhook…`, `/form…` | public, n8n's own auth |
 | Supabase API | `https://supabase.kube.test/auth/v1…`, `/rest/v1…` | public, API keys/JWT |
 | Dex (kube login) | `https://dex.kube.test` | public OIDC |
@@ -51,6 +55,8 @@ Same scheme with your Gandi domain (`paas_base_domain`, e.g.
 | Supabase Studio | `https://supabase.mesh.<paas_base_domain>/` | any NetBird peer (`All`) + Kong basic auth |
 | LiteLLM gateway | `https://litellm.mesh.<paas_base_domain>/` | any NetBird peer (`All`) + master key |
 | OpenBao (credentials) | `https://openbao.mesh.<paas_base_domain>/ui/` | NetBird `ops`/`ci` + Dex OIDC (ops team), read-only |
+| Metrics + dashboards (vmui) | `https://metrics.mesh.<paas_base_domain>/vmui` | NetBird `ops` only |
+| Logs (VictoriaLogs) | `https://logs.mesh.<paas_base_domain>/select/vmui` | NetBird `ops` only |
 | T3 Code worker (node) | `https://t3.mesh.<paas_base_domain>/` | any NetBird peer (`All`) by default + t3 pairing (`enable_t3_worker`, `t3_mesh_wide`) |
 | T3 Code worker (desktop) | `https://mac.mesh.<paas_base_domain>/` | NetBird `ops` only (`enable_t3_desktop`, `t3_desktop_peer`); peer target |
 | n8n webhooks/forms | `https://n8n.<paas_base_domain>/webhook…` | public, n8n's own auth |
