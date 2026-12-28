@@ -126,6 +126,11 @@ kubectl --context plateforme -n monitoring port-forward svc/vmagent-vm 8429
 - Metrics UI: Dashboards tab, Node / Workloads / Platform.
 - If node-exporter is down, allow TCP 9100 from the pod network in the node
   firewall.
+- Longhorn's own `longhorn-manager` NetworkPolicy admits only Longhorn pods:
+  the module adds `allow-vmagent-metrics` (TCP 9500 from vmagent) so the
+  Longhorn scrape is not dropped.
+- RKE2 embeds scheduler/controller-manager (loopback only) and etcd (own CA),
+  so the chart's scrapes for those three are disabled.
 - LiteLLM: the callback ships in the nix-built image. If the apps apply ran
   before `litellm-image.yml` published it, restart the pod:
   `kubectl -n litellm rollout restart deploy/litellm`.
@@ -151,6 +156,8 @@ which is what VictoriaMetrics adds.
 ## Local environment
 
 The local libvirt VM has ~6 GiB RAM. The stack's memory limits add up to about
-2.3 GiB (requests ~1 GiB) on top of Longhorn, Dex and the rest of the paas
+2.7 GiB (requests ~1 GiB) on top of Longhorn, Dex and the rest of the paas
 layer: check `ssh admin@<node_ip> free -m` before applying, and test apps one
-at a time as usual.
+at a time as usual. vlagent alone gets a 512Mi limit: its first start reads
+every log file from the beginning, and 128Mi OOMKilled it on a node with 12
+days of logs.

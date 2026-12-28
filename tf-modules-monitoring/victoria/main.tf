@@ -26,6 +26,40 @@ resource "kubernetes_config_map_v1" "dashboards" {
   }
 }
 
+# Longhorn's own longhorn-manager NetworkPolicy admits only Longhorn pods, so
+# the manager scrape times out (Calico drops it) without this allowance.
+# Policies are additive: this opens one port to vmagent, nothing else.
+resource "kubernetes_network_policy_v1" "longhorn_scrape" {
+  metadata {
+    name      = "allow-vmagent-metrics"
+    namespace = "longhorn-system"
+  }
+
+  spec {
+    pod_selector {
+      match_labels = { app = "longhorn-manager" }
+    }
+
+    policy_types = ["Ingress"]
+
+    ingress {
+      from {
+        namespace_selector {
+          match_labels = { "kubernetes.io/metadata.name" = var.namespace }
+        }
+        pod_selector {
+          match_labels = { "app.kubernetes.io/name" = "vmagent" }
+        }
+      }
+
+      ports {
+        port     = "9500"
+        protocol = "TCP"
+      }
+    }
+  }
+}
+
 locals {
   dashboards_configmap = "vm-dashboards"
 
@@ -174,6 +208,13 @@ locals {
     defaultDashboards = { enabled = false } # Grafana-sidecar dashboards; vmui uses the ConfigMap
     defaultRules      = { enabled = true }
 
+    # RKE2 embeds these in rke2-server: scheduler and controller-manager listen
+    # on loopback only, etcd metrics need its own CA. The chart's default
+    # scrapes for them can never come up here.
+    kubeControllerManager = { enabled = false }
+    kubeScheduler         = { enabled = false }
+    kubeEtcd              = { enabled = false }
+
     "victoria-metrics-operator" = {
       resources = {
         requests = { cpu = "50m", memory = "64Mi" }
@@ -276,9 +317,12 @@ locals {
           mountPath = "/var/lib/rancher/rke2/agent"
           readOnly  = true
         }]
+        # First start has no checkpoints: vlagent reads every pod log plus the
+        # kubelet/containerd files from the beginning. 128Mi OOMKilled it in
+        # under a second on a node with 12 days of logs.
         resources = {
-          requests = { cpu = "50m", memory = "64Mi" }
-          limits   = { memory = "128Mi" }
+          requests = { cpu = "50m", memory = "128Mi" }
+          limits   = { memory = "512Mi" }
         }
       }
     }

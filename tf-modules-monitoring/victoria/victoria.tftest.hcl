@@ -128,3 +128,30 @@ run "logs_vmalert" {
     error_message = "LogsQL group type, and no second Alertmanager."
   }
 }
+
+# Found on the first prod apply (2026-12-28): vlagent OOMKilled at 128Mi while
+# reading the initial backlog, three control-plane scrapes that RKE2 can never
+# serve, and the Longhorn scrape dropped by Longhorn's own NetworkPolicy.
+run "first_apply_fixes" {
+  command = plan
+
+  assert {
+    condition     = yamldecode(helm_release.victoria.values[0]).vlagent.spec.resources.limits.memory == "512Mi"
+    error_message = "vlagent needs headroom for the first read of every log file: 128Mi OOMKilled it in under a second."
+  }
+
+  assert {
+    condition = (yamldecode(helm_release.victoria.values[0]).kubeControllerManager.enabled == false &&
+      yamldecode(helm_release.victoria.values[0]).kubeScheduler.enabled == false &&
+    yamldecode(helm_release.victoria.values[0]).kubeEtcd.enabled == false)
+    error_message = "RKE2 embeds scheduler/controller-manager (loopback only) and etcd (own CA): their default scrapes stay off."
+  }
+
+  assert {
+    condition = (kubernetes_network_policy_v1.longhorn_scrape.metadata[0].namespace == "longhorn-system" &&
+      kubernetes_network_policy_v1.longhorn_scrape.spec[0].ingress[0].ports[0].port == "9500" &&
+      kubernetes_network_policy_v1.longhorn_scrape.spec[0].ingress[0].from[0].pod_selector[0].match_labels["app.kubernetes.io/name"] == "vmagent" &&
+    kubernetes_network_policy_v1.longhorn_scrape.spec[0].ingress[0].from[0].namespace_selector[0].match_labels["kubernetes.io/metadata.name"] == "monitoring")
+    error_message = "Longhorn's manager NetworkPolicy admits only Longhorn pods: vmagent needs an explicit allowance on the manager port."
+  }
+}
