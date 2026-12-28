@@ -11,6 +11,17 @@ mock_provider "external" {}
 
 # the external generator is mocked (empty result map); feed known key material
 # so the wiring assertions have concrete values to compare against
+# the seed derivation is mocked too (same generator, raw inputs)
+override_data {
+  target = data.external.supabase_auth_keys_seed
+  values = {
+    result = {
+      publishableKey = "sb_publishable_test"
+      secretKey      = "sb_secret_test"
+    }
+  }
+}
+
 override_data {
   target = data.external.supabase_auth_keys
   values = {
