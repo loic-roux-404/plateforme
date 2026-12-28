@@ -97,6 +97,19 @@ resource "random_password" "supabase_secret_key_random" {
   override_special = "-_"
 }
 
+# Same derivation from the RAW generators, for the store seed only: the
+# effective values above read back from OpenBao, so using them here would
+# close a cycle (module output -> store write -> read -> module input).
+data "external" "supabase_auth_keys_seed" {
+  program = ["node", "${path.module}/auth-keys.js"]
+  query = {
+    jwt_secret         = random_password.supabase_jwt_secret.result
+    private_key_pem    = tls_private_key.supabase_jwt_signing.private_key_pem
+    publishable_random = random_password.supabase_publishable_key_random.result
+    secret_random      = random_password.supabase_secret_key_random.result
+  }
+}
+
 data "external" "supabase_auth_keys" {
   program = ["node", "${path.module}/auth-keys.js"]
   query = {
@@ -506,6 +519,8 @@ output "credentials" {
     s3_endpoint              = "https://${var.domain}/storage/v1/s3"
     publishable_random       = random_password.supabase_publishable_key_random.result
     secret_random            = random_password.supabase_secret_key_random.result
+    publishable_key          = data.external.supabase_auth_keys_seed.result.publishableKey
+    secret_key               = data.external.supabase_auth_keys_seed.result.secretKey
   }
 }
 
