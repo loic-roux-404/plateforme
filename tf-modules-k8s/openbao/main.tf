@@ -23,9 +23,10 @@ resource "random_bytes" "unseal_key" {
   length = 32
 }
 
-# Break-glass login (userpass, root policy) and the credential the apps layer
-# authenticates with. Self-init runs on an empty volume only: rotating this
-# password afterwards means changing it through the API, not in Terraform.
+# Break-glass login (userpass, terraform-admin policy) and the credential the
+# apps layer authenticates with. Self-init runs on an empty volume only:
+# rotating this password afterwards means changing it through the API, not in
+# Terraform.
 resource "random_password" "admin" {
   length  = 32
   special = false
@@ -50,18 +51,20 @@ locals {
   # listener because the NetBird reverse proxy terminates TLS and dials this
   # Service directly; api_addr is the mesh URL the browser and Dex see.
   server_config = <<-EOT
-    ui            = true
-    disable_mlock = true
-    api_addr      = "https://${var.mesh_host}"
-    cluster_addr  = "http://127.0.0.1:8201"
+    ui           = true
+    api_addr     = "https://${var.mesh_host}"
+    cluster_addr = "http://127.0.0.1:8201"
 
     listener "tcp" {
       address     = "0.0.0.0:8200"
       tls_disable = 1
     }
 
-    storage "file" {
-      path = "/openbao/data"
+    # OpenBao 2.7.0 removed the file backend; pebbledb is its single-node
+    # replacement (same PVC, same requirements). No mlock setting: OpenBao
+    # has not used mlock since 2.0.0 and rejects the old Vault field.
+    storage "pebbledb" {
+      path = "/openbao/data/pebbledb"
     }
 
     seal "static" {
@@ -78,6 +81,27 @@ locals {
         }
       }
 
+      # An auth method may not issue root tokens ("auth methods cannot create
+      # root tokens"), so the bootstrap login gets exactly what the apps layer
+      # needs: mount the KV, write the read policy, run the OIDC method and its
+      # role, and write the entries.
+      request "admin-policy" {
+        operation = "update"
+        path      = "sys/policies/acl/terraform-admin"
+        data = {
+          policy = <<-POLICY
+            path "sys/mounts" { capabilities = ["read", "list"] }
+            path "sys/mounts/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
+            path "sys/auth" { capabilities = ["read", "list"] }
+            path "sys/auth/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
+            path "sys/policies/acl/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+            path "auth/token/create" { capabilities = ["create", "update"] }
+            path "auth/oidc/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+            path "platform/*" { capabilities = ["create", "read", "update", "delete", "list", "patch"] }
+          POLICY
+        }
+      }
+
       request "admin-user" {
         operation = "update"
         path      = "auth/userpass/users/admin"
@@ -88,7 +112,7 @@ locals {
             env_var         = "OPENBAO_ADMIN_PASSWORD"
             require_present = true
           }
-          token_policies = ["root"]
+          token_policies = ["terraform-admin"]
         }
       }
     }
@@ -126,6 +150,14 @@ resource "helm_release" "openbao" {
           clusterAddr = "http://127.0.0.1:8201"
         }
         standalone = { enabled = true, config = local.server_config }
+
+        # Upstream defaults to OnDelete because HA standbys must be upgraded
+        # before the active node, and it never restarts the pod on a config
+        # change (the first prod apply reported success while the pod was in
+        # CrashLoopBackOff). This is one standalone replica with static
+        # auto-unseal, so a rolling restart is safe, applies config changes
+        # and makes helm wait for the pod to become Ready.
+        updateStrategyType = "RollingUpdate"
 
         dataStorage = {
           enabled      = true

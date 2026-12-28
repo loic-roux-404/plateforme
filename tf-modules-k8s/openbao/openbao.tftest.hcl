@@ -85,6 +85,22 @@ run "server_shape" {
     error_message = "api_addr must be the mesh URL the browser and the Dex callback use."
   }
 
+  # Regression: OpenBao 2.7.0 dropped the file backend and 2.0.0 dropped
+  # disable_mlock. Either one makes the pod exit at startup (CrashLoopBackOff).
+  assert {
+    condition = (
+      strcontains(local.server_config, "storage \"pebbledb\"") &&
+      !strcontains(local.server_config, "storage \"file\"") &&
+      !strcontains(local.server_config, "disable_mlock")
+    )
+    error_message = "storage must be pebbledb (file was removed in 2.7.0) and disable_mlock must not appear (removed in 2.0.0)."
+  }
+
+  assert {
+    condition     = yamldecode(helm_release.openbao.values[0]).server.updateStrategyType == "RollingUpdate"
+    error_message = "the chart default OnDelete would leave a config change unapplied until someone deletes the pod."
+  }
+
   assert {
     condition     = yamldecode(helm_release.openbao.values[0]).server.ha.apiAddr == "https://openbao.mesh.kube.test"
     error_message = "BAO_API_ADDR (chart: server.ha.apiAddr, read in every mode) must be the mesh URL: env beats the config file, and the pod-IP default is unreachable from a browser."

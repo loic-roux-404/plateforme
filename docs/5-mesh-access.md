@@ -289,8 +289,10 @@ static client secrets), `node-admin` (the node's SSH login), `supabase`,
   Nothing is typed into the UI, and a wiped volume is restored by re-applying
   that layer.
 - **Break-glass admin**: userpass `admin`, created by self-init on the first
-  start with the root policy. It is also what the apps layer authenticates
-  with. Retrieve the connection (sensitive) from the paas layer:
+  start with the `terraform-admin` policy (mounts, policies, the OIDC method,
+  the entries — an auth method may not issue root tokens). It is also what the
+  apps layer authenticates with. Retrieve the connection (sensitive) from the
+  paas layer:
 
   ```bash
   nix run github:loic-roux-404/plateforme#paas -- tg paas/contabo output -json openbao

@@ -13,7 +13,7 @@ output "service_port" {
 }
 
 output "connection" {
-  description = "What the apps layer needs to write the contents: mesh API address and the bootstrap userpass admin. Sensitive: the password is root-equivalent."
+  description = "What the apps layer needs to write the contents: mesh API address and the bootstrap userpass admin (terraform-admin policy: mounts, policies, the OIDC method and the entries). Sensitive."
   sensitive   = true
   value = {
     address  = "https://${var.mesh_host}"
