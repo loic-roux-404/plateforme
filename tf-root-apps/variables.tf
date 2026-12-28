@@ -160,13 +160,13 @@ variable "supabase_buckets" {
 }
 
 variable "smtp_main_username" {
-  description = "SMTP username"
+  description = "SMTP username for Supabase GoTrue (GOTRUE_SMTP_USER / admin email)"
   type        = string
   sensitive   = true
 }
 
 variable "smtp_main_password" {
-  description = "SMTP password"
+  description = "SMTP password for Supabase GoTrue (GOTRUE_SMTP_PASS)"
   type        = string
   sensitive   = true
 }
@@ -176,12 +176,6 @@ variable "smtp_main_password" {
 variable "enable_n8n" {
   type    = bool
   default = false
-}
-
-variable "enable_mail_relay" {
-  description = "Deploy the smtp-relay (Postfix) mail relay."
-  type        = bool
-  default     = true
 }
 
 variable "enable_supabase" {
@@ -252,17 +246,6 @@ variable "n8n_persistence_size" {
 variable "n8n_postgres_persistence_size" {
   description = "Size of the n8n PostgreSQL data PVC."
   default     = "512Mi"
-}
-
-variable "smtp_relay_persistence_size" {
-  description = "Size of the Postfix relay queue PVC."
-  default     = "128Mi"
-}
-
-variable "smtp_relay_storage_class" {
-  description = "Kubernetes StorageClass for the Postfix relay queue PVC"
-  type        = string
-  default     = "local-path"
 }
 
 # Supabase app-user OAuth credentials. Populated from the SOPS-encrypted

@@ -5,15 +5,12 @@ locals {
   secret_vars  = yamldecode(sops_decrypt_file("${local.wrapper}/${local.env}.yaml"))
   input_vars = merge(try(local.dependencies.dependency.network.outputs, {}),
     try(local.dependencies.dependency.paas.outputs, {}), local.secret_vars, {
-      storage_class            = "longhorn"
-      smtp_relay_storage_class = "longhorn"
-      # 2026-12 prod window: n8n deleted (windmill covers its use cases),
-      # mail relay stays off. Explicit here so prod.yaml flags cannot
-      # re-enable them by accident.
-      enable_n8n        = false
-      enable_supabase   = true
-      enable_mail_relay = false
-      enable_windmill   = true
+      storage_class = "longhorn"
+      # 2026-12 prod window: n8n deleted (windmill covers its use cases).
+      # Explicit here so prod.yaml flags cannot re-enable it by accident.
+      enable_n8n      = false
+      enable_supabase = true
+      enable_windmill = true
       # ClusterIP-only browser automation for in-cluster MCP clients.
       enable_playwright_mcp = true
       # windmill-extra (LSP + debugger) and the public websocket ingress:

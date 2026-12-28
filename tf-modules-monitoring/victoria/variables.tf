@@ -57,12 +57,9 @@ variable "dex_namespace" {
   default     = "dex"
 }
 
-variable "alert_email" {
-  description = "Alertmanager email receiver. Leave null until the apps-layer smtp-relay is running; alerts then go to the blackhole receiver. The from domain must be allowed by the relay."
-  type = object({
-    to        = string
-    from      = string
-    smarthost = string
-  })
-  default = null
+variable "alert_discord_webhook_url" {
+  description = "Discord webhook URL for the Alertmanager discord receiver. Null keeps the blackhole receiver (nothing delivered). The URL itself is the credential: sensitive, never print."
+  type        = string
+  sensitive   = true
+  default     = null
 }

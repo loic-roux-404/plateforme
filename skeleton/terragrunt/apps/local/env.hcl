@@ -8,12 +8,11 @@ locals {
     try(local.dependencies.dependency.paas.outputs, {}),
     local.secret_vars,
     {
-      storage_class            = "longhorn"
-      smtp_relay_storage_class = "longhorn"
+      storage_class = "longhorn"
 
       # required tf-root-apps inputs the local wrapper secret set may not
-      # carry: fall back to local-only placeholders (relay auth unused locally,
-      # public chart registries need no ghcr auth)
+      # carry: fall back to local-only placeholders (GoTrue's mailer is noop
+      # locally, public chart registries need no ghcr auth)
       smtp_main_username = try(local.secret_vars.smtp_main_username, "local")
       smtp_main_password = try(local.secret_vars.smtp_main_password, "local")
       github_username    = try(local.secret_vars.github_username, "local")
@@ -23,11 +22,9 @@ locals {
       # per test run — the VM has ~6 GiB RAM and a 24 GiB disk. Flip the flag
       # for the app under test, apply, verify, then destroy before the next.
       #   n8n      -> self-contained (postgres + valkey)
-      #   mail     -> relay only; supabase needs it, so supabase implies it
-      #   supabase -> supabase + mail relay
+      #   supabase -> self-contained (in-chart postgres + minio)
       #   windmill -> self-contained (postgres only)
       enable_n8n            = false
-      enable_mail_relay     = false
       enable_supabase       = false
       enable_windmill       = true
       enable_playwright_mcp = false

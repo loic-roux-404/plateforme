@@ -44,7 +44,7 @@ run "public_ingress_carries_only_api_paths" {
   variables {
     domain                      = "supabase.example.com"
     cert_manager_cluster_issuer = "letsencrypt-prod"
-    smtp_host                   = "smtp-relay"
+    smtp_host                   = "smtp.example.com"
     smtp_port                   = 587
     smtp_user                   = "supabase"
     smtp_pass                   = "test"
@@ -114,7 +114,7 @@ run "apikey_wires_asymmetric_and_keeps_legacy" {
   variables {
     domain                      = "supabase.example.com"
     cert_manager_cluster_issuer = "letsencrypt-prod"
-    smtp_host                   = "smtp-relay"
+    smtp_host                   = "smtp.example.com"
     smtp_port                   = 587
     smtp_user                   = "supabase"
     smtp_pass                   = "test"
@@ -162,7 +162,7 @@ run "ai_off_without_gateway" {
   variables {
     domain                      = "supabase.example.com"
     cert_manager_cluster_issuer = "letsencrypt-prod"
-    smtp_host                   = "smtp-relay"
+    smtp_host                   = "smtp.example.com"
     smtp_port                   = 587
     smtp_user                   = "supabase"
     smtp_pass                   = "test"
@@ -190,7 +190,7 @@ run "ai_wiring" {
   variables {
     domain                      = "supabase.example.com"
     cert_manager_cluster_issuer = "letsencrypt-prod"
-    smtp_host                   = "smtp-relay"
+    smtp_host                   = "smtp.example.com"
     smtp_port                   = 587
     smtp_user                   = "supabase"
     smtp_pass                   = "test"
@@ -215,7 +215,7 @@ run "storage_rides_minio_s3_backend" {
   variables {
     domain                      = "supabase.example.com"
     cert_manager_cluster_issuer = "letsencrypt-prod"
-    smtp_host                   = "smtp-relay"
+    smtp_host                   = "smtp.example.com"
     smtp_port                   = 587
     smtp_user                   = "supabase"
     smtp_pass                   = "test"
@@ -278,7 +278,7 @@ run "missing_master_key_rejected" {
   variables {
     domain                      = "supabase.example.com"
     cert_manager_cluster_issuer = "letsencrypt-prod"
-    smtp_host                   = "smtp-relay"
+    smtp_host                   = "smtp.example.com"
     smtp_port                   = 587
     smtp_user                   = "supabase"
     smtp_pass                   = "test"

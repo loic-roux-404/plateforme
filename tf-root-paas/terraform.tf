@@ -41,7 +41,18 @@ terraform {
       source  = "hashicorp/vault"
       version = "5.14.0"
     }
+    # Discord alert objects (channel + webhook) for the observability stack.
+    discord = {
+      source  = "Lucky3028/discord"
+      version = "2.7.0"
+    }
   }
+}
+
+# Discord bot token. Empty when Discord alerting is off is fine: the discord
+# module is counted off and no resources exist.
+provider "discord" {
+  token = var.discord_bot_token != "" ? var.discord_bot_token : null
 }
 
 # OpenBao credential store, mesh-only. Logs in as the bootstrap userpass admin

@@ -32,13 +32,15 @@ variable "public_paths" {
 }
 
 variable "smtp_host" {
-  description = "SMTP host service name"
+  description = "SMTP host for GoTrue. Empty = noop mailer (signup autoconfirms; recovery/invite mail is not sent)."
   type        = string
+  default     = ""
 }
 
 variable "smtp_port" {
-  description = "SMTP port"
+  description = "SMTP port for GoTrue"
   type        = number
+  default     = 587
 }
 
 variable "smtp_user" {

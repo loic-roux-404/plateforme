@@ -34,23 +34,12 @@ module "n8n" {
   n8n_persistence_size        = var.n8n_persistence_size
 }
 
-module "mail-relay" {
-  source                    = "../tf-modules-services/smtp-relay"
-  count                     = var.enable_mail_relay ? 1 : 0
-  relay_username            = var.smtp_main_username
-  relay_password            = var.smtp_main_password
-  persistence_size          = var.smtp_relay_persistence_size
-  persistence_storage_class = var.smtp_relay_storage_class
-}
-
 module "supabase" {
   credentials = try(module.openbao_credentials[0].values["supabase"], {})
   source      = "../tf-modules-services/supabase"
   count       = var.enable_supabase ? 1 : 0
   domain      = "supabase.${var.paas_base_domain}"
 
-  smtp_host                   = var.enable_mail_relay ? module.mail-relay[0].smtp_infos.host : ""
-  smtp_port                   = var.enable_mail_relay ? module.mail-relay[0].smtp_infos.port : 587
   smtp_user                   = var.smtp_main_username
   smtp_pass                   = var.smtp_main_password
   cert_manager_cluster_issuer = var.cert_manager_cluster_issuer

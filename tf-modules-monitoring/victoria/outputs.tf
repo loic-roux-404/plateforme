@@ -18,6 +18,14 @@ output "alertmanager_service" {
   value       = local.alertmanager_service
 }
 
+output "alert_receiver" {
+  description = "Active Alertmanager route receiver: discord when a webhook URL is set, blackhole otherwise"
+  value       = local.alertmanager_config.route.receiver
+  # the config local carries the sensitive webhook URL; Terraform taints the
+  # whole expression, the receiver name itself is not secret
+  sensitive = true
+}
+
 output "logs_cluster_ip" {
   description = "Fixed VictoriaLogs ClusterIP; the NixOS journald uploader posts to http://<ip>:9428/insert/journald"
   value       = var.logs_cluster_ip

@@ -46,6 +46,8 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 │   └── ssh-gate.sh           #   SSH gate ruleset: docker integration on the linux-builder
 ├── nix-lib/                  # Nix library functions
 │   └── mkDarwinSystem.nix    # Darwin system builder (takes secretsSopsFile param)
+├── home-common/              # Shared home-manager module (bash/.bashrc/.inputrc, git,
+│                             #   gpg, direnv, rtk, common packages): darwin + NixOS node
 ├── sops-defaults/            # Example encrypted sops file (placeholders) so
 │   └── darwin.yaml           #   standalone k3s-paas darwin eval/build works
 ├── secrets/                  # GITIGNORED real dir (nested clone of org-404/secrets):
@@ -73,12 +75,10 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 │   └── t3-environments/      # T3 Code environment topology + bidirectional links (terraform-provider-t3, orchestration API)
 ├── tf-modules-services/      # Terraform modules for applications
 │   ├── litellm/              # Shared LLM gateway (mesh-only, nix-built image, GHCR latest)
-│   ├── listmonk/             # Newsletter/mailing list
 │   ├── minio/                # (empty, placeholder)
 │   ├── mongodb/              # MongoDB database
 │   ├── n8n/                  # n8n workflow automation
 │   ├── postgres/             # PostgreSQL database
-│   ├── smtp-relay/           # SMTP relay (postfix)
 │   ├── supabase/             # Supabase backend-as-a-service
 │   ├── supabase-config/      # Supabase runtime settings via REST (Dex OIDC, buckets, pgvector)
 │   ├── valkey/               # Valkey (Redis fork) cache
@@ -88,6 +88,7 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 │   ├── repos-config/         # Repository secrets/variables
 │   └── team/                 # Team management
 ├── tf-modules-monitoring/    # Observability (paas layer)
+│   ├── discord/              # Discord alerts channel + webhook (bot token + operator's server ID)
 │   ├── grafana/              # (empty placeholder: no Grafana in the chosen stack)
 │   ├── loki/                 # (empty placeholder: no Loki in the chosen stack)
 │   └── victoria/             # VictoriaMetrics + VictoriaLogs, vmagent/vlagent, vmalert -> Alertmanager, vmui dashboards
@@ -181,7 +182,7 @@ terraform -chdir=/tmp/paas-tf-modules-services/supabase init -backend=false && t
 
 # Observability module gates (mock providers): one stack release for metrics +
 # logs + agents, the fixed VictoriaLogs ClusterIP, the label-based scrape
-# convention, the LogsQL vmalert, and email only when alert_email is set.
+# convention, the LogsQL vmalert, and Discord only when alert_discord_webhook_url is set.
 cp -R tf-modules-monitoring /tmp/paas-tf-modules-monitoring
 terraform -chdir=/tmp/paas-tf-modules-monitoring/victoria init -backend=false && terraform -chdir=/tmp/paas-tf-modules-monitoring/victoria test
 
@@ -274,7 +275,7 @@ The macOS host runs several `launchd` daemons (configured in `nixos-darwin/confi
 - **pebble**: Local ACME server used as the cert-manager issuer in the `local` Let's Encrypt environment. Its root CA is imported into the macOS system keychain on activation.
 - **litellm**: Local LLM gateway on `127.0.0.1:4000` exposing OpenCode Zen and the Z.ai GLM coding plan behind both OpenAI (`/v1/chat/completions`) and Anthropic-compatible (`/v1/messages`) endpoints. It is the **only** proxy for provider endpoints — no other adapter or translator sits in front of a provider. Unlike the daemons above it is a **user LaunchAgent managed by home-manager** (`launchd.agents.litellm` in `nixos-darwin/litellm.nix`, label `org.nix-community.home.litellm`), because it needs to read the user-scoped SOPS secrets; logs go to `~/Library/Logs/Litellm/`. No auth on the proxy (localhost trust); restart with `launchctl kickstart -k gui/$(id -u)/org.nix-community.home.litellm`. Claude Code uses it instead of direct provider APIs. Only chat-completions-capable model ids can be served: litellm forwards that protocol upstream, so Responses-only ids (`muse-*`, `grok-4.x`, `gpt-*-luna`, `claude-haiku-5-5`, …) are not available at all.
 - **rtk-proxy**: rtk LLM proxy (BUSL-1.1, separate release archive from the Apache-2.0 `rtk` CLI; packaged in `nixpkgs/rtk-proxy.nix`, wired by `nixos-darwin/rtk-proxy.nix`) as a **user LaunchAgent** (`org.nix-community.home.rtk-proxy`) on `127.0.0.1:8080`. Claude Code points at it (`claude-code.nix` `ANTHROPIC_BASE_URL`); it normalises tool output / cache-aligns and forwards to litellm (`RTK_PROXY_ANTHROPIC_UPSTREAM = http://127.0.0.1:4000`), so litellm stays the only provider-facing proxy. Logs `~/Library/Logs/RtkProxy/`; restart `launchctl kickstart -k gui/$(id -u)/org.nix-community.home.rtk-proxy`; usage stats `rtk llm-proxy stats`. Do not run `rtk llm-proxy service`/`start` self-management — the agent owns the daemon (KeepAlive wins anyway).
-- **netbird**: the NetBird client is a nix-darwin launchd daemon (`services.netbird.enable`, `org.nixos.netbird`), with the peer CLI also installed by home-manager. `make login` starts it with `sudo netbird up` when the machine is not a connected peer. `make bootstrap` does not log into NetBird. Pair after deployment with `paas t3 pair` (which checks NetBird and runs the login when needed), or use the worker's ops-only `/pairing/` page for phones. An expired SSO session still requires the browser login.
+- **netbird**: the NetBird client is a nix-darwin launchd daemon (`services.netbird.enable`, `org.nixos.netbird`), with the peer CLI also installed by home-manager. `make login` starts it with `sudo netbird up` when the machine is not a connected peer. `make bootstrap` does not log into NetBird. Pair after deployment with `paas t3 apply contabo` (the desktop-applied topology unit), or use the ops-only `/pairing/` pages for phones/browsers (`t3.mesh` for the node, `mac.mesh` for the Mac — each mints its own client codes). An expired SSO session still requires the browser login.
 
 #### Linux builder VM networking
 
@@ -307,7 +308,7 @@ Full recipes (diagnosis commands, reload table, plugin-shadowing incident): trai
 
 ### Generated credentials & outputs
 
-Service modules (supabase, windmill, listmonk, etc.) often need a generated admin/login credential that the operator must use to sign in. Follow these conventions so the operator never has to ask for them:
+Service modules (supabase, windmill, etc.) often need a generated admin/login credential that the operator must use to sign in. Follow these conventions so the operator never has to ask for them:
 
 - **Generate, don't hardcode**: Create admin/login credentials with `random_password` resources in the module, never inline literals. Wire them into the helm `values` / `kubernetes_secret` and re-expose them as `output ... { sensitive = true }` on the module, then thread matching sensitive outputs up through the `tf-root-*` composition module.
 - **Always surface after apply**: After any apply that creates or rotates such outputs, proactively print the exact retrieval command(s) for the operator — do not wait to be asked. Use the standard output one-liner:
@@ -333,7 +334,7 @@ When a service-module apply finishes, verify and report in this order before dec
 
 The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps charts locally:
 
-- **One app per run.** Use the wrapper unit `apps/local` (`paas tg apps/local`); its `env.hcl` has `enable_n8n` / `enable_mail_relay` / `enable_supabase` / `enable_windmill` flags — flip exactly one on (supabase also needs `enable_mail_relay`), apply via `paas tg apps/local apply`, verify with the post-apply checklist, then `destroy` before testing the next app. Never enable several apps at once.
+- **One app per run.** Use the wrapper unit `apps/local` (`paas tg apps/local`); its `env.hcl` has `enable_n8n` / `enable_supabase` / `enable_windmill` flags — flip exactly one on, apply via `paas tg apps/local apply`, verify with the post-apply checklist, then `destroy` before testing the next app. Never enable several apps at once.
 - **Check headroom first**: `ssh admin@<node_ip> free -m` and `df -h /`. Under ~2 GiB free RAM or ~3 GiB free disk, prune before applying: delete stale pods (`kubectl delete pods -A --field-selector=status.phase!=Running`), then `crictl rmi --prune` on the node (`--runtime-endpoint unix:///run/k3s/containerd/containerd.sock`), then `sudo fstrim -a` — fstrim both frees the VM and shrinks the host qcow2.
 - **Stale state poisons retries**: after a failed atomic helm install, PVCs and old PGDATA survive. Delete the app namespace (`kubectl delete ns <ns>` — force-delete pods first if PVCs stick Terminating) before re-applying; a fresh DB PVC is mandatory when the chart generates random passwords.
 - **Never grow the VM disk.** `disk_size_gib` is capped at 24 GiB by a variable validation — the qcow2 lives on the macOS host disk, so growth fills the laptop. Disk pressure is fixed by pruning, not resizing.
@@ -354,9 +355,9 @@ The local libvirt VM has ~6 GiB RAM and a 24 GiB disk. Rules for testing apps ch
 - **RKE2**: Single-node cluster with Canal CNI
 - **Ingress**: NGINX ingress controller
 - **TLS**: cert-manager with Let's Encrypt (staging/prod) or internal CA (local)
-- **Auth**: Dex OIDC for kube login (GitHub org/team based) and Windmill SSO (Dex static client id `windmill`, apps layer `oauths` entry keyed `dex`; Dex admits org members of the ops/apps teams, windmill creates each SSO user at first login; on Community Edition the `admins` workspace is superadmin-only, so SSO users land in the team workspace `apps` (auto-add, developer role) — group-to-role mapping is Enterprise Edition). Admin UIs have one gate: NetBird identity — NetBird Reverse Proxy (BYOP pod `tf-modules-k8s/netbird-proxy`, paas layer) with NetBird-Only Access (groups `ops`/`ci`; windmill, supabase and litellm use the built-in `All` group — any connected mesh peer, app login or the LiteLLM master key is the account gate), direct-upstream targets on the admin ClusterIP Services. No admin ingress, no operator routing peer; the five services are `restful_resource` objects (the netbird provider lacks `private`/`access_groups`). Cluster inspection runs from VS Code over the kubectl path (Kubernetes extension + read-only `kubernetes` MCP server, `.vscode/`), not a web UI. The node's T3 Code worker (`nixos/t3code.nix`, bound to the node's `flannel.1` address) is fronted the same way as `t3.mesh.<paas_base_domain>`, `ops`-only, when `enable_t3_worker` is set; `/pairing/` on that host is a small one-time-token mint page, and `paas t3 pair` links a desktop after deployment. `node.mesh.<paas_base_domain>` is the node's generic mesh name. See `docs/5-mesh-access.md`. Public routes rely on the app's own auth (n8n webhook auth, Supabase API keys and JWT).
+- **Auth**: Dex OIDC for kube login (GitHub org/team based) and Windmill SSO (Dex static client id `windmill`, apps layer `oauths` entry keyed `dex`; Dex admits org members of the ops/apps teams, windmill creates each SSO user at first login; on Community Edition the `admins` workspace is superadmin-only, so SSO users land in the team workspace `apps` (auto-add, developer role) — group-to-role mapping is Enterprise Edition). Admin UIs have one gate: NetBird identity — NetBird Reverse Proxy (BYOP pod `tf-modules-k8s/netbird-proxy`, paas layer) with NetBird-Only Access (groups `ops`/`ci`; windmill, supabase and litellm use the built-in `All` group — any connected mesh peer, app login or the LiteLLM master key is the account gate), direct-upstream targets on the admin ClusterIP Services. No admin ingress, no operator routing peer; the five services are `restful_resource` objects (the netbird provider lacks `private`/`access_groups`). Cluster inspection runs from VS Code over the kubectl path (Kubernetes extension + read-only `kubernetes` MCP server, `.vscode/`), not a web UI. The node's T3 Code worker (`nixos/t3code.nix`, bound to the node's `flannel.1` address) is fronted the same way as `t3.mesh.<paas_base_domain>`, `ops`-only, when `enable_t3_worker` is set; `/pairing/` on that host (and on `mac.mesh`) is a small one-time-token mint page; `paas t3 apply contabo` links desktop and node declaratively. `node.mesh.<paas_base_domain>` is the node's generic mesh name. See `docs/5-mesh-access.md`. Public routes rely on the app's own auth (n8n webhook auth, Supabase API keys and JWT).
 - **Storage**: Longhorn with S3 backup target
-- **Observability**: VictoriaMetrics (metrics) + VictoriaLogs (logs) in `tf-modules-monitoring/victoria` (paas layer): vmagent scrapes, vlagent collects pod logs and the RKE2 kubelet/containerd files, the host journal goes through `systemd-journal-upload`, vmalert -> Alertmanager (mail only with `monitoring_alert_email`). UIs `metrics.mesh.<domain>/vmui` and `logs.mesh.<domain>/select/vmui`, NetBird `ops` only. Apps are scraped by Service label `monitoring: "true"` + a port named `metrics`. See `docs/11-monitoring.md`.
+- **Observability**: VictoriaMetrics (metrics) + VictoriaLogs (logs) in `tf-modules-monitoring/victoria` (paas layer): vmagent scrapes, vlagent collects pod logs and the RKE2 kubelet/containerd files, the host journal goes through `systemd-journal-upload`, vmalert -> Alertmanager (Discord only with `monitoring_discord_webhook_url`). UIs `metrics.mesh.<domain>/vmui` and `logs.mesh.<domain>/select/vmui`, NetBird `ops` only. Apps are scraped by Service label `monitoring: "true"` + a port named `metrics`. See `docs/11-monitoring.md`.
 - **DNS**: CoreDNS wildcard for internal hosts (local), Gandi for production
 
 ## Common Pitfalls
@@ -465,7 +466,7 @@ make agents-update   # cp .agents/local-skills/agents/*.agent.md -> .github/agen
 | `cloud-enabler` | Bootstrap and provision cloud/libvirt VMs, images, and initial connectivity | Layer-1 (cloud) Terragrunt changes, VM provisioning, image builds |
 | `cloud-architect` | Plan cross-layer infrastructure and application architecture, and prepare validated deployment, rollback, and release plans | New features, environment changes, ADRs, design docs, and exact preflight/execution steps for operators |
 | `platform-implementer` | Implement configurations across SOPS, Terragrunt, Terraform, and providers | Approved implementation tasks that touch multiple layers |
-| `service-deployer` | Deploy and operate helm-based Kubernetes services serving direct business cases (n8n, supabase, windmill, listmonk, smtp-relay, postgres, valkey, mongodb, minio) | Add/tune/debug service modules under `tf-modules-services/` and `tf-root-apps`, layer-4 (apps) Terragrunt changes |
+| `service-deployer` | Deploy and operate helm-based Kubernetes services serving direct business cases (n8n, supabase, windmill, postgres, valkey, mongodb, minio) | Add/tune/debug service modules under `tf-modules-services/` and `tf-root-apps`, layer-4 (apps) Terragrunt changes |
 | `architecture-reviewer` | Review platform boundaries, dependencies, resilience, security, and tradeoffs | Design decisions and architecture-level change review |
 | `iac-reviewer` | Review Terraform, Terragrunt, Nix, Helm, Kubernetes, and SOPS secret-wiring plans or diffs | After infrastructure changes or before apply |
 | `nix-maintainer` | Maintain and debug Nix, nix-darwin, and NixOS configs | Nix evals, builds, store analysis, option lookups |

@@ -13,6 +13,10 @@ locals {
       enable_github_integration = false
       # object_storage comes from the network layer outputs (host minio via
       # the bridge gateway — usable from terraform AND from longhorn in-VM)
+      # Discord alerting: discord_bot_token + discord_server_id come from the
+      # env YAML by name match; try() keeps the YAML value winning over this
+      # fallback (a hardcoded "" here would clobber it in the merge).
+      discord_server_id = try(local.secret_vars.discord_server_id, "")
     },
   )
 }

@@ -16,6 +16,7 @@ mock_provider "netbird" {}
 mock_provider "http" {}
 mock_provider "restful" {}
 mock_provider "vault" {}
+mock_provider "discord" {}
 
 # The credential store reads back after it writes, so its values are unknown
 # during a plan. Pin them: the store's own behaviour is tested in
@@ -289,6 +290,11 @@ run "t3_desktop_is_an_ops_only_peer_service" {
   }
 
   assert {
+    condition     = local.admin_services.mac.ui_port == 3774
+    error_message = "the desktop carries its own /pairing/ mint page port (client codes are minted on the Mac, not the node)."
+  }
+
+  assert {
     condition     = contains(local.mesh_services, "mac.mesh") && contains(local.ingress_hosts_internals, "mac.mesh.kube.test")
     error_message = "the desktop mesh host needs the proxy cert SAN and the CoreDNS rewrite like every mesh host."
   }
@@ -438,5 +444,48 @@ run "openbao_off_removes_the_view" {
   assert {
     condition     = length(module.dex[0].dex_clients) == 4
     error_message = "the openbao Dex client must go with the server."
+  }
+}
+
+# Discord alerting: bot token + server ID provision the channel + webhook,
+# and the provisioned URL feeds the Alertmanager discord receiver.
+run "discord_provisioning_feeds_alertmanager" {
+  command = plan
+
+  variables {
+    enable_mesh       = true
+    netbird_api_token = "test-token"
+    discord_bot_token = "test-bot-token"
+    discord_server_id = "123456789012345678"
+  }
+
+  # The webhook URL is computed at apply time; pin it so the receiver wiring
+  # is assertable during the plan (object creation: discord module test).
+  override_module {
+    target = module.discord
+    outputs = {
+      webhook_url = "https://discord.com/api/webhooks/123/test-token"
+      channel_id  = "123456789012345678"
+    }
+  }
+
+  assert {
+    condition     = module.monitoring.alert_receiver == "discord"
+    error_message = "the provisioned webhook URL must switch the Alertmanager route to the discord receiver (URL wiring itself: victoria module test)."
+  }
+}
+
+run "discord_provisioning_needs_token_and_server" {
+  command = plan
+
+  variables {
+    enable_mesh       = true
+    netbird_api_token = "test-token"
+    discord_bot_token = "test-bot-token"
+  }
+
+  assert {
+    condition     = length(module.discord) == 0
+    error_message = "without a server ID nothing is provisioned; alerts fall back to the manual URL or blackhole."
   }
 }

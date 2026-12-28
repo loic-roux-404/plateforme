@@ -175,12 +175,13 @@ locals {
     }
   }
 
-  # The relay lives in the apps layer: until it runs, alerts go to blackhole.
-  # The email receiver is appended with a for-expression, not a ternary: the
-  # two receiver shapes do not unify into one tuple type.
+  # Discord needs nothing from the apps layer: the webhook URL comes from the
+  # paas layer. Without it, alerts go to blackhole. The discord receiver is
+  # appended with a for-expression, not a ternary: the two receiver shapes do
+  # not unify into one tuple type.
   alertmanager_config = {
     route = {
-      receiver        = var.alert_email == null ? "blackhole" : "email"
+      receiver        = var.alert_discord_webhook_url == null ? "blackhole" : "discord"
       group_by        = ["alertname"]
       group_wait      = "30s"
       group_interval  = "5m"
@@ -188,16 +189,13 @@ locals {
     }
     receivers = concat(
       [{ name = "blackhole" }],
-      [for e in [var.alert_email] : {
-        name = "email"
-        email_configs = [{
-          to            = e.to
-          from          = e.from
-          smarthost     = e.smarthost
-          require_tls   = false
+      [for u in [var.alert_discord_webhook_url] : {
+        name = "discord"
+        discord_configs = [{
+          webhook_url   = u
           send_resolved = true
         }]
-      } if e != null]
+      } if u != null]
     )
   }
 
@@ -270,6 +268,9 @@ locals {
     alertmanager = {
       config = local.alertmanager_config
       spec = {
+        # discord_configs needs Alertmanager >= 0.27; pin the tag so the
+        # operator's default image can never drop below it.
+        image = { tag = "v0.35.1" }
         resources = {
           requests = { cpu = "25m", memory = "32Mi" }
           limits   = { memory = "128Mi" } # 43Mi steady on the old 64Mi limit

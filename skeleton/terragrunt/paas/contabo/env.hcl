@@ -19,5 +19,11 @@ locals {
     # named k3s_node_name — feed it explicitly or the kube.mesh A-record peer
     # lookup (data.netbird_peers.node, filter by name) finds nothing.
     node_hostname = try(local.dependencies.dependency.network.outputs.k3s_node_name, "")
+    # Discord alerting: the operator creates the server and the bot (invite
+    # with Manage Channels + Manage Webhooks). discord_bot_token AND
+    # discord_server_id come from the env YAML by name match; try() keeps the
+    # YAML value winning over this fallback (a hardcoded "" here would clobber
+    # it in the merge). Empty = provisioning off (manual URL or blackhole).
+    discord_server_id = try(local.secret_vars.discord_server_id, "")
   })
 }

@@ -266,19 +266,40 @@ variable "enable_mesh" {
   }
 }
 
-variable "monitoring_alert_email" {
+variable "monitoring_discord_webhook_url" {
   description = <<-EOT
-    Alertmanager email receiver for the observability stack. Leave null until
-    the apps-layer smtp-relay is running (alerts then go to the blackhole
-    receiver). The from domain must be allowed by the relay; smarthost is the
-    in-cluster relay, e.g. smtp-relay-mail.smtp-relay.svc:587.
+    Manual Discord webhook URL for the observability stack's Alertmanager.
+    Fallback only: when discord_bot_token + discord_server_id are set, the
+    discord module provisions the channel and webhook and its URL wins.
+    Null keeps the blackhole receiver. The URL itself is the credential:
+    SOPS-only, never print it.
   EOT
-  type = object({
-    to        = string
-    from      = string
-    smarthost = string
-  })
-  default = null
+  type      = string
+  sensitive = true
+  default   = null
+}
+
+variable "discord_bot_token" {
+  description = <<-EOT
+    Discord bot token (Developer Portal -> Bot, no "Bot" prefix). With
+    discord_server_id it provisions the alerts channel + webhook in the
+    operator's server. The bot must be invited to that server with Manage
+    Channels + Manage Webhooks. SOPS key of the same name flows in by
+    variable-name match. Empty = Discord provisioning off.
+  EOT
+  type      = string
+  sensitive = true
+  default   = ""
+}
+
+variable "discord_server_id" {
+  description = <<-EOT
+    Discord server (guild) snowflake ID the alerts channel is created in.
+    The server must already exist — bot tokens cannot create servers.
+    Set in the paas unit env.hcl (not a secret). Empty = provisioning off.
+  EOT
+  type    = string
+  default = ""
 }
 
 variable "enable_openbao" {

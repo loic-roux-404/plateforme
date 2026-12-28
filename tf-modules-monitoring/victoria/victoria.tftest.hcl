@@ -1,7 +1,7 @@
 # Plan-level proof of the observability wiring without a cluster: one stack
 # release (metrics + logs + agents + alerting), a second vmalert for LogsQL,
 # the label-based scrape convention and the platform scrapes, and an
-# Alertmanager that only mails once the relay is configured.
+# Alertmanager that only posts to Discord once a webhook URL is configured.
 mock_provider "helm" {}
 mock_provider "kubernetes" {}
 
@@ -46,26 +46,27 @@ run "stack_defaults" {
 
   assert {
     condition     = (yamldecode(helm_release.victoria.values[0]).alertmanager.config.route.receiver == "blackhole")
-    error_message = "Without alert_email nothing is mailed: the relay lives in the apps layer."
-  }
-}
-
-run "alert_email_routes_to_the_relay" {
-  command = plan
-
-  variables {
-    alert_email = {
-      to        = "ops@example.com"
-      from      = "alerts@example.com"
-      smarthost = "smtp-relay-mail.smtp-relay.svc:587"
-    }
+    error_message = "Without a Discord webhook URL nothing is delivered."
   }
 
   assert {
-    condition = (yamldecode(helm_release.victoria.values[0]).alertmanager.config.route.receiver == "email" &&
-      yamldecode(helm_release.victoria.values[0]).alertmanager.config.receivers[1].email_configs[0].smarthost == "smtp-relay-mail.smtp-relay.svc:587" &&
-    yamldecode(helm_release.victoria.values[0]).alertmanager.config.receivers[1].email_configs[0].require_tls == false)
-    error_message = "alert_email switches the route to the relay (in-cluster SMTP, no TLS)."
+    condition     = yamldecode(helm_release.victoria.values[0]).alertmanager.spec.image.tag == "v0.35.1"
+    error_message = "Alertmanager is pinned >= 0.27: discord_configs needs the Discord receiver."
+  }
+}
+
+run "discord_webhook_routes_alerts" {
+  command = plan
+
+  variables {
+    alert_discord_webhook_url = "https://discord.com/api/webhooks/123/test-token"
+  }
+
+  assert {
+    condition = (yamldecode(helm_release.victoria.values[0]).alertmanager.config.route.receiver == "discord" &&
+      yamldecode(helm_release.victoria.values[0]).alertmanager.config.receivers[1].discord_configs[0].webhook_url == "https://discord.com/api/webhooks/123/test-token" &&
+    yamldecode(helm_release.victoria.values[0]).alertmanager.config.receivers[1].discord_configs[0].send_resolved == true)
+    error_message = "The webhook URL switches the route to the discord receiver, resolved alerts included."
   }
 }
 

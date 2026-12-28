@@ -63,7 +63,7 @@ locals {
   # reached through the proxy's embedded client (peer target), not from the
   # proxy's host stack. ops-only: it runs code as the operator's own user.
   peer_admin_services = var.enable_mesh && var.enable_t3_desktop ? {
-    mac = { peer = var.t3_desktop_peer, port = 3773 }
+    mac = { peer = var.t3_desktop_peer, port = 3773, ui_port = 3774 }
   } : {}
 
   # Surfaces narrower than ops/ci: the observability UIs accept writes and
@@ -93,7 +93,7 @@ locals {
       for name, s in local.peer_admin_services : name => {
         peer    = s.peer
         port    = s.port
-        ui_port = null
+        ui_port = s.ui_port
         access  = "ops"
       }
     },
@@ -163,14 +163,24 @@ module "longhorn" {
 
 # Observability: VictoriaMetrics (metrics) + VictoriaLogs (logs), scraped by
 # vmagent and collected by vlagent, alerts through vmalert -> Alertmanager.
-# Needs Longhorn for the two databases' volumes. alert_email stays null until
-# the apps-layer smtp-relay runs.
+# Discord alert objects: one text channel + webhook in the operator's server
+# (bot token + server ID). Counted off when either is missing; Alertmanager
+# then falls back to the manual webhook URL, or blackhole.
+module "discord" {
+  source = "../tf-modules-monitoring/discord"
+  count  = var.discord_bot_token != "" && var.discord_server_id != "" ? 1 : 0
+
+  server_id = var.discord_server_id
+}
+
+# Needs Longhorn for the two databases' volumes. Alerts go to Discord when a
+# webhook URL exists (provisioned or manual), blackhole otherwise.
 module "monitoring" {
   source     = "../tf-modules-monitoring/victoria"
   depends_on = [module.longhorn]
 
-  dex_namespace = var.dex_namespace
-  alert_email   = var.monitoring_alert_email
+  dex_namespace             = var.dex_namespace
+  alert_discord_webhook_url = try(module.discord[0].webhook_url, var.monitoring_discord_webhook_url)
 }
 
 module "contabo_s3_longhorn" {

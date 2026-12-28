@@ -57,19 +57,63 @@ The chart's default Kubernetes and node rules (synced by the chart's sync-job)
 plus, in the module: unhealthy Longhorn volume, certificate expiring within 14
 days, kernel OOM kill, and `panic:` in pod logs (LogsQL, second vmalert).
 
-Alertmanager mails only when `monitoring_alert_email` is set on the paas unit
-(`to`, `from`, `smarthost`); the relay lives in the apps layer, so leave it null
-until `smtp-relay` runs. Without it, alerts go to the `blackhole` receiver.
-The `from` domain must be allowed by the relay.
+Alertmanager posts to Discord when `monitoring_discord_webhook_url` is set;
+without it, alerts go to the `blackhole` receiver. The URL itself is the
+credential (anyone holding it can post to the channel): keep it in the SOPS
+env YAML, never in plaintext config or outputs. The key flows into the paas
+unit by variable-name match through the `secret_vars` merge in `env.hcl`:
 
-```hcl
-# wrapper paas/<env>/env.hcl inputs
-monitoring_alert_email = {
-  to        = "you@example.com"
-  from      = "alerts@example.com"
-  smarthost = "smtp-relay-mail.smtp-relay.svc:587"
-}
+```yaml
+# wrapper <env>.yaml (SOPS-encrypted)
+monitoring_discord_webhook_url: https://discord.com/api/webhooks/<id>/<token>
 ```
+
+Two ways to get the webhook URL:
+
+1. **Terraform-provisioned (preferred).** The paas layer's
+   `tf-modules-monitoring/discord` module creates the `#alerts` text channel
+   and its webhook in an existing Discord server, and feeds the URL straight
+   into Alertmanager. One-time operator setup:
+   - Create the server (bot tokens cannot create servers). Enable Developer
+     Mode (User Settings → Advanced), right-click the server → Copy Server ID.
+   - [Discord Developer Portal](https://discord.com/developers/applications)
+     → New Application → Bot → Reset Token → copy the bot token (raw, no
+     `Bot ` prefix).
+   - Invite the bot to the server with Manage Channels + Manage Webhooks
+     (permissions integer `536870928`). The application's **Installation**
+     page (`https://discord.com/developers/applications/<application_id>/installation`)
+     shows the install link; the direct OAuth2 URL is:
+
+     ```
+     https://discord.com/oauth2/authorize?client_id=<application_id>&scope=bot&permissions=536870928
+     ```
+
+     `<application_id>` is on the application's General Information page.
+     Open the URL, pick the target server, authorize.
+   - Put `discord_bot_token` and `discord_server_id` in the SOPS env YAML
+     (both flow into the paas unit by variable-name match; never hardcode
+     `discord_server_id = ""` in env.hcl — the explicit merge map would
+     clobber the YAML value).
+
+   The next paas apply provisions everything. Rotate with
+   `-replace=module.discord.discord_webhook.alerts`; destroying the module
+   deletes the channel and webhook.
+2. **Manual fallback.** Create the webhook in Discord (channel settings →
+   Integrations → Webhooks → New Webhook → copy URL) and set the SOPS key
+   above. Used only when the provisioning inputs are absent.
+
+The receiver uses Alertmanager's native `discord_configs` (default templates:
+red embed when firing, green when resolved, `send_resolved = true`). The
+Alertmanager image is pinned to v0.35.1 in the module — `discord_configs`
+needs >= 0.27, and an older image rejects the config at startup. Grouping
+(`group_wait 30s`, `group_interval 5m`, `repeat_interval 12h`) keeps posting
+well under Discord's webhook rate limits; message content is capped at 2000
+characters by Discord.
+
+The node needs outbound HTTPS to `discord.com` for Alertmanager's posts, and
+the machine running Terraform (CI runner or desktop) needs it for the
+provider's API calls. Nothing from the apps layer is involved: alerts work
+right after the paas apply.
 
 With one node, a node failure also takes down the alerting: keep an external
 uptime check on the public hosts.

@@ -11,16 +11,15 @@ with no NetBird gate.
 | App | Flag | What it is | Admin UI (mesh-only) |
 |---|---|---|---|
 | n8n | `enable_n8n` | Workflow automation; webhooks/forms stay public with n8n's own auth | `n8n.mesh.<domain>` |
-| Supabase | `enable_supabase` (also needs `enable_mail_relay`) | Postgres backend-as-a-service; REST/Auth/Storage APIs stay public with keys/JWT | `supabase.mesh.<domain>` (Kong basic auth) |
+| Supabase | `enable_supabase` | Postgres backend-as-a-service; REST/Auth/Storage APIs stay public with keys/JWT | `supabase.mesh.<domain>` (Kong basic auth) |
 | Windmill | `enable_windmill` | Code-first workflows, scripts and internal apps | `windmill.mesh.<domain>` |
-| Mail relay | `enable_mail_relay` | Postfix SMTP relay for the apps that send mail | none |
 
 `windmill_enable_extra` adds the windmill-extra pod (LSP, debugger) and the
 public `windmill-ws.<domain>` websocket ingress — see
 [5. NetBird admin access](5-mesh-access.md). Off by default to fit the local VM.
 
-Other modules exist under `tf-modules-services/` (listmonk, valkey, mongodb)
-but are not wired into `tf-root-apps` yet. The postgres module is consumed
+Other modules exist under `tf-modules-services/` (valkey, mongodb) but are
+not wired into `tf-root-apps` yet. The postgres module is consumed
 internally by supabase and windmill.
 
 ## Deploy

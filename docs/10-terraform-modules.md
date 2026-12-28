@@ -162,14 +162,14 @@ Declared inputs: **3**.
 
 ```mermaid
 flowchart LR
-  n15["tf-modules-cloud/gandi"]
-  n16["tf-modules-cloud/k3s-get-config"]
-  n20["tf-modules-nix/deploy"]
-  n21["tf-modules-nix/t3-environments"]
-  n22["tf-root-network"]
-  n22 -->|deploy| n20
-  n22 -->|gandi_domain| n15
-  n22 -->|k3s_get_config| n16
+  n13["tf-modules-cloud/gandi"]
+  n14["tf-modules-cloud/k3s-get-config"]
+  n18["tf-modules-nix/deploy"]
+  n19["tf-modules-nix/t3-environments"]
+  n20["tf-root-network"]
+  n20 -->|deploy| n18
+  n20 -->|gandi_domain| n13
+  n20 -->|k3s_get_config| n14
 ```
 
 ### `tf-modules-nix/deploy`
@@ -203,15 +203,16 @@ Declared inputs: **10**.
 
 ### `tf-modules-nix/t3-environments`
 
-Declared inputs: **5**.
+Declared inputs: **6**.
 
 | Name | Description | Type | Required | Default | Sensitive |
 |---|---|---|---|---|---|
 | <code>environments</code> | T3 Code environments keyed by a short slug. Each entry is one running<br>`t3 serve` worker reached over its orchestration API (HTTP mint + WebSocket<br>RPC) — no SSH. `name` is the environment name shown on every device (Nix<br>owns it via programs.t3code.userSettings.environmentName; the link verifies<br>the target reports it). `url` is the address peers and clients use.<br>`exposure` declares how the client reaches it: `public` (a public hostname,<br>e.g. the NetBird reverse-proxy name t3.mesh.&lt;domain&gt; — T3 classifies any<br>public DNS name as public even though the mesh gate is the access control)<br>or `private` (loopback, LAN or CGNAT mesh IP). The module refuses a<br>declaration that contradicts the URL; it does not open a firewall or enable<br>T3 Connect. Bearer sessions live in var.tokens (sensitive), keyed by the<br>same slugs. `api_url` (optional) is where Terraform talks to that<br>server's API when it differs from `url`: set a loopback address for the<br>machine Terraform runs on (http://127.0.0.1:3773), while `url` stays the<br>address PEERS use — the one a link to it points at. | <code>map(object({<br>    name     = string<br>    url      = string<br>    exposure = optional(string, "public")<br>    api_url  = optional(string)<br>  }))</code> | Yes | &mdash; | No |
 | <code>force_relink</code> | Re-mint and re-link every edge even when an unexpired link with the same access already exists. Use after a peer revoked the session or to renew before the 30-day inactivity expiry. | <code>bool</code> | No | <code>false</code> | No |
+| <code>github_tokens</code> | GitHub personal access token per environment slug, for T3's source-control<br>integration (pull requests, issues). Written through server.updateSettings;<br>the server keeps it in its secret store and redacts reads, so Terraform can<br>only check presence, not drift of the value. The environment's bearer<br>session needs the settings:write scope. Keys must be environment slugs;<br>the empty default manages no token. | <code>map(string)</code> | No | <code>{}</code> | Yes |
 | <code>inbound_ceilings</code> | Inbound acceptance allowlist, keyed by environment slug: which peers may<br>link INTO it (by environment NAME, as shown on every device) and the<br>highest access each is granted. Replaces the old paas.t3.acceptInbound<br>Nix allowlist: the mint now runs over the target's API, so the ceiling is<br>enforced here at plan time. The empty default refuses every inbound link. | <code>map(map(string))</code> | No | <code>{}</code> | No |
 | <code>machine_links</code> | Environment-to-machine links keyed by a short slug. `source` holds the<br>outbound link; `target` is linked to. `direction` selects which edges are<br>created: `outbound` (source -&gt; target only), `inbound` (target -&gt; source<br>only, the reverse link) or `bidirectional` (both, two independent links).<br>Access is per direction: `outbound_access` is what the source's agents may<br>do on the target, `inbound_access` what the target's agents may do on the<br>source. Each receiving side grants exactly that level through the pairing<br>code minted on it, capped by var.inbound_ceilings — a peer absent from that<br>map is refused, never auto-approved. Levels: read-only, approval-required,<br>auto-accept-edits, auto, full-access. | <code>map(object({<br>    source          = string<br>    target          = string<br>    direction       = optional(string, "bidirectional")<br>    outbound_access = optional(string, "full-access")<br>    inbound_access  = optional(string, "full-access")<br>  }))</code> | No | <code>{}</code> | No |
-| <code>tokens</code> | Bearer session per environment slug (scopes access:read, access:write,<br>orchestration:read) — long-lived, unlike one-time pairing codes. Node:<br>the network layer output t3_terraform_token, issued by the node's Nix<br>activation and read back over the deploy SSH. Mac: issued ON the Mac<br>(t3 auth session issue ... --label terraform --token-only), wrapper SOPS. | <code>map(string)</code> | Yes | &mdash; | Yes |
+| <code>tokens</code> | Bearer session per environment slug (scopes access:read, access:write,<br>orchestration:read, plus settings:write when github_tokens is set) —<br>long-lived, unlike one-time pairing codes. Node:<br>the network layer output t3_terraform_token, issued by the node's Nix<br>activation and read back over the deploy SSH. Mac: issued ON the Mac<br>(t3 auth session issue ... --label terraform --token-only), wrapper SOPS. | <code>map(string)</code> | Yes | &mdash; | Yes |
 
 ### `tf-root-network`
 
@@ -254,38 +255,40 @@ Declared inputs: **16**.
 
 ```mermaid
 flowchart LR
-  n14["tf-modules-cloud/contabo-s3"]
-  n23["tf-modules-github/repos-config"]
-  n24["tf-modules-github/team"]
-  n25["tf-modules-k8s/cert-manager"]
-  n26["tf-modules-k8s/ci-rbac"]
-  n27["tf-modules-k8s/cluster-infos"]
-  n28["tf-modules-k8s/dex"]
-  n29["tf-modules-k8s/internal-ca"]
-  n30["tf-modules-k8s/longhorn"]
-  n31["tf-modules-k8s/metrics-server"]
-  n32["tf-modules-k8s/netbird"]
-  n33["tf-modules-k8s/netbird-proxy"]
-  n34["tf-modules-k8s/openbao"]
-  n35["tf-modules-k8s/openbao-credentials"]
-  n36["tf-modules-monitoring/victoria"]
-  n37["tf-root-paas"]
-  n32 -->|netbird_proxy| n33
-  n37 -->|cert_manager| n25
-  n37 -->|ci_rbac| n26
-  n37 -->|cluster_infos| n27
-  n37 -->|contabo_s3| n14
-  n37 -->|contabo_s3_longhorn| n14
-  n37 -->|dex| n28
-  n37 -->|github_apps| n24
-  n37 -->|github_ops| n24
-  n37 -->|github_org_repos_config| n23
-  n37 -->|internal_ca| n29
-  n37 -->|longhorn| n30
-  n37 -->|monitoring| n36
-  n37 -->|netbird| n32
-  n37 -->|openbao| n34
-  n37 -->|openbao_credentials| n35
+  n12["tf-modules-cloud/contabo-s3"]
+  n21["tf-modules-github/repos-config"]
+  n22["tf-modules-github/team"]
+  n23["tf-modules-k8s/cert-manager"]
+  n24["tf-modules-k8s/ci-rbac"]
+  n25["tf-modules-k8s/cluster-infos"]
+  n26["tf-modules-k8s/dex"]
+  n27["tf-modules-k8s/internal-ca"]
+  n28["tf-modules-k8s/longhorn"]
+  n29["tf-modules-k8s/metrics-server"]
+  n30["tf-modules-k8s/netbird"]
+  n31["tf-modules-k8s/netbird-proxy"]
+  n32["tf-modules-k8s/openbao"]
+  n33["tf-modules-k8s/openbao-credentials"]
+  n34["tf-modules-monitoring/discord"]
+  n35["tf-modules-monitoring/victoria"]
+  n36["tf-root-paas"]
+  n30 -->|netbird_proxy| n31
+  n36 -->|cert_manager| n23
+  n36 -->|ci_rbac| n24
+  n36 -->|cluster_infos| n25
+  n36 -->|contabo_s3| n12
+  n36 -->|contabo_s3_longhorn| n12
+  n36 -->|dex| n26
+  n36 -->|discord| n34
+  n36 -->|github_apps| n22
+  n36 -->|github_ops| n22
+  n36 -->|github_org_repos_config| n21
+  n36 -->|internal_ca| n27
+  n36 -->|longhorn| n28
+  n36 -->|monitoring| n35
+  n36 -->|netbird| n30
+  n36 -->|openbao| n32
+  n36 -->|openbao_credentials| n33
 ```
 
 ### `tf-modules-github/repos-config`
@@ -477,6 +480,16 @@ Declared inputs: **4**.
 | <code>mount</code> | KV v2 mount holding one entry per service | <code>string</code> | No | <code>"platform"</code> | No |
 | <code>seed</code> | Values that already exist (legacy random_password results), imported once so nothing rotates. service -&gt; field -&gt; value. | <code>map(map(string))</code> | No | <code>{}</code> | Yes |
 
+### `tf-modules-monitoring/discord`
+
+Declared inputs: **3**.
+
+| Name | Description | Type | Required | Default | Sensitive |
+|---|---|---|---|---|---|
+| <code>channel_name</code> | Text channel the alerts webhook posts to | <code>string</code> | No | <code>"alerts"</code> | No |
+| <code>server_id</code> | Discord server (guild) snowflake ID. The server must already exist: bot tokens cannot create servers. The bot needs Manage Channels + Manage Webhooks on it. | <code>string</code> | Yes | &mdash; | No |
+| <code>webhook_name</code> | Webhook display name. Discord rejects names containing "clyde" or "discord" (case-insensitive). | <code>string</code> | No | <code>"paas-alerts"</code> | No |
+
 ### `tf-modules-monitoring/victoria`
 
 Declared inputs: **10**.
@@ -484,7 +497,7 @@ Declared inputs: **10**.
 | Name | Description | Type | Required | Default | Sensitive |
 |---|---|---|---|---|---|
 | <code>alert_chart_version</code> | victoria-metrics-alert chart version for the second vmalert (LogsQL rules against VictoriaLogs) | <code>string</code> | No | <code>"0.56.0"</code> | No |
-| <code>alert_email</code> | Alertmanager email receiver. Leave null until the apps-layer smtp-relay is running; alerts then go to the blackhole receiver. The from domain must be allowed by the relay. | <code>object({<br>    to        = string<br>    from      = string<br>    smarthost = string<br>  })</code> | No | <code>null</code> | No |
+| <code>alert_discord_webhook_url</code> | Discord webhook URL for the Alertmanager discord receiver. Null keeps the blackhole receiver (nothing delivered). The URL itself is the credential: sensitive, never print. | <code>string</code> | No | <code>null</code> | Yes |
 | <code>dex_namespace</code> | Namespace of the Dex Service (telemetry scrape) | <code>string</code> | No | <code>"dex"</code> | No |
 | <code>logs_cluster_ip</code> | Fixed ClusterIP for the VictoriaLogs Service: the NixOS journald uploader dials it from the host, where cluster DNS does not resolve | <code>string</code> | No | <code>"10.43.0.250"</code> | No |
 | <code>logs_storage_size</code> | VictoriaLogs volume size | <code>string</code> | No | <code>"10Gi"</code> | No |
@@ -496,7 +509,7 @@ Declared inputs: **10**.
 
 ### `tf-root-paas`
 
-Declared inputs: **47**.
+Declared inputs: **49**.
 
 | Name | Description | Type | Required | Default | Sensitive |
 |---|---|---|---|---|---|
@@ -507,6 +520,8 @@ Declared inputs: **47**.
 | <code>cert_manager_namespace</code> | Namespace cert-manager is installed into. | <code>string</code> | No | <code>"cert-manager"</code> | No |
 | <code>ci_authorized_namespaces</code> | List of namespaces that CI can access for deploying applications. These namespaces should be created beforehand. | <code>list(string)</code> | No | [Structured value](#tf-root-paas-ci_authorized_namespaces-default) | No |
 | <code>dex_namespace</code> | Namespace Dex is installed into. | <code>string</code> | No | <code>"dex"</code> | No |
+| <code>discord_bot_token</code> | Discord bot token (Developer Portal -&gt; Bot, no "Bot" prefix). With<br>discord_server_id it provisions the alerts channel + webhook in the<br>operator's server. The bot must be invited to that server with Manage<br>Channels + Manage Webhooks. SOPS key of the same name flows in by<br>variable-name match. Empty = Discord provisioning off. | <code>string</code> | No | <code>""</code> | Yes |
+| <code>discord_server_id</code> | Discord server (guild) snowflake ID the alerts channel is created in.<br>The server must already exist — bot tokens cannot create servers.<br>Set in the paas unit env.hcl (not a secret). Empty = provisioning off. | <code>string</code> | No | <code>""</code> | No |
 | <code>enable_dex</code> | Dex is the only kube login method, for people (GitHub teams) and CI (token<br>exchange). It must stay enabled; the ServiceAccount token and<br>admin-certificate login paths were removed on purpose. It does not gate the<br>admin UIs: they rely on the NetBird reverse proxy (enable_mesh). | <code>bool</code> | No | <code>true</code> | No |
 | <code>enable_github_integration</code> | Manage the GitHub org (teams, repo variables/secrets, per-repo buckets,<br>dex github connector). Prod (contabo) keeps it on. Local must disable it:<br>the wrapper points at the same real org, and an unprefixed local apply<br>would clobber prod repo secrets/variables. github_* inputs are ignored<br>when false (dex serves static clients only). | <code>bool</code> | No | <code>true</code> | No |
 | <code>enable_mesh</code> | Admin UIs (longhorn here, n8n/supabase/windmill in the apps layer) live on<br>&lt;app&gt;.mesh.&lt;paas_base_domain&gt;, served by the NetBird reverse proxy (BYOP<br>pod) with NetBird-Only Access (access groups ops/ci; windmill/supabase<br>use the built-in All group — any connected mesh peer). No admin ingress<br>exists. It must be true: no environment may run with public admin UIs<br>(oauth2-proxy, the source-IP allowlist and the internal ingress were all<br>removed). Local env: true. | <code>bool</code> | No | <code>false</code> | No |
@@ -527,7 +542,7 @@ Declared inputs: **47**.
 | <code>k8s_ingress_class</code> | ingress class | <code>string</code> | No | <code>"nginx"</code> | No |
 | <code>letsencrypt_envs</code> | Letsencrypt Envs for staging and production | <code>object({<br>    staging = string<br>    prod    = string<br>  })</code> | No | [Structured value](#tf-root-paas-letsencrypt_envs-default) | No |
 | <code>letsencrypt_envs_ca_certs</code> | Letsencrypt Envs CA Certs for staging and production | <code>object({<br>    staging = string<br>    prod    = string<br>  })</code> | No | [Structured value](#tf-root-paas-letsencrypt_envs_ca_certs-default) | No |
-| <code>monitoring_alert_email</code> | Alertmanager email receiver for the observability stack. Leave null until<br>the apps-layer smtp-relay is running (alerts then go to the blackhole<br>receiver). The from domain must be allowed by the relay; smarthost is the<br>in-cluster relay, e.g. smtp-relay-mail.smtp-relay.svc:587. | <code>object({<br>    to        = string<br>    from      = string<br>    smarthost = string<br>  })</code> | No | <code>null</code> | No |
+| <code>monitoring_discord_webhook_url</code> | Manual Discord webhook URL for the observability stack's Alertmanager.<br>Fallback only: when discord_bot_token + discord_server_id are set, the<br>discord module provisions the channel and webhook and its URL wins.<br>Null keeps the blackhole receiver. The URL itself is the credential:<br>SOPS-only, never print it. | <code>string</code> | No | <code>null</code> | Yes |
 | <code>netbird_api_token</code> | NetBird Management API personal access token: mesh DNS zone, ops group, reverse-proxy services and the ephemeral CI setup key. Required whenever enable_mesh is true; the GitHub integration only decides whether the CI key is written to the org's repos. | <code>string</code> | No | <code>""</code> | Yes |
 | <code>netbird_ci_extra_secret_owner</code> | Owner of netbird_ci_extra_secret_repos (a user account, e.g. loic-roux-404). Configures the aliased github provider; empty falls back to github_organization. | <code>string</code> | No | <code>""</code> | No |
 | <code>netbird_ci_extra_secret_repos</code> | Bare repository names under netbird_ci_extra_secret_owner that also receive the CI secrets Terraform publishes — NETBIRD_SETUP_KEY, the S3 keys, KUBE_CA, the Dex client. List the repo hosting terraform-apply.yml here: otherwise its NETBIRD_SETUP_KEY is a hand-set copy that goes stale on every rotation. | <code>list(string)</code> | No | <code>[]</code> | No |
@@ -615,51 +630,30 @@ Declared inputs: **47**.
 
 ```mermaid
 flowchart LR
-  n0["tf-modules-services/listmonk"]
-  n1["tf-modules-services/litellm"]
-  n2["tf-modules-services/mongodb"]
-  n3["tf-modules-services/n8n"]
-  n4["tf-modules-services/openbao-config"]
-  n5["tf-modules-services/playwright-mcp"]
-  n6["tf-modules-services/postgres"]
-  n7["tf-modules-services/smtp-relay"]
-  n8["tf-modules-services/supabase"]
-  n9["tf-modules-services/supabase-config"]
-  n10["tf-modules-services/valkey"]
-  n11["tf-modules-services/windmill"]
-  n12["tf-root-apps"]
-  n35["tf-modules-k8s/openbao-credentials"]
-  n0 -->|gotrue_postgres| n6
-  n3 -->|n8n_postgres| n6
-  n3 -->|valkey| n10
-  n11 -->|windmill_postgres| n6
-  n12 -->|litellm| n1
-  n12 -->|mail-relay| n7
-  n12 -->|n8n| n3
-  n12 -->|openbao_config| n4
-  n12 -->|openbao_credentials| n35
-  n12 -->|playwright_mcp| n5
-  n12 -->|supabase| n8
-  n12 -->|supabase_config| n9
-  n12 -->|windmill| n11
+  n0["tf-modules-services/litellm"]
+  n1["tf-modules-services/mongodb"]
+  n2["tf-modules-services/n8n"]
+  n3["tf-modules-services/openbao-config"]
+  n4["tf-modules-services/playwright-mcp"]
+  n5["tf-modules-services/postgres"]
+  n6["tf-modules-services/supabase"]
+  n7["tf-modules-services/supabase-config"]
+  n8["tf-modules-services/valkey"]
+  n9["tf-modules-services/windmill"]
+  n10["tf-root-apps"]
+  n33["tf-modules-k8s/openbao-credentials"]
+  n2 -->|n8n_postgres| n5
+  n2 -->|valkey| n8
+  n9 -->|windmill_postgres| n5
+  n10 -->|litellm| n0
+  n10 -->|n8n| n2
+  n10 -->|openbao_config| n3
+  n10 -->|openbao_credentials| n33
+  n10 -->|playwright_mcp| n4
+  n10 -->|supabase| n6
+  n10 -->|supabase_config| n7
+  n10 -->|windmill| n9
 ```
-
-### `tf-modules-services/listmonk`
-
-Declared inputs: **10**.
-
-| Name | Description | Type | Required | Default | Sensitive |
-|---|---|---|---|---|---|
-| <code>cert_manager_cluster_issuer</code> | cert-manager ClusterIssuer that issues the ingress TLS certificate. | <code>string</code> | Yes | &mdash; | No |
-| <code>chart_version</code> | Version du Helm chart | <code>string</code> | No | <code>"0.1.12"</code> | No |
-| <code>domain</code> | Public hostname of the Listmonk UI. | <code>string</code> | Yes | &mdash; | No |
-| <code>ingress_annotations</code> | nginx-ingress annotations gating the admin Ingress (the NetBird mesh source-range allowlist) | <code>map(string)</code> | No | <code>{}</code> | No |
-| <code>k8s_ingress_class</code> | Ingress class for the Listmonk ingress. | <code>string</code> | No | <code>"nginx"</code> | No |
-| <code>listmonk_smtp_main_host</code> | SMTP server host | <code>string</code> | No | <code>"smtp.gmail.com"</code> | No |
-| <code>listmonk_smtp_main_password</code> | SMTP password | <code>string</code> | Yes | &mdash; | Yes |
-| <code>listmonk_smtp_main_port</code> | SMTP port (587 or 465) | <code>number</code> | No | <code>587</code> | No |
-| <code>listmonk_smtp_main_username</code> | SMTP username | <code>string</code> | Yes | &mdash; | No |
-| <code>namespace</code> | Namespace pour Listmonk | <code>string</code> | No | <code>"listmonk"</code> | No |
 
 ### `tf-modules-services/litellm`
 
@@ -779,36 +773,6 @@ Declared inputs: **9**.
 | <code>postgres_user</code> | Application database user created at init. | <code>string</code> | No | <code>"app"</code> | No |
 | <code>postgresql_version</code> | Bitnami PostgreSQL Helm chart version. | <code>string</code> | No | <code>"18.12.20"</code> | No |
 
-### `tf-modules-services/smtp-relay`
-
-Declared inputs: **11**.
-
-| Name | Description | Type | Required | Default | Sensitive |
-|---|---|---|---|---|---|
-| <code>allowed_sender_domains</code> | List of domains allowed to send via this relay (ALLOWED_SENDER_DOMAINS) | <code>list(string)</code> | No | [Structured value](#tf-modules-services-smtp-relay-allowed_sender_domains-default) | No |
-| <code>chart_version</code> | Version of the bokysan/mail Helm chart to deploy | <code>string</code> | No | <code>"5.2.1"</code> | No |
-| <code>config_postfix_overrides</code> | Extra config.postfix key-values for the mail chart | <code>map(string)</code> | No | <code>{}</code> | No |
-| <code>extra_secret_env</code> | Additional secret environment variables for the mail chart | <code>map(string)</code> | No | <code>{}</code> | No |
-| <code>namespace</code> | Namespace pour Smtp relay | <code>string</code> | No | <code>"smtp-relay"</code> | No |
-| <code>persistence_size</code> | Persistent volume size for Postfix queue | <code>string</code> | No | <code>"128Mi"</code> | No |
-| <code>persistence_storage_class</code> | StorageClass for Postfix queue PVC | <code>string</code> | No | <code>"local-path"</code> | No |
-| <code>relay_host</code> | Postfix RELAYHOST value, e.g. smtp.example.com:25 | <code>string</code> | No | <code>"smtp.gmail.com"</code> | No |
-| <code>relay_password</code> | Postfix RELAYHOST_PASSWORD for authenticated relay | <code>string</code> | Yes | &mdash; | Yes |
-| <code>relay_tls_security_level</code> | Postfix POSTFIX_smtp_tls_security_level value | <code>string</code> | No | <code>"may"</code> | No |
-| <code>relay_username</code> | Postfix RELAYHOST_USERNAME for authenticated relay | <code>string</code> | Yes | &mdash; | No |
-
-#### Structured and multiline defaults
-
-<a id="tf-modules-services-smtp-relay-allowed_sender_domains-default"></a>
-
-**`allowed_sender_domains`**
-
-```json
-[
-  "gmail.com"
-]
-```
-
 ### `tf-modules-services/supabase`
 
 Declared inputs: **21**.
@@ -831,9 +795,9 @@ Declared inputs: **21**.
 | <code>persistence_minio_size</code> | Size of persistentVolumeClaims for Supabase components | <code>string</code> | No | <code>"512Mi"</code> | No |
 | <code>persistence_size</code> | Size of persistentVolumeClaims for Supabase components | <code>string</code> | No | <code>"256Mi"</code> | No |
 | <code>public_paths</code> | Supabase API paths kept on the public host (Studio stays behind the NetBird gate) | <code>list(string)</code> | No | [Structured value](#tf-modules-services-supabase-public_paths-default) | No |
-| <code>smtp_host</code> | SMTP host service name | <code>string</code> | Yes | &mdash; | No |
+| <code>smtp_host</code> | SMTP host for GoTrue. Empty = noop mailer (signup autoconfirms; recovery/invite mail is not sent). | <code>string</code> | No | <code>""</code> | No |
 | <code>smtp_pass</code> | SMTP password | <code>string</code> | Yes | &mdash; | Yes |
-| <code>smtp_port</code> | SMTP port | <code>number</code> | Yes | &mdash; | No |
+| <code>smtp_port</code> | SMTP port for GoTrue | <code>number</code> | No | <code>587</code> | No |
 | <code>smtp_user</code> | SMTP username | <code>string</code> | Yes | &mdash; | No |
 | <code>storage_class</code> | StorageClass for Supabase PVCs | <code>string</code> | No | <code>"local-path"</code> | No |
 
@@ -939,7 +903,7 @@ Declared inputs: **15**.
 
 ### `tf-root-apps`
 
-Declared inputs: **40**.
+Declared inputs: **37**.
 
 | Name | Description | Type | Required | Default | Sensitive |
 |---|---|---|---|---|---|
@@ -949,7 +913,6 @@ Declared inputs: **40**.
 | <code>dex_hostname</code> | Public hostname of Dex (OIDC issuer for app SSO). | <code>string</code> | No | <code>"dex.kube.test"</code> | No |
 | <code>dex_namespace</code> | Namespace Dex runs in (paas layer). | <code>string</code> | No | <code>"dex"</code> | No |
 | <code>enable_litellm</code> | Shared LiteLLM gateway (CI + operator LLM traffic). Public host, generated master-key auth, no admin UI. | <code>bool</code> | No | <code>false</code> | No |
-| <code>enable_mail_relay</code> | Deploy the smtp-relay (Postfix) mail relay. | <code>bool</code> | No | <code>true</code> | No |
 | <code>enable_mesh</code> | Admin UIs live on &lt;app&gt;.mesh.&lt;paas_base_domain&gt; behind the NetBird reverse proxy (paas layer output). Must be true: no admin ingress fallback exists. | <code>bool</code> | No | <code>false</code> | No |
 | <code>enable_n8n</code> | Per-app switches so a local unit can run one stack at a time (RAM). n8n is off by default in every environment: windmill covers its use cases. | <code>bool</code> | No | <code>false</code> | No |
 | <code>enable_playwright_mcp</code> | Cluster-internal Playwright MCP server; unauthenticated, so never exposed through ingress or the mesh | <code>bool</code> | No | <code>false</code> | No |
@@ -972,10 +935,8 @@ Declared inputs: **40**.
 | <code>openbao</code> | OpenBao connection + paas-layer entries (paas layer output). null when enable_openbao is off there. | <code>object({<br>    address  = string<br>    username = string<br>    password = string<br>    entries  = map(map(string))<br>    # internal ACME root (local only): the OpenBao server validates Dex's<br>    # discovery URL when the OIDC method is written. Optional so a paas state<br>    # predating it still validates.<br>    discovery_ca_pem = optional(string)<br>  })</code> | No | <code>null</code> | Yes |
 | <code>opencode_api_key</code> | Provider keys for the litellm gateway. Top-level keys in the SOPS env YAML (same names as darwin.yaml) land here by variable-name match. Defaults keep environments without them plan-safe; the module rejects empty keys when enable_litellm is true. | <code>string</code> | No | <code>""</code> | Yes |
 | <code>paas_base_domain</code> | Base domain of the platform. | <code>string</code> | No | <code>"kube.test"</code> | No |
-| <code>smtp_main_password</code> | SMTP password | <code>string</code> | Yes | &mdash; | Yes |
-| <code>smtp_main_username</code> | SMTP username | <code>string</code> | Yes | &mdash; | Yes |
-| <code>smtp_relay_persistence_size</code> | Size of the Postfix relay queue PVC. | <code>string</code> | No | <code>"128Mi"</code> | No |
-| <code>smtp_relay_storage_class</code> | Kubernetes StorageClass for the Postfix relay queue PVC | <code>string</code> | No | <code>"local-path"</code> | No |
+| <code>smtp_main_password</code> | SMTP password for Supabase GoTrue (GOTRUE_SMTP_PASS) | <code>string</code> | Yes | &mdash; | Yes |
+| <code>smtp_main_username</code> | SMTP username for Supabase GoTrue (GOTRUE_SMTP_USER / admin email) | <code>string</code> | Yes | &mdash; | Yes |
 | <code>storage_class</code> | Kubernetes StorageClass for stateful application PVCs (n8n, supabase, windmill) | <code>string</code> | No | <code>"local-path"</code> | No |
 | <code>supabase</code> | Supabase configuration from SOPS secrets (github OAuth client_id/client_secret) | <code>object({<br>    github = object({<br>      client_id     = string<br>      client_secret = string<br>    })<br>  })</code> | No | [Structured value](#tf-root-apps-supabase-default) | Yes |
 | <code>supabase_buckets</code> | Storage buckets managed by the supabase-config module (REST). Keyed by bucket name. | <code>map(object({<br>    public             = optional(bool, false)<br>    file_size_limit    = optional(number)<br>    allowed_mime_types = optional(list(string))<br>  }))</code> | No | <code>{}</code> | No |
@@ -1028,11 +989,11 @@ Declared inputs: **40**.
 
 ## Generation coverage
 
-- Non-empty leaf modules: **35**.
+- Non-empty leaf modules: **34**.
 - Composition roots: **3**.
 - Empty placeholders: **2**.
-- Documented inputs: **351**.
-- Local module source edges: **32**.
+- Documented inputs: **333**.
+- Local module source edges: **31**.
 
 The generator compares source `variable` and local `module` declarations with
 `terraform-docs` before writing. It fails on missing, duplicate, or unresolved entries.
