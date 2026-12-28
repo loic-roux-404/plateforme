@@ -3,15 +3,15 @@
 Metrics live in **VictoriaMetrics**, logs in **VictoriaLogs** (VictoriaMetrics
 itself stores no logs). `vmagent` scrapes, `vlagent` collects, `vmalert`
 evaluates rules and sends them to Alertmanager. No Prometheus server, no
-Grafana, no Loki, no in-cluster web cluster UI: the databases' own UIs
-(`vmui`) are the dashboards, and ad-hoc cluster inspection runs from VS Code
-over the kubectl path.
+Grafana, no Loki, no in-cluster web cluster UI: **Perses** serves the metrics
+dashboards (with namespace/pod variable selects), VictoriaLogs keeps its own
+log UI, and ad-hoc cluster inspection runs from VS Code over the kubectl path.
 
 Everything is one module, `tf-modules-monitoring/victoria`, applied by the
 paas layer: one `victoria-metrics-k8s-stack` release (operator, vmsingle,
 vmagent, vmalert, Alertmanager, vlsingle, vlagent, node-exporter,
-kube-state-metrics) plus a second `vmalert` for LogsQL rules, because one
-vmalert instance queries one datasource.
+kube-state-metrics), a second `vmalert` for LogsQL rules (one vmalert
+instance queries one datasource), and a `perses` release for the dashboards.
 
 ## What is collected
 
@@ -39,17 +39,23 @@ until VictoriaLogs answers, so the node can come up before the stack.
 
 | UI | URL | Gate |
 |---|---|---|
-| Metrics + dashboards | `https://metrics.mesh.<paas_base_domain>/vmui` | NetBird `ops` |
+| Metrics + dashboards (Perses) | `https://metrics.mesh.<paas_base_domain>/` | NetBird `ops` |
 | Logs | `https://logs.mesh.<paas_base_domain>/select/vmui` | NetBird `ops` |
 
 Neither UI has its own login, and anyone who reaches them can also write data
 and delete series: that is why they are `ops`-only, narrower than the other
 admin surfaces. See [NetBird admin access](5-mesh-access.md).
 
-Dashboards are the JSON files in `tf-modules-monitoring/victoria/dashboards/`
-(Node, Workloads, Platform), mounted into vmsingle and served through
-`-vmui.customDashboardsPath`. Add a file there and the Dashboards tab picks it
-up on the next page load after the apply.
+Dashboards are Perses resources in
+`tf-modules-monitoring/victoria/provisioning/` (project `paas`, a default
+datasource proxying vmsingle, and the Node, Workloads, Platform dashboards).
+The ConfigMap mounts at `/etc/perses/provisioning`; Perses injects the files
+at startup and re-injects them every 10 minutes, so UI edits to these three
+dashboards are reverted — change the JSON and apply instead. Dashboards you
+create in the UI persist on a 1 Gi Longhorn volume. The Workloads dashboard
+has `Namespace` and `Pod` multi-select variables (the pod list follows the
+namespace selection); byte panels use Perses' `bytes` unit, which scales to
+KB/MB/GB automatically.
 
 ## Alerts
 
@@ -79,17 +85,27 @@ Two ways to get the webhook URL:
    - [Discord Developer Portal](https://discord.com/developers/applications)
      → New Application → Bot → Reset Token → copy the bot token (raw, no
      `Bot ` prefix).
-   - Invite the bot to the server with Manage Channels + Manage Webhooks
-     (permissions integer `536870928`). The application's **Installation**
-     page (`https://discord.com/developers/applications/<application_id>/installation`)
+   - Invite the bot to the server. The `permissions` integer in the invite
+     link is what lands on the bot's managed role — a link without it (or
+     with the wrong bits) leaves the bot unable to create channels, and the
+     paas apply fails with `HTTP 403 Forbidden, "Missing Permissions", code
+     50013`. The minimum is Manage Channels + Manage Webhooks (`536870928`);
+     this platform's bot (`observability`) was invited with Administrator
+     (`8`) instead, which also works but gives a leaked token full control
+     of the server. The application's **Installation** page
+     (`https://discord.com/developers/applications/<application_id>/installation`)
      shows the install link; the direct OAuth2 URL is:
 
      ```
-     https://discord.com/oauth2/authorize?client_id=<application_id>&scope=bot&permissions=536870928
+     https://discord.com/oauth2/authorize?client_id=<application_id>&scope=bot&permissions=8
      ```
 
      `<application_id>` is on the application's General Information page.
-     Open the URL, pick the target server, authorize.
+     Open the URL, pick the target server, authorize. Re-inviting the same
+     bot with corrected permissions updates its role — no need to kick it
+     first. Granting permissions to a same-named manual role does NOT work:
+     only the bot's managed role (the one created at invite, tagged with the
+     bot id) counts.
    - Put `discord_bot_token` and `discord_server_id` in the SOPS env YAML
      (both flow into the paas unit by variable-name match; never hardcode
      `discord_server_id = ""` in env.hcl — the explicit merge map would
