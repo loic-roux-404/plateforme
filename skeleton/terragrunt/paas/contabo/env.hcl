@@ -9,6 +9,11 @@ locals {
     object_storage               = try(local.dependencies.dependency.network.outputs.object_storage, {})
     # NetBird-Only admin access (reverse proxy). The PAT comes from the env YAML.
     enable_mesh = true
+    # CD lives in THIS wrapper repo (.github/workflows/terraform-apply.yml):
+    # Terraform publishes the CI secrets (NETBIRD_SETUP_KEY, S3 keys, KUBE_CA,
+    # Dex client) here. Without this the setup key is a stale hand-set copy.
+    netbird_ci_extra_secret_owner = "org-404"
+    netbird_ci_extra_secret_repos = ["secrets"]
     # The local paas state already owns group "ops" in the SAME NetBird Cloud
     # account — two states must never own one group (destroy in either would
     # delete it for both). Prod gets its own group.

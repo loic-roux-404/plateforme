@@ -15,7 +15,8 @@ nix run github:loic-roux-404/plateforme#paas -- init .
 ```
 
 `paas init` installs the packaged `skeleton/` template: the terragrunt
-**structure** (terragrunt.hcl, dependencies.hcl, root.hcl) is refreshed on
+**structure** (terragrunt.hcl, dependencies.hcl, root.hcl) and the CD
+workflows (`.github/workflows/terraform-apply.yml`) are refreshed on
 every run; `env.hcl` is operator data — installed only when absent, drift
 reported but never clobbered; everything else (flake.nix, Makefile,
 .sops.yaml, skeletons) only when absent. Any legacy `./paas` script copy is
@@ -53,7 +54,7 @@ tree. Terraform fetches the modules itself — no local clone step.
 
 `make update` bumps the pin **and then syncs the golden-source templates**
 (`make sync`): it runs `nix run github:loic-roux-404/plateforme/<new rev>#paas -- init`
-against the wrapper, so the terragrunt structure always matches the pin. Existing `env.hcl` files are preserved
+against the wrapper, so the terragrunt structure and CD workflows always match the pin. Existing `env.hcl` files are preserved
 (drift is printed for a hand merge); state is never touched. With
 `PLATFORM_DIR` set, `make sync` uses that checkout's `skeleton/` working tree
 instead. Bump only after a green `make bootstrap` + `paas reset`. `path:`

@@ -352,6 +352,14 @@ cmd_init() {
     mkdir -p "$(dirname "$dest/terragrunt/$f")"
     cp "$ROOT/terragrunt/$f" "$dest/terragrunt/$f"
   done < <(cd "$ROOT/terragrunt" && find . -type f | sed 's|^\./||')
+  # CD workflows are golden source too (skeleton/.github): always refresh,
+  # like the terragrunt structure. The wrapper repo hosts terraform-apply.yml.
+  if [[ -d $ROOT/.github ]]; then
+    while IFS= read -r f; do
+      mkdir -p "$(dirname "$dest/.github/$f")"
+      cp "$ROOT/.github/$f" "$dest/.github/$f"
+    done < <(cd "$ROOT/.github" && find . -type f | sed 's|^\./||')
+  fi
   # first init: bring the rest of the wrapper template; NEVER overwrite files
   # that already exist (live wrapper values stay untouched)
   local f

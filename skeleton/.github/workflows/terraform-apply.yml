@@ -1,22 +1,22 @@
 # Applies ALL contabo layers (dependency order via terragrunt --all) against
-# the wrapper's LOCKED plateforme pin — the same ref the operator applies —
+# this wrapper's LOCKED plateforme pin — the same ref the operator applies —
 # so CI/CD converges on the state in the Contabo S3 bucket plateforme-tfstate.
-# State backend: skeleton/terragrunt/root.hcl; runbook: docs/12-state-cd.md.
+# State backend: terragrunt/root.hcl; runbook: plateforme docs/12-state-cd.md.
+# Golden source: plateforme skeleton/.github/workflows/terraform-apply.yml
+# (synced by `paas init` / `make update` — edit there, not here).
 #
-# Required repo secrets (see docs/12-state-cd.md):
-#   WRAPPER_REPO_TOKEN  read access to org-404/secrets (fine-grained PAT,
-#                       contents:read, preferred over a full-scope token)
-#   SOPS_AGE_KEY        age key that opens the wrapper prod.yaml (dedicated CI
-#                       recipient recommended over the operator key)
-#   S3_ACCESS_KEY       Contabo S3 credentials — same values as cms-hugo's
-#   S3_SECRET_KEY       (object_storage in the wrapper prod.yaml)
+# Required repo secrets on THIS repo (see plateforme docs/12-state-cd.md):
+#   SOPS_AGE_KEY        age key that opens prod.yaml (dedicated CI recipient
+#                       recommended over the operator key)
+#   S3_ACCESS_KEY       Contabo S3 credentials (object_storage in prod.yaml);
+#   S3_SECRET_KEY       the generated backend.tf embeds the same values
 #   DEPLOY_SSH_PRIVATE_KEY  SSH key the node trusts (operator ~/.ssh/id_ed25519
 #                       for now): network deploy SSH + age derivation, cloud pubkey
 #   NETBIRD_SETUP_KEY   ephemeral CI NetBird setup key: runner joins the mesh for
-#                       the paas/apps REST calls. Published by Terraform to this
-#                       repo when it is listed in netbird_ci_extra_secret_repos;
-#                       refreshed on every paas apply. If it expires CI cannot
-#                       renew it itself — see docs/12-state-cd.md.
+#                       the paas/apps REST calls. Published by Terraform when this
+#                       repo is listed in netbird_ci_extra_secret_repos (owner
+#                       empty = the org); refreshed on every paas apply. If it
+#                       expires CI cannot renew it itself — see docs/12-state-cd.md.
 #
 # cloud/state is operator-only: its state stays local by design (it creates
 # the bucket); the default filter never touches it or the local env. The
@@ -50,10 +50,6 @@ jobs:
     steps:
       - name: Checkout wrapper (units + SOPS secrets)
         uses: actions/checkout@v6
-        with:
-          repository: org-404/secrets
-          token: ${{ secrets.WRAPPER_REPO_TOKEN }}
-          path: wrapper
 
       - uses: DeterminateSystems/nix-installer-action@main
         with:
@@ -74,7 +70,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ~/.terraform.d/plugin-cache
-          key: tf-plugins-${{ runner.os }}-${{ hashFiles('wrapper/flake.lock') }}
+          key: tf-plugins-${{ runner.os }}-${{ hashFiles('flake.lock') }}
           restore-keys: tf-plugins-${{ runner.os }}-
 
       # The network layer deploys the node over SSH (nixos-rebuild --build-host/
@@ -110,7 +106,6 @@ jobs:
           FILTER: ${{ inputs.layers }}
         run: |
           mkdir -p ~/.terraform.d/plugin-cache
-          cd wrapper
           # Same pin contract as ./paas export_pin (no PLATFORM_DIR in CI):
           # modules + nix_flake input resolve to the wrapper's locked rev.
           REV="$(jq -r .nodes.plateforme.locked.rev flake.lock)"

@@ -83,10 +83,17 @@ delete the local backup copies until the S3 state has proven itself.
 
 ## CI/CD: `terraform-apply.yml`
 
-`.github/workflows/terraform-apply.yml` (manual dispatch) checks out the
-private wrapper repo, installs terraform/terragrunt/sops with
-`nix profile install`, and applies **all** contabo layers in dependency order
-with one command:
+The workflow lives in the **wrapper repo** (`org-404/secrets`,
+`.github/workflows/terraform-apply.yml`) — CD is triggered from the repo that
+owns the pin and the secrets, never from plateforme. Its golden source is
+`skeleton/.github/workflows/terraform-apply.yml` in plateforme; `paas init` /
+wrapper `make update` sync it like the terragrunt structure. Edit the golden
+source, then ship (commit plateforme, bump the wrapper lock, push the wrapper).
+
+Manual dispatch (`gh workflow run terraform-apply.yml --repo org-404/secrets`)
+checks out the wrapper itself with the default `GITHUB_TOKEN` (no cross-repo
+token), installs terraform/terragrunt/sops with `nix profile install`, and
+applies **all** contabo layers in dependency order with one command:
 
 ```sh
 terragrunt --non-interactive run --all --filter '*/contabo' --filter '!./t3/**' --working-dir terragrunt \
@@ -126,27 +133,30 @@ bootstrap), per the distribution contract.
 
 ### Repository secrets
 
-Two kinds, on `loic-roux-404/plateforme`:
+Two kinds, on the wrapper repo `org-404/secrets`:
 
 **Published by Terraform.** `NETBIRD_SETUP_KEY`, `S3_ACCESS_KEY`,
 `S3_SECRET_KEY`, `KUBE_CA` and the Dex client go to every repo in the
 `org-404` organization *and* to the repos in `netbird_ci_extra_secret_repos`
-(bare names) under `netbird_ci_extra_secret_owner`. List this repo there: it
-is user-owned, outside the org, and the github provider takes the owner from
-its configuration, so it is addressed through an aliased provider. Without
-that, its `NETBIRD_SETUP_KEY` is a hand-set copy that goes stale on every
-rotation. Each paas apply refreshes them.
+(bare names) under `netbird_ci_extra_secret_owner`. The wrapper repo is in
+`ignored_repos` (it gets no app bucket / CI namespace), so list it there:
+`netbird_ci_extra_secret_owner = "org-404"` +
+`netbird_ci_extra_secret_repos = ["secrets"]` — the skeleton
+`paas/contabo/env.hcl` template ships this. Without it, the wrapper's `NETBIRD_SETUP_KEY` is a hand-set copy
+that goes stale on every rotation. Each paas apply refreshes them.
 
 **Manual, one-time** — not Terraform-managed inputs, and they do not rotate:
 
 ```sh
-gh secret set SOPS_AGE_KEY --repo loic-roux-404/plateforme    # age key that opens prod.yaml
-gh secret set WRAPPER_REPO_TOKEN --repo loic-roux-404/plateforme  # fine-grained PAT, contents:read on org-404/secrets
+gh secret set SOPS_AGE_KEY --repo org-404/secrets    # age key that opens prod.yaml
 # Node deploy: the network layer SSHes to the node (nixos-rebuild) and derives the
 # age recipient from the same key; the cloud layer reads the pubkey. Use the key the
 # node already trusts (operator key for now; a dedicated CI key is the later goal).
-gh secret set DEPLOY_SSH_PRIVATE_KEY --repo loic-roux-404/plateforme < ~/.ssh/id_ed25519
+gh secret set DEPLOY_SSH_PRIVATE_KEY --repo org-404/secrets < ~/.ssh/id_ed25519
 ```
+
+No `WRAPPER_REPO_TOKEN` anymore: the workflow checks out its own repo with the
+default `GITHUB_TOKEN`.
 
 **If the CI NetBird key expires.** A run fails at "Join NetBird mesh" with
 `couldn't add peer: setup key is invalid`, and CI cannot fix it itself: the
@@ -161,7 +171,7 @@ no cluster or mesh, only the NetBird API and the S3 backend:
   -target=module.netbird.netbird_setup_key.ci)
 # then the next paas apply publishes it; without netbird_ci_extra_secret_repos:
 (cd secrets && nix run github:loic-roux-404/plateforme#paas -- tg paas/contabo output -raw netbird_ci_setup_key) \
-  | gh secret set NETBIRD_SETUP_KEY --repo loic-roux-404/plateforme
+  | gh secret set NETBIRD_SETUP_KEY --repo org-404/secrets
 ```
 
 Keep `-refresh` on: `time_rotating` only notices a rotation is due during

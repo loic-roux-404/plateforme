@@ -101,7 +101,8 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 │   ├── tf-root-paas/         # PaaS layer composition
 │   └── tf-root-apps/         # Apps layer composition
 ├── skeleton/                  # GOLDEN SOURCE of the private wrapper repo:
-│                              #   `paas` flake-app source + terragrunt/ unit templates
+│                              #   `paas` flake-app source + .github/workflows (CD)
+│                              #   + terragrunt/ unit templates
 │                              #   (cloud/network/paas/apps × local/contabo, t3/contabo).
 │                              #   `paas init` installs it; wrapper `make
 │                              #   update` re-syncs it from the locked pin
@@ -303,7 +304,7 @@ Full recipes (diagnosis commands, reload table, plugin-shadowing incident): trai
 ### Terraform / Terragrunt
 
 - **4-layer architecture**: cloud → network → paas → apps
-- **State backends**: prod (contabo) units use the Contabo S3 bucket `plateforme-tfstate` (key `<env>/<path>/terraform.tfstate`), bootstrapped by the local-backend `cloud/state` unit; local-env units stay on the local backend (wrapper `terragrunt/.terragrunt/<env>/<path>/terraform.tfstate`). CI applies all prod layers via `.github/workflows/terraform-apply.yml` (`terragrunt run --all --filter '*/contabo' --filter '!./t3/**'` — the desktop-only `t3/contabo` unit is pinned out; apply it from the desktop with `paas t3 apply contabo`) against the wrapper locked pin — runbook + required repo secrets in `docs/12-state-cd.md`
+- **State backends**: prod (contabo) units use the Contabo S3 bucket `plateforme-tfstate` (key `<env>/<path>/terraform.tfstate`), bootstrapped by the local-backend `cloud/state` unit; local-env units stay on the local backend (wrapper `terragrunt/.terragrunt/<env>/<path>/terraform.tfstate`). CI applies all prod layers from the **wrapper repo** (`org-404/secrets` `.github/workflows/terraform-apply.yml`, golden source `skeleton/.github/workflows/`; `terragrunt run --all --filter '*/contabo' --filter '!./t3/**'` — the desktop-only `t3/contabo` unit is pinned out; apply it from the desktop with `paas t3 apply contabo`) against the wrapper locked pin — runbook + required repo secrets in `docs/12-state-cd.md`
 - **SOPS integration**: `sops_decrypt_file()` in `env.hcl` injects secrets as Terraform variables
 - **Module composition**: `tf-root-*` modules compose `tf-modules-*` into deployable stacks
 - **Helm releases**: Kubernetes apps deployed via `helm_release` with `atomic = true` and `take_ownership = true`
