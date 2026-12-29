@@ -68,8 +68,26 @@ The chart's default Kubernetes and node rules (synced by the chart's sync-job)
 plus, in the module: unhealthy Longhorn volume, certificate expiring within 14
 days, kernel OOM kill, and `panic:` in pod logs (LogsQL, second vmalert).
 
-Alertmanager posts to Discord when `monitoring_discord_webhook_url` is set;
-without it, alerts go to the `blackhole` receiver. The URL itself is the
+**Severity policy: only `critical` pages Discord.** Everything else
+(`warning`, `info`, and the label-less `Watchdog`/`InfoInhibitor`) falls
+through to the `blackhole` receiver and stays visible in the Alertmanager /
+Perses UI only. The chart labels transient churn (pod restarts, rollout
+mismatches, scrape gaps) `warning`; those used to spam the channel on every
+apply. The module's own rules follow the same scheme: unhealthy Longhorn
+volume and broken certificate renewal are `critical` (data at risk on the
+single node; public TLS dies if renewal stays broken), kernel OOM kill and
+pod-log `panic:` stay `warning`.
+
+Alert Source links follow the operator route to the UI: with the mesh on,
+both vmalerts set `external.url` to `https://metrics.mesh.<paas_base_domain>`
+and `external.alert.source` to a deep-link into the Perses explore page (project `paas`,
+the alert's expression preloaded — Prometheus explorer for metrics rules,
+Log Explorer for LogsQL). Without the mesh the default in-cluster pod link
+is kept.
+
+Alertmanager posts critical alerts to Discord when
+`monitoring_discord_webhook_url` is set; without it, everything goes to the
+`blackhole` receiver. The URL itself is the
 credential (anyone holding it can post to the channel): keep it in the SOPS
 env YAML, never in plaintext config or outputs. The key flows into the paas
 unit by variable-name match through the `secret_vars` merge in `env.hcl`:

@@ -66,6 +66,29 @@ paas tg apps/local output -json n8n_encryption_key   # needed to restore importe
 - **Windmill**: default superadmin `admin@windmill.dev` / `changeme` — replace
   it on first login.
 
+### OpenBao credential view
+
+OpenBao is the in-cluster credential authority for the paas and apps layers.
+The server runs in the paas layer (`tf-modules-k8s/openbao`, Helm); the apps
+layer's `openbao-config` module fills the credential view from layer outputs,
+so a wiped volume is restored by re-applying the apps layer. SOPS remains the
+bootstrap secret source (provider tokens, DNS, NetBird); service credentials
+live in OpenBao KV entries.
+
+- **Write-once entries**: `tf-modules-k8s/openbao-credentials` seeds existing
+  values and generates new ones with OpenBao's own entropy
+  (`sys/tools/random`), writes each entry once, then `ignore_changes` keeps
+  Terraform out. A value rotated in the UI survives every later apply;
+  consumers read the live entry through a data source, so rotation propagates
+  on the next apply of the consuming layer. Adding a field to an existing
+  entry needs a targeted replace of that entry (or a UI edit).
+- **UI**: `https://openbao.mesh.<paas_base_domain>/` — NetBird `ops`/`ci`
+  gate, GitHub login through Dex. The ops policy is read-only (values masked,
+  copy button); writes need the bootstrap userpass admin.
+- **Server off while entries are in state**: `state rm module.openbao_config[0]`
+  first — the vault provider cannot authenticate to a server that no longer
+  exists (see [5. Mesh access](5-mesh-access.md)).
+
 ### Metrics
 
 n8n exposes `/metrics` on 5678 (`N8N_METRICS`,

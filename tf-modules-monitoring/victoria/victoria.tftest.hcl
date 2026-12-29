@@ -73,8 +73,9 @@ run "stack_defaults" {
   }
 
   assert {
-    condition     = (yamldecode(helm_release.victoria.values[0]).alertmanager.config.route.receiver == "blackhole")
-    error_message = "Without a Discord webhook URL nothing is delivered."
+    condition = (yamldecode(helm_release.victoria.values[0]).alertmanager.config.route.receiver == "blackhole" &&
+    length(yamldecode(helm_release.victoria.values[0]).alertmanager.config.route.routes) == 0)
+    error_message = "Without a Discord webhook URL nothing is delivered, at any severity."
   }
 
   assert {
@@ -83,9 +84,14 @@ run "stack_defaults" {
   }
 
   assert {
-    condition = (yamldecode(helm_release.victoria.values[0]).alertmanager.config.route.routes[0].receiver == "blackhole" &&
-    yamldecode(helm_release.victoria.values[0]).alertmanager.config.route.routes[0].matchers[0] == "alertname=\"Watchdog\"")
-    error_message = "Watchdog (always-firing dead-man's switch) is muted, not posted to Discord."
+    condition = ([
+      for g in yamldecode(helm_release.victoria.values[0]).extraRules.longhorn.groups : g.rules[0].labels.severity
+      ][0] == "critical" && [
+      for g in yamldecode(helm_release.victoria.values[0]).extraRules.platform.groups : g.rules[0].labels.severity
+      ][0] == "critical" && [
+      for g in yamldecode(helm_release.victoria.values[0]).extraRules.platform.groups : g.rules[1].labels.severity
+    ][0] == "warning")
+    error_message = "Platform severities: unhealthy Longhorn volume and broken cert renewal page (critical); kernel OOM stays warning (UI only)."
   }
 }
 
@@ -97,10 +103,12 @@ run "discord_webhook_routes_alerts" {
   }
 
   assert {
-    condition = (yamldecode(helm_release.victoria.values[0]).alertmanager.config.route.receiver == "discord" &&
+    condition = (yamldecode(helm_release.victoria.values[0]).alertmanager.config.route.receiver == "blackhole" &&
+      yamldecode(helm_release.victoria.values[0]).alertmanager.config.route.routes[0].receiver == "discord" &&
+      yamldecode(helm_release.victoria.values[0]).alertmanager.config.route.routes[0].matchers[0] == "severity=\"critical\"" &&
       yamldecode(helm_release.victoria.values[0]).alertmanager.config.receivers[1].discord_configs[0].webhook_url == "https://discord.com/api/webhooks/123/test-token" &&
     yamldecode(helm_release.victoria.values[0]).alertmanager.config.receivers[1].discord_configs[0].send_resolved == true)
-    error_message = "The webhook URL switches the route to the discord receiver, resolved alerts included."
+    error_message = "Only critical alerts route to Discord (resolved included); warning/info and Watchdog fall through to blackhole."
   }
 }
 
@@ -161,6 +169,42 @@ run "logs_vmalert" {
     condition = (yamldecode(helm_release.logs_alert.values[0]).server.config.alerts.groups[0].type == "vlogs" &&
     yamldecode(helm_release.logs_alert.values[0]).alertmanager.enabled == false)
     error_message = "LogsQL group type, and no second Alertmanager."
+  }
+}
+
+# Alert Source links: the default is vmalert's own pod hostname, unreachable
+# outside the cluster. With the mesh UI URL set, both vmalerts must deep-link
+# the Perses explore page (project paas) with the alert expr as a template.
+run "alert_source_links" {
+  command = plan
+
+  variables {
+    alert_source_base_url = "https://metrics.mesh.example.com"
+  }
+
+  assert {
+    condition = (yamldecode(helm_release.victoria.values[0]).vmalert.spec.extraArgs["external.url"] == "https://metrics.mesh.example.com" &&
+      strcontains(yamldecode(helm_release.victoria.values[0]).vmalert.spec.extraArgs["external.alert.source"], "explore?project=paas&explorer=Prometheus-PrometheusExplorer&data=") &&
+      strcontains(yamldecode(helm_release.victoria.values[0]).vmalert.spec.extraArgs["external.alert.source"], "PrometheusTimeSeriesQuery") &&
+    strcontains(yamldecode(helm_release.victoria.values[0]).vmalert.spec.extraArgs["external.alert.source"], "(.Expr | jsonEscape) | queryEscape"))
+    error_message = "Metrics alerts link to the Perses Prometheus explorer with the alert expr JSON-quoted and URL-escaped."
+  }
+
+  assert {
+    condition = (yamldecode(helm_release.logs_alert.values[0]).server.extraArgs["external.url"] == "https://metrics.mesh.example.com" &&
+      strcontains(yamldecode(helm_release.logs_alert.values[0]).server.extraArgs["external.alert.source"], "explore?project=paas&explorer=LogExplorer-LogExplorer&data=") &&
+    strcontains(yamldecode(helm_release.logs_alert.values[0]).server.extraArgs["external.alert.source"], "VictoriaLogsLogQuery"))
+    error_message = "LogsQL alerts link to the Perses log explorer with the LogsQL expr."
+  }
+}
+
+run "alert_source_default_keeps_pod_link" {
+  command = plan
+
+  assert {
+    condition = (length(yamldecode(helm_release.victoria.values[0]).vmalert.spec.extraArgs) == 0 &&
+    length(yamldecode(helm_release.logs_alert.values[0]).server.extraArgs) == 0)
+    error_message = "Without a reachable UI URL no external.url is set: vmalert keeps its default Source link."
   }
 }
 

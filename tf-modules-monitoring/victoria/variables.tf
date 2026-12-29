@@ -63,6 +63,12 @@ variable "dex_namespace" {
   default     = "dex"
 }
 
+variable "alert_source_base_url" {
+  description = "Operator-reachable base URL of the Perses UI (https://metrics.mesh.<domain>). When set, alert Source links open the Perses explore page with the alert's expression instead of the in-cluster vmalert pod. Null keeps vmalert's default pod-hostname link."
+  type        = string
+  default     = null
+}
+
 variable "alert_discord_webhook_url" {
   description = "Discord webhook URL for the Alertmanager discord receiver. Null keeps the blackhole receiver (nothing delivered). The URL itself is the credential: sensitive, never print."
   type        = string

@@ -133,7 +133,8 @@ resource "helm_release" "windmill" {
             name     = "native"
             replicas = 1
             resources = {
-              limits = { memory = "256Mi" }
+              # native mode forces NUM_WORKERS=8: 256Mi left no headroom
+              limits = { memory = "512Mi" }
             }
           }
         ]

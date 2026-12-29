@@ -182,6 +182,9 @@ module "monitoring" {
 
   dex_namespace             = var.dex_namespace
   alert_discord_webhook_url = try(module.discord[0].webhook_url, var.monitoring_discord_webhook_url)
+  # Alert Source links follow the only operator route to Perses: the mesh
+  # reverse proxy. Without the mesh there is no reachable UI, keep the default.
+  alert_source_base_url = var.enable_mesh ? "https://metrics.mesh.${var.paas_base_domain}" : null
 }
 
 module "contabo_s3_longhorn" {

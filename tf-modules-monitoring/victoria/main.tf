@@ -164,8 +164,9 @@ locals {
           alert = "LonghornVolumeNotHealthy"
           expr  = "longhorn_volume_robustness{state=~\"degraded|faulted\"} == 1"
           "for" = "5m"
+          # Single node: a degraded/faulted volume puts data at risk — page.
           labels = {
-            severity = "warning"
+            severity = "critical"
           }
           annotations = {
             summary = "Longhorn volume {{ $labels.volume }} is {{ $labels.state }}"
@@ -178,10 +179,12 @@ locals {
         name = "platform"
         rules = [
           {
-            alert  = "CertificateExpiringSoon"
-            expr   = "certmanager_certificate_expiration_timestamp_seconds - time() < 14 * 24 * 3600"
-            "for"  = "1h"
-            labels = { severity = "warning" }
+            alert = "CertificateExpiringSoon"
+            expr  = "certmanager_certificate_expiration_timestamp_seconds - time() < 14 * 24 * 3600"
+            "for" = "1h"
+            # cert-manager auto-renews; firing for 1h means renewal is broken
+            # and public TLS dies in under 14 days — page, don't bury.
+            labels = { severity = "critical" }
             annotations = {
               summary = "Certificate {{ $labels.namespace }}/{{ $labels.name }} expires in under 14 days"
             }
@@ -199,23 +202,40 @@ locals {
     }
   }
 
+  # Alert Source links: vmalert's default points at its own pod hostname, which
+  # only resolves in-cluster. With alert_source_base_url set, both vmalerts
+  # deep-link the Perses explore page (project paas, expr preloaded) instead.
+  # jsonEscape quotes the expr as a JSON string, queryEscape URL-encodes the
+  # whole data blob; explorer keys are <plugin module>-<Explore plugin name>.
+  perses_metric_source = chomp(<<-TPL
+    explore?project=paas&explorer=Prometheus-PrometheusExplorer&data={{ printf `{"tab":"graph","queries":[{"kind":"TimeSeriesQuery","spec":{"plugin":{"kind":"PrometheusTimeSeriesQuery","spec":{"query":%s,"datasource":{"kind":"PrometheusDatasource","name":"victoriametrics"}}}}}}]}` (.Expr | jsonEscape) | queryEscape }}
+  TPL
+  )
+  perses_logs_source = chomp(<<-TPL
+    explore?project=paas&explorer=LogExplorer-LogExplorer&data={{ printf `{"queries":[{"kind":"LogQuery","spec":{"plugin":{"kind":"VictoriaLogsLogQuery","spec":{"query":%s,"datasource":{"kind":"VictoriaLogsDatasource","name":"victorialogs"}}}}}]}` (.Expr | jsonEscape) | queryEscape }}
+  TPL
+  )
+
   # Discord needs nothing from the apps layer: the webhook URL comes from the
   # paas layer. Without it, alerts go to blackhole. The discord receiver is
   # appended with a for-expression, not a ternary: the two receiver shapes do
   # not unify into one tuple type.
+  # Severity policy: only critical pages Discord. warning/info (and the
+  # label-less Watchdog/InfoInhibitor) fall through to blackhole and stay
+  # visible in the Alertmanager/Perses UI only — chart default rules label
+  # transient churn (pod restarts, rollout mismatches, scrape gaps) warning,
+  # and those used to spam the channel on every apply.
   alertmanager_config = {
     route = {
-      receiver        = var.alert_discord_webhook_url == null ? "blackhole" : "discord"
+      receiver        = "blackhole"
       group_by        = ["alertname"]
       group_wait      = "30s"
       group_interval  = "5m"
       repeat_interval = "12h"
-      # Watchdog is the always-firing dead-man's switch, not an incident:
-      # mute it so Discord only carries actionable alerts.
-      routes = [{
-        receiver = "blackhole"
-        matchers = ["alertname=\"Watchdog\""]
-      }]
+      routes = [for u in [var.alert_discord_webhook_url] : {
+        receiver = "discord"
+        matchers = ["severity=\"critical\""]
+      } if u != null]
     }
     receivers = concat(
       [{ name = "blackhole" }],
@@ -266,7 +286,9 @@ locals {
 
     vmagent = {
       spec = {
-        scrapeInterval = "30s"
+        # 2m, not 30s: single-node CPU budget (operator choice 2026-12-28);
+        # halves vmagent/vmsingle ingest and the apiserver/kubelet scrape load
+        scrapeInterval = "2m"
         resources = {
           requests = { cpu = "50m", memory = "128Mi" }
           limits   = { memory = "256Mi" }
@@ -277,6 +299,10 @@ locals {
     vmalert = {
       spec = {
         evaluationInterval = "30s"
+        extraArgs = var.alert_source_base_url == null ? {} : {
+          "external.url"          = var.alert_source_base_url
+          "external.alert.source" = local.perses_metric_source
+        }
         resources = {
           requests = { cpu = "25m", memory = "64Mi" }
           limits   = { memory = "128Mi" }
@@ -374,6 +400,10 @@ locals {
       remoteWrite = { url = local.metrics_url }
       remoteRead  = { url = local.metrics_url }
       notifier    = { url = "http://${local.alertmanager_service}.${var.namespace}.svc:9093" }
+      extraArgs = var.alert_source_base_url == null ? {} : {
+        "external.url"          = var.alert_source_base_url
+        "external.alert.source" = local.perses_logs_source
+      }
       resources = {
         requests = { cpu = "25m", memory = "64Mi" }
         limits   = { memory = "128Mi" }

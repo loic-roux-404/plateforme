@@ -24,11 +24,9 @@ output "alertmanager_service" {
 }
 
 output "alert_receiver" {
-  description = "Active Alertmanager route receiver: discord when a webhook URL is set, blackhole otherwise"
-  value       = local.alertmanager_config.route.receiver
-  # the config local carries the sensitive webhook URL; Terraform taints the
-  # whole expression, the receiver name itself is not secret
-  sensitive = true
+  description = "Receiver for critical alerts: discord when a webhook URL is set, blackhole otherwise. Lower severities always fall through to blackhole (UI only)."
+  value       = var.alert_discord_webhook_url == null ? "blackhole" : "discord"
+  sensitive   = true
 }
 
 output "logs_cluster_ip" {
