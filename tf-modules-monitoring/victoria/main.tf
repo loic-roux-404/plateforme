@@ -207,8 +207,15 @@ locals {
   # deep-link the Perses explore page (project paas, expr preloaded) instead.
   # jsonEscape quotes the expr as a JSON string, queryEscape URL-encodes the
   # whole data blob; explorer keys are <plugin module>-<Explore plugin name>.
+  #
+  # The k8s-stack chart runs `tpl (toYaml $spec)` over the VMAlert spec, so the
+  # vmalert template's outer {{ }} must be escaped as {{ "{{" }} / {{ "}}" }}
+  # to survive Helm as literal text (the chart's own Grafana source does this).
+  # The JSON's inner }} stay raw — they are plain text to tpl. perses_logs_source
+  # below is NOT escaped: the victoria-metrics-alert chart passes extraArgs as
+  # CLI flags without tpl.
   perses_metric_source = chomp(<<-TPL
-    explore?project=paas&explorer=Prometheus-PrometheusExplorer&data={{ printf `{"tab":"graph","queries":[{"kind":"TimeSeriesQuery","spec":{"plugin":{"kind":"PrometheusTimeSeriesQuery","spec":{"query":%s,"datasource":{"kind":"PrometheusDatasource","name":"victoriametrics"}}}}}}]}` (.Expr | jsonEscape) | queryEscape }}
+    explore?project=paas&explorer=Prometheus-PrometheusExplorer&data={{ "{{" }} printf `{"tab":"graph","queries":[{"kind":"TimeSeriesQuery","spec":{"plugin":{"kind":"PrometheusTimeSeriesQuery","spec":{"query":%s,"datasource":{"kind":"PrometheusDatasource","name":"victoriametrics"}}}}}}]}` (.Expr | jsonEscape) | queryEscape {{ "}}" }}
   TPL
   )
   perses_logs_source = chomp(<<-TPL

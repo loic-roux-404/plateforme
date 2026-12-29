@@ -101,11 +101,12 @@ jobs:
           SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
           AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_KEY }}
-          TF_PLUGIN_CACHE_DIR: ~/.terraform.d/plugin-cache
           # Via env, not inline ${{ }}: the input is operator-supplied text.
           FILTER: ${{ inputs.layers }}
         run: |
           mkdir -p ~/.terraform.d/plugin-cache
+          # Terraform does not expand ~ in TF_PLUGIN_CACHE_DIR; export via shell.
+          export TF_PLUGIN_CACHE_DIR="$HOME/.terraform.d/plugin-cache"
           # Same pin contract as ./paas export_pin (no PLATFORM_DIR in CI):
           # modules + nix_flake input resolve to the wrapper's locked rev.
           REV="$(jq -r .nodes.plateforme.locked.rev flake.lock)"

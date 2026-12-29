@@ -186,15 +186,17 @@ run "alert_source_links" {
     condition = (yamldecode(helm_release.victoria.values[0]).vmalert.spec.extraArgs["external.url"] == "https://metrics.mesh.example.com" &&
       strcontains(yamldecode(helm_release.victoria.values[0]).vmalert.spec.extraArgs["external.alert.source"], "explore?project=paas&explorer=Prometheus-PrometheusExplorer&data=") &&
       strcontains(yamldecode(helm_release.victoria.values[0]).vmalert.spec.extraArgs["external.alert.source"], "PrometheusTimeSeriesQuery") &&
-    strcontains(yamldecode(helm_release.victoria.values[0]).vmalert.spec.extraArgs["external.alert.source"], "(.Expr | jsonEscape) | queryEscape"))
-    error_message = "Metrics alerts link to the Perses Prometheus explorer with the alert expr JSON-quoted and URL-escaped."
+    strcontains(yamldecode(helm_release.victoria.values[0]).vmalert.spec.extraArgs["external.alert.source"], "(.Expr | jsonEscape) | queryEscape") &&
+    strcontains(yamldecode(helm_release.victoria.values[0]).vmalert.spec.extraArgs["external.alert.source"], "{{ \"{{\" }}"))
+    error_message = "Metrics alerts link to the Perses Prometheus explorer, expr JSON-quoted/URL-escaped, with the vmalert {{ }} escaped for the stack chart's tpl."
   }
 
   assert {
     condition = (yamldecode(helm_release.logs_alert.values[0]).server.extraArgs["external.url"] == "https://metrics.mesh.example.com" &&
       strcontains(yamldecode(helm_release.logs_alert.values[0]).server.extraArgs["external.alert.source"], "explore?project=paas&explorer=LogExplorer-LogExplorer&data=") &&
-    strcontains(yamldecode(helm_release.logs_alert.values[0]).server.extraArgs["external.alert.source"], "VictoriaLogsLogQuery"))
-    error_message = "LogsQL alerts link to the Perses log explorer with the LogsQL expr."
+      strcontains(yamldecode(helm_release.logs_alert.values[0]).server.extraArgs["external.alert.source"], "VictoriaLogsLogQuery") &&
+    strcontains(yamldecode(helm_release.logs_alert.values[0]).server.extraArgs["external.alert.source"], "{{ printf"))
+    error_message = "LogsQL alerts link to the Perses log explorer; the alert chart passes flags raw, so the vmalert {{ }} stays unescaped."
   }
 }
 
