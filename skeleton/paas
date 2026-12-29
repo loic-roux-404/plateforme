@@ -350,14 +350,15 @@ cmd_init() {
       continue
     fi
     mkdir -p "$(dirname "$dest/terragrunt/$f")"
-    cp "$ROOT/terragrunt/$f" "$dest/terragrunt/$f"
+    # -f unlinks a read-only dest (nix-store copies land 0444); u+w keeps it editable.
+    cp -f "$ROOT/terragrunt/$f" "$dest/terragrunt/$f" && chmod u+w "$dest/terragrunt/$f"
   done < <(cd "$ROOT/terragrunt" && find . -type f | sed 's|^\./||')
   # CD workflows are golden source too (skeleton/.github): always refresh,
   # like the terragrunt structure. The wrapper repo hosts terraform-apply.yml.
   if [[ -d $ROOT/.github ]]; then
     while IFS= read -r f; do
       mkdir -p "$(dirname "$dest/.github/$f")"
-      cp "$ROOT/.github/$f" "$dest/.github/$f"
+      cp -f "$ROOT/.github/$f" "$dest/.github/$f" && chmod u+w "$dest/.github/$f"
     done < <(cd "$ROOT/.github" && find . -type f | sed 's|^\./||')
   fi
   # first init: bring the rest of the wrapper template; NEVER overwrite files
