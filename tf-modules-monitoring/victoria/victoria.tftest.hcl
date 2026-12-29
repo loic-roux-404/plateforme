@@ -47,7 +47,7 @@ run "stack_defaults" {
 
   assert {
     condition = ([for v in jsondecode(kubernetes_config_map_v1.perses_provisioning.data["logs.json"]).spec.variables : v.spec.name] == ["namespace", "pod", "search"] &&
-      jsondecode(kubernetes_config_map_v1.perses_provisioning.data["logs.json"]).spec.variables[0].spec.plugin.spec.fieldName == "kubernetes.pod_namespace" &&
+      jsondecode(kubernetes_config_map_v1.perses_provisioning.data["logs.json"]).spec.variables[0].spec.plugin.spec.field == "kubernetes.pod_namespace" &&
     jsondecode(kubernetes_config_map_v1.perses_provisioning.data["logs.json"]).spec.panels.logs_table.spec.plugin.kind == "LogsTable")
     error_message = "Logs dashboard: namespace/pod selects from vlagent stream fields, a LogsQL search box, and a LogsTable panel."
   }

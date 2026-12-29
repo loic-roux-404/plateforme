@@ -53,7 +53,9 @@ resource "kubernetes_config_map_v1" "perses_provisioning" {
     "node.json"      = file("${path.module}/provisioning/node.json")
     "workloads.json" = file("${path.module}/provisioning/workloads.json")
     "platform.json"  = file("${path.module}/provisioning/platform.json")
-    "logs.json"      = file("${path.module}/provisioning/logs.json")
+    # logs.json variables use field+query: the image bundles VictoriaLogs
+    # plugin 0.5.2; fieldName only exists in the unreleased 0.6.0-beta schema.
+    "logs.json" = file("${path.module}/provisioning/logs.json")
   }
 }
 

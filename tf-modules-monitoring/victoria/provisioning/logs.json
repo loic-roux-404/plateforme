@@ -18,7 +18,8 @@
             "kind": "VictoriaLogsFieldValuesVariable",
             "spec": {
               "datasource": { "kind": "VictoriaLogsDatasource", "name": "victorialogs" },
-              "fieldName": "kubernetes.pod_namespace"
+              "field": "kubernetes.pod_namespace",
+              "query": "*"
             }
           }
         }
@@ -36,7 +37,7 @@
             "kind": "VictoriaLogsFieldValuesVariable",
             "spec": {
               "datasource": { "kind": "VictoriaLogsDatasource", "name": "victorialogs" },
-              "fieldName": "kubernetes.pod_name",
+              "field": "kubernetes.pod_name",
               "query": "kubernetes.pod_namespace:~\"$namespace\""
             }
           }
