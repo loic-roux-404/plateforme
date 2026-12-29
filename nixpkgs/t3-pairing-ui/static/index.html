@@ -26,9 +26,15 @@
     <p id="status" role="status"></p>
     <section id="result" hidden>
       <p><a id="pair-link" href="#">Open the pairing link on your phone</a></p>
+      <p id="local-row" hidden>
+        <a id="local-pair-link" href="#">Open the pairing link on this machine</a>
+        <button id="copy-local" type="button">Copy local link</button>
+      </p>
       <p>Expires: <span id="expiry"></span></p>
       <p>One-time token: <code id="token"></code></p>
       <button id="copy" type="button">Copy link</button>
+      <p class="hint">Both links carry the same one-time token: the mesh link for
+      another device, the loopback link for a browser on this machine.</p>
     </section>
   </main>
 </body>

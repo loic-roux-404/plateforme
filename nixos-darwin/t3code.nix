@@ -47,6 +47,8 @@ let
   # tokens have no HTTP mint API (the provider's /api/auth/pairing-token is
   # peer-link only), so each machine hosts its own page. Fronted at
   # https://mac.mesh.<domain>/pairing/ (paas: enable_t3_desktop, ui_port).
+  # --local-base-url adds a loopback link for the SAME token: a browser on the
+  # Mac pairs too, and mac.mesh answers 421 from its own target peer.
   t3PairingUi = pkgs.callPackage ../nixpkgs/t3-pairing-ui.nix { };
   pairingStart = pkgs.writeShellScript "t3-pairing-ui-start" ''
     set -euo pipefail
@@ -58,7 +60,8 @@ let
       --host 0.0.0.0 \
       --port 3774 \
       --t3 ${t3code-cli}/bin/t3 \
-      --base-url "https://mac.mesh.${osConfig.paas.mesh.baseDomain}"
+      --base-url "https://mac.mesh.${osConfig.paas.mesh.baseDomain}" \
+      --local-base-url "http://127.0.0.1:3773"
   '';
 
   # launchd agents get no shell env. t3 passes its own environment to the

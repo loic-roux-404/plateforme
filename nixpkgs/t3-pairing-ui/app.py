@@ -16,13 +16,32 @@ LABEL_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,31}")
 MAX_BODY = 2048
 MINT_TTL = "5m"
 MINT_TIMEOUT_SECONDS = 15
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 # The T3 CLI mints against shared local state; serialize concurrent mints.
 MINT_LOCK = threading.Lock()
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
-def create_app(t3_binary: str, base_url: str) -> Flask:
-    """App factory: routes only, no socket — tests drive it via test_client()."""
+def local_base_url(value: str) -> str:
+    """Validate the optional loopback base URL: http is allowed ONLY on loopback.
+
+    The mesh base URL stays https; a plain-http link for any other host would
+    hand a full-access token to the network in clear text.
+    """
+    parsed = urlparse(value)
+    if parsed.scheme != "http" or parsed.hostname not in LOOPBACK_HOSTS:
+        raise ValueError("--local-base-url must be http on a loopback host")
+    return value.rstrip("/")
+
+
+def create_app(t3_binary: str, base_url: str, local_url: str | None = None) -> Flask:
+    """App factory: routes only, no socket — tests drive it via test_client().
+
+    local_url: optional loopback origin of the SAME server. The web UI asks for
+    a pairing token on every origin (only the CLI self-issues a session), and
+    the mesh origin answers 421 Loop Detected from its own machine, so a local
+    browser needs the same token printed against loopback.
+    """
     # static_url_path="": style.css / app.js are served from the page root so
     # relative URLs keep working under the proxy's /pairing/ prefix.
     app = Flask(__name__, static_folder=str(STATIC_DIR), static_url_path="")
@@ -82,6 +101,10 @@ def create_app(t3_binary: str, base_url: str) -> Flask:
                 raise ValueError("incomplete pairing response")
         except (subprocess.TimeoutExpired, OSError, ValueError):
             return jsonify(error="T3 could not mint a pairing code"), 502
+        if local_url:
+            # Same credential, second origin: T3 builds pairUrl as
+            # <base>/pair#token=<credential>, so no second mint (one grant).
+            payload["localPairUrl"] = f"{local_url}/pair#token={payload['credential']}"
         return jsonify(payload)
 
     @app.errorhandler(404)
@@ -116,10 +139,20 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=3774)
     parser.add_argument("--t3", required=True)
     parser.add_argument("--base-url", required=True)
+    parser.add_argument(
+        "--local-base-url",
+        help="loopback origin of the same server, e.g. http://127.0.0.1:3773",
+    )
     args = parser.parse_args()
     if urlparse(args.base_url).scheme != "https":
         parser.error("--base-url must use https")
-    app = create_app(args.t3, args.base_url)
+    local_url = None
+    if args.local_base_url:
+        try:
+            local_url = local_base_url(args.local_base_url)
+        except ValueError as error:
+            parser.error(str(error))
+    app = create_app(args.t3, args.base_url, local_url)
     print(f"t3-pairing-ui listening on {args.host}:{args.port}", flush=True)
     # waitress logs warnings only — no request URLs, bodies or credentials.
     try:

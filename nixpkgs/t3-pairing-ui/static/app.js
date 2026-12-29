@@ -5,6 +5,9 @@ const statusEl = document.getElementById('status');
 const result = document.getElementById('result');
 const link = document.getElementById('pair-link');
 const copy = document.getElementById('copy');
+const localRow = document.getElementById('local-row');
+const localLink = document.getElementById('local-pair-link');
+const copyLocal = document.getElementById('copy-local');
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -25,6 +28,12 @@ form.addEventListener('submit', async (event) => {
     if (!response.ok) throw new Error(data.error || 'Pairing failed');
     link.href = data.pairUrl;
     link.textContent = data.pairUrl;
+    // Loopback link: present only when the server was given --local-base-url.
+    localRow.hidden = !data.localPairUrl;
+    if (data.localPairUrl) {
+      localLink.href = data.localPairUrl;
+      localLink.textContent = data.localPairUrl;
+    }
     document.getElementById('expiry').textContent = data.expiresAt;
     document.getElementById('token').textContent = data.credential;
     result.hidden = false;
@@ -36,11 +45,14 @@ form.addEventListener('submit', async (event) => {
   }
 });
 
-copy.addEventListener('click', async () => {
+async function copyLink(anchor) {
   try {
-    await navigator.clipboard.writeText(link.href);
+    await navigator.clipboard.writeText(anchor.href);
     statusEl.textContent = 'Pairing link copied.';
   } catch {
     statusEl.textContent = 'Copy failed — select the link manually.';
   }
-});
+}
+
+copy.addEventListener('click', () => copyLink(link));
+copyLocal.addEventListener('click', () => copyLink(localLink));

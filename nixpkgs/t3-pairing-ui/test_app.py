@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app import create_app
+from app import create_app, local_base_url
 
 PAGE_HEADER = {"X-Requested-With": "t3-pairing"}
 
@@ -35,7 +35,8 @@ class PairingPageTest(unittest.TestCase):
         )
         fake_t3.chmod(0o755)
         os.environ["FAKE_T3_LOG"] = str(self.log)
-        self.client = create_app(str(fake_t3), "https://t3.mesh.example").test_client()
+        self.fake_t3 = str(fake_t3)
+        self.client = create_app(self.fake_t3, "https://t3.mesh.example").test_client()
 
     def test_page_and_mint(self):
         with self.client.get("/") as page:
@@ -58,6 +59,36 @@ class PairingPageTest(unittest.TestCase):
             ["auth", "pairing", "create", "--ttl", "5m", "--label", "phone",
              "--base-url", "https://t3.mesh.example", "--json"],
         )
+
+    def test_mint_prints_a_loopback_link_for_the_same_token(self):
+        client = create_app(
+            self.fake_t3, "https://t3.mesh.example", "http://127.0.0.1:3773"
+        ).test_client()
+        response = client.post("/mint", json={"label": "mac"}, headers=PAGE_HEADER)
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertEqual(payload["pairUrl"], "https://t3.mesh.example/pair#token=TEST-TOKEN")
+        self.assertEqual(payload["localPairUrl"], "http://127.0.0.1:3773/pair#token=TEST-TOKEN")
+        # One credential, two origins: the second link must not mint again.
+        self.assertEqual(len(self.log.read_text().splitlines()), 1)
+
+    def test_no_loopback_link_when_not_configured(self):
+        response = self.client.post("/mint", json={"label": "phone"}, headers=PAGE_HEADER)
+        self.assertNotIn("localPairUrl", response.get_json())
+
+    def test_local_base_url_accepts_only_loopback_http(self):
+        for value in ("http://127.0.0.1:3773", "http://localhost:3773", "http://[::1]:3773"):
+            self.assertEqual(local_base_url(value), value)
+        self.assertEqual(local_base_url("http://127.0.0.1:3773/"), "http://127.0.0.1:3773")
+        for value in (
+            "https://127.0.0.1:3773",  # loopback serves plain http
+            "http://mac.mesh.example",  # clear-text token off the machine
+            "http://100.94.105.4:3773",
+            "http://127.0.0.1.evil.example:3773",
+            "ftp://127.0.0.1:3773",
+        ):
+            with self.assertRaises(ValueError, msg=value):
+                local_base_url(value)
 
     def test_static_assets_are_served_locally(self):
         for asset in ("/style.css", "/app.js"):

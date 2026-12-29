@@ -55,6 +55,66 @@ proxy supplies both HTTPS and the NetBird group gate. The agent itself runs as
 `admin`, which has passwordless sudo on the node: **a remote T3 session is
 root-equivalent on production**.
 
+## Quick start
+
+Every **browser** pairs once per environment, including a browser on the
+server's own machine. Only the `t3` CLI on that machine skips pairing: it
+self-issues a short-lived session and revokes it on exit.
+
+| Browser runs on | Environment | Pairing page | UI after pairing |
+|---|---|---|---|
+| The Mac itself | Mac | `http://127.0.0.1:3774/` | `http://127.0.0.1:3773` |
+| Another desktop, mesh peer in the ops group | Mac | `https://mac.mesh.<paas_base_domain>/pairing/` | `https://mac.mesh.<paas_base_domain>` |
+| A phone, NetBird app, peer in the ops group | Mac | same as the row above | same as the row above |
+| Any mesh peer in the ops group | Contabo worker | `https://t3.mesh.<paas_base_domain>/pairing/` | `https://t3.mesh.<paas_base_domain>` |
+
+`mac.mesh` opened **from the Mac** answers `421 Loop Detected`: the Mac is the
+proxy's own target peer. Use the loopback row there. Each host is a separate
+origin with its own projects and its own pairing.
+
+### Mac, local browser
+
+```bash
+curl -fsS http://127.0.0.1:3773/.well-known/t3/environment   # 200 = server up
+open http://127.0.0.1:3774/                                  # pairing page
+```
+
+1. On the page, keep or change the device label and press **Create pairing link**.
+2. Open the **local** link it prints (`http://127.0.0.1:3773/pair#token=…`).
+   The mesh link above it carries the *same* one-time token for another device.
+3. The UI opens at `http://127.0.0.1:3773`. The token is single-use and expires
+   after five minutes; mint again if it lapses.
+4. Register a checkout and run a turn:
+   [worked example](#worked-example-one-mac-checkout-local-and-remote-browser).
+
+If the page is down: `launchctl kickstart -k gui/$(id -u)/org.nix-community.home.t3code-pairing`,
+log `~/Library/Logs/T3Code/pairing-stderr`. The local link appears only when the
+page runs with `--local-base-url` (set in `nixos-darwin/t3code.nix`; apply with
+`make bootstrap`).
+
+### Mac environment from a remote browser
+
+1. Connect the remote machine to NetBird and put its peer in the ops group
+   (`netbird_ops_peers` in the wrapper's paas `env.hcl`; a hand-added peer is
+   reverted by the next apply).
+2. Open `https://mac.mesh.<paas_base_domain>/pairing/` there.
+3. Press **Create pairing link** and open the **mesh** link on that same machine.
+4. Browse `https://mac.mesh.<paas_base_domain>`. Projects registered on the Mac
+   are already listed — registration is server state, not per-browser.
+
+A `403` is the NetBird group gate, not T3. A certificate or DNS failure means the
+peer's NetBird session expired (`sudo netbird up`).
+
+### Phone
+
+Same flow as the remote browser, with the NetBird app installed and signed in to
+the same account. Details, scope reduction and the CLI fallback:
+[Join from a phone](#join-from-a-phone).
+
+To reach the **Contabo worker** instead, use `t3.mesh.<paas_base_domain>` in
+every step above. Its pairing page mints on the node, and its projects are the
+node's own checkouts.
+
 ## Add a project to the stack
 
 A project belongs to the T3 environment that owns its checkout. Register the
@@ -75,6 +135,91 @@ t3 thread start . "Summarize this repository" \
 The local CLI discovers the running server through
 `~/.t3/userdata/server-runtime.json`. It does not start a server automatically
 and does not need a pairing token on loopback.
+
+### Worked example: one Mac checkout, local and remote browser
+
+Registration is server-side state, not a per-browser setting. Register the path
+once on the Mac; every client of that server — the local browser, a paired
+phone, a paired remote desktop — then sees the same project and its threads.
+Nothing is registered a second time for the remote browser.
+
+**1. Confirm the server is up.** Nix owns it (`org.nix-community.home.t3code`);
+do not start a second one.
+
+```bash
+curl -fsS http://127.0.0.1:3773/.well-known/t3/environment   # 200 + descriptor JSON
+launchctl kickstart -k gui/$(id -u)/org.nix-community.home.t3code   # only if it is down
+```
+
+The descriptor's `label` is the environment name the web UI shows, and
+`orchestrationProtocolVersion` must be `2` for linked environments.
+
+**2. Register the checkout.** Use the absolute path of the workspace root.
+
+```bash
+t3 project add /Users/loic/github.com/org-404/buffet-controlpane \
+  --title "Buffet control pane"
+# Added project 1dfe1e73-f96f-48a4-a8ef-dd4a3cd15157 (Buffet control pane) at /Users/...
+```
+
+`--track <dir>` adds a folder outside the root that the project also works in;
+repositories inside the root are found on their own. Do not track the private
+wrapper clone. Undo with `t3 project remove <path>` (`--force` also deletes the
+project's threads).
+
+**3. Verify the registration from the CLI.**
+
+```bash
+t3 thread list --project /Users/loic/github.com/org-404/buffet-controlpane --json
+```
+
+`[]` means the project exists and has no threads yet.
+`No T3 Code project matches '<path>'` means step 2 did not run against this
+server. Then start one real turn:
+
+```bash
+cd /Users/loic/github.com/org-404/buffet-controlpane
+t3 thread start . "Summarize this repository and list its entry points" \
+  --provider claudeAgent --model deepseek-v4.1-flash --wait --json
+```
+
+Exit `0` completed, `1` failed, `2` needs input. Keep the project's `AGENTS.md`
+in the checkout and follow the checklist below.
+
+**4. Check availability in a browser.**
+
+| Client | URL | Expected |
+|---|---|---|
+| Browser on the Mac | `http://127.0.0.1:3773` | Pairing wall first; after the local link opens, the project is in the project list |
+| Pairing page on the Mac | `http://127.0.0.1:3774/` | Prints a mesh link and a loopback link for the same token ([quick start](#mac-local-browser)) |
+| Remote browser (phone, other desktop) | `https://mac.mesh.<paas_base_domain>/pairing/` then `https://mac.mesh.<paas_base_domain>` | Pair once, then the same project list as the local UI |
+| Another mesh peer, no token | `curl -fsS https://mac.mesh.<paas_base_domain>/.well-known/t3/environment` | `200` + descriptor = the whole NetBird proxy path works |
+| The Mac itself, against `mac.mesh` | `https://mac.mesh.<paas_base_domain>` | `421 Loop Detected` — expected, the Mac is the target peer; use loopback |
+
+The remote browser needs both gates: the peer in the NetBird ops group
+(`netbird_ops_peers` in the wrapper's paas `env.hcl`; hand-added peers are
+reverted by the next apply) and a T3 pairing minted on the Mac. See
+[Join from a phone](#join-from-a-phone).
+
+To exercise the remote path without a phone, probe from the Contabo node, which
+is already a mesh peer:
+
+```bash
+ssh admin@node.mesh.<paas_base_domain> \
+  'curl -sS -o /dev/null -w "HTTP %{http_code}\n" https://mac.mesh.<paas_base_domain>/.well-known/t3/environment'
+```
+
+**5. Triage a failed check.**
+
+- `421` on the Mac: not a fault. Use `http://127.0.0.1:3773`.
+- `403` from a remote peer: NetBird group gate. The peer is not in the ops group.
+- Certificate or DNS failure, or the fake ingress certificate: the Mac's NetBird
+  session expired. `sudo netbird up`, then retry.
+- Connection refused on loopback: the LaunchAgent is down. Read
+  `~/Library/Logs/T3Code/stderr` before restarting it.
+- UI shows no projects: the browser is paired to the other environment
+  (`t3.mesh` is the node, `mac.mesh` is the Mac). Each host is a separate origin
+  with its own projects.
 
 ### Contabo worker project
 
@@ -147,8 +292,10 @@ session. The node UI also reaches the Mac through the Terraform-managed
 peer link, so one node pairing already covers both machines' agents.
 
 **On the Mac itself, skip the mesh front entirely**: `mac.mesh` answers
-`421 Loop Detected` from its own target peer. The local UI needs no pairing
-(`http://127.0.0.1:3773`); the local pairing page is `http://127.0.0.1:3774`.
+`421 Loop Detected` from its own target peer. The local UI still pairs, through
+the loopback link printed by the local page `http://127.0.0.1:3774/`
+([Mac, local browser](#mac-local-browser)). Only the local `t3` CLI needs no
+pairing.
 
 The page does not log tokens. Use the CLI fallback if it is unavailable:
 
@@ -177,10 +324,12 @@ failure is a NetBird/proxy problem, not a project or model problem.
 
 ### Browser and CLI on the Mac
 
-The existing local server needs no pairing:
+The local `t3` CLI needs no pairing; the local browser pairs once with the
+loopback link from `http://127.0.0.1:3774/`
+([Mac, local browser](#mac-local-browser)):
 
 ```bash
-open http://127.0.0.1:3773
+open http://127.0.0.1:3774/     # create the link, open the loopback one
 t3 project add /path/to/project
 ```
 

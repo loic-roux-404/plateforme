@@ -208,9 +208,10 @@ browser; on the Mac itself use loopback.
 
 - **From the Mac itself, `mac.mesh` answers `421 Loop Detected`** — the proxy
   refuses to hairpin a request back to the peer that is the service's target.
-  Use `http://127.0.0.1:3773` (UI, no pairing needed) and
-  `http://127.0.0.1:3774` (pairing page) locally. The mesh fronts are for
-  other devices.
+  Use `http://127.0.0.1:3774/` (pairing page) to mint a token, open its
+  **loopback** link, then browse `http://127.0.0.1:3773`. A local browser pairs
+  like any other; only the local `t3` CLI skips pairing. The mesh fronts are
+  for other devices.
 - **Mac worker** (`nixos-darwin/t3code.nix`): `t3 serve` binds `0.0.0.0:3773`,
   the pairing page `0.0.0.0:3774` — a mesh-IP-only bind is unreachable from
   the Mac itself (NetBird routes the own mesh IP through the tunnel). With
