@@ -10,7 +10,14 @@ next session, yours or a teammate's, starts from it instead of digging again.
                With trail installed it hands over to trail. Without it, it
                shows Claude these learnings and offers to set trail up.
 
+Learnings live in the private wrapper clone at `secrets/trail-learnings`.
+Link them locally (never commit the symlink — GitHub Actions cannot extract
+a symlink pointing outside the repo tarball, so every workflow using this
+repo as a remote action fails at "Set up job"):
+
+    ln -s ../secrets/trail-learnings .trail/learnings
+
 Commit this folder and `.claude/settings.json` once. After that, commit new
-learnings with the change they came from. Learnings are short summaries, never
+learnings in the wrapper repo, with the change they came from. Learnings are short summaries, never
 transcripts, and plain markdown without trail installed. What
 `.trail/.gitignore` lists stays on each machine.
