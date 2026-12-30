@@ -3,7 +3,8 @@
 # A fake t3 keeps sessions in $HOME/.fake-t3-sessions.json; a fake runuser
 # drops the privilege step. Covers: first issue, idempotent keep, lost-file
 # reissue (old session revoked), expired-session reissue, scope-gate reissue
-# (a live session without settings:write predates the GitHub-token resource).
+# (a live session without settings:write predates the GitHub-token resource;
+# one without orchestration:operate predates the project resource).
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -92,7 +93,15 @@ jq '[.[] | .scopes = ["access:read","access:write","orchestration:read"]]' "$HOM
   && mv "$TMP/s" "$HOME/.fake-t3-sessions.json"
 run
 [ "$(cat "$TOKEN_FILE")" = "tok-4" ] || { echo "scope gate: not reissued" >&2; exit 1; }
-jq -e '.[0].scopes | index("settings:write")' "$HOME/.fake-t3-sessions.json" >/dev/null \
-  || { echo "scope gate: new session lacks settings:write" >&2; exit 1; }
+jq -e '.[0].scopes | index("settings:write") and index("orchestration:operate") and index("source-control:write")' \
+  "$HOME/.fake-t3-sessions.json" >/dev/null \
+  || { echo "scope gate: new session lacks the project scopes" >&2; exit 1; }
 
-echo "t3-terraform-session tests passed: first issue, keep, lost-file reissue + revoke, expired reissue, scope-gate reissue"
+# 6. Live session with settings:write but without orchestration:operate
+# (pre-project-resource scope set): reissue.
+jq '[.[] | .scopes = ["access:read","access:write","orchestration:read","settings:write","source-control:write"]]' \
+  "$HOME/.fake-t3-sessions.json" > "$TMP/s" && mv "$TMP/s" "$HOME/.fake-t3-sessions.json"
+run
+[ "$(cat "$TOKEN_FILE")" = "tok-5" ] || { echo "project scope gate: not reissued" >&2; exit 1; }
+
+echo "t3-terraform-session tests passed: first issue, keep, lost-file reissue + revoke, expired reissue, scope-gate reissue (github + project scopes)"

@@ -7,10 +7,13 @@
 #   t3_desktop_token  bearer session issued ON the desktop, once a year:
 #                       t3 auth session issue --scope access:read \
 #                         --scope access:write --scope orchestration:read \
-#                         --scope settings:write \
+#                         --scope settings:write --scope orchestration:operate \
+#                         --scope source-control:write \
 #                         --ttl 8760h --label terraform --token-only
 #                     (settings:write lets the unit manage the GitHub token;
-#                     sessions issued without it must be reissued)
+#                     orchestration:operate + source-control:write let it
+#                     register and clone projects; sessions issued without
+#                     all three must be reissued)
 #   t3_desktop_name   the desktop's T3 environment name (`t3 environment name`)
 #
 # The node needs no operator step: its session is issued by the node's Nix
@@ -65,6 +68,24 @@ locals {
         contabo-master-0 = try(local.secret_vars.gh_token, "")
         desktop          = try(local.secret_vars.gh_token, "")
       } : k => t if t != ""
+    }
+    # Organization repositories as T3 projects on BOTH machines (nested
+    # t3-projects module). The org list is the activation switch: empty =
+    # no projects. Each repo is cloned at <root>/<owner>/<repo> when the
+    # folder is missing (T3 uses its own GitHub token) and adopted when a
+    # checkout already lives there. Sync stays git push/pull.
+    github_orgs  = ["org-404", "loic-roux-404"]
+    github_token = try(local.secret_vars.gh_token, "")
+    workspace_roots = {
+      desktop          = "${get_env("HOME", "/root")}/github.com"
+      contabo-master-0 = "/home/admin/github.com"
+    }
+    # Checkouts whose directory predates a GitHub rename (applies on every
+    # environment, so both machines use the same folder names).
+    path_overrides = {
+      "loic-roux-404/plateforme"       = "loic-roux-404/k3s-paas"
+      "loic-roux-404/infra-scripts"    = "loic-roux-404/personnal-env"
+      "loic-roux-404/java-local-stack" = "loic-roux-404/ti-local-stack"
     }
   }
 }

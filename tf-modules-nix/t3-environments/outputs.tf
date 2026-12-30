@@ -9,6 +9,11 @@ output "environments" {
   }
 }
 
+output "projects" {
+  description = "T3 project id per environment/repository key (\"<env>/<owner>/<repo>\") from the org fan-out; empty when github_orgs is unset."
+  value       = try(module.projects[0].projects, {})
+}
+
 output "links" {
   description = "The desired directed links derived from machine_links — one entry per direction — with the live link record (environment_id, status, expiry) once applied."
   value = {

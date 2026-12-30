@@ -75,7 +75,8 @@ Beyond the cluster itself, the **macOS host (nix-darwin)** used to set up and op
 │   └── pinniped/             # (empty, placeholder)
 ├── tf-modules-nix/           # Terraform modules for Nix deployment
 │   ├── deploy/               # NixOS deployment via SOPS + SSH
-│   └── t3-environments/      # T3 Code environment topology + bidirectional links (terraform-provider-t3, orchestration API)
+│   ├── t3-environments/      # T3 Code environment topology + bidirectional links (terraform-provider-t3, orchestration API)
+│   └── t3-projects/          # Org repositories as T3 projects on every environment (nested in t3-environments; github_orgs list gates it)
 ├── tf-modules-services/      # Terraform modules for applications
 │   ├── litellm/              # Shared LLM gateway (mesh-only, nix-built image, GHCR latest)
 │   ├── minio/                # (empty, placeholder)
@@ -210,8 +211,9 @@ terraform -chdir=/tmp/paas-netbird-mod/netbird init -backend=false && terraform 
 # Node bearer-session activation (fake t3/runuser, no root):
 tests/t3-terraform-session.sh
 # Module plan-level tests (mock provider; dev_overrides from the devShell):
-mkdir -p /tmp/paas-t3-env/tf-modules-nix && cp -R tf-modules-nix/t3-environments /tmp/paas-t3-env/tf-modules-nix/
+mkdir -p /tmp/paas-t3-env/tf-modules-nix && cp -R tf-modules-nix/t3-environments tf-modules-nix/t3-projects /tmp/paas-t3-env/tf-modules-nix/
 terraform -chdir=/tmp/paas-t3-env/tf-modules-nix/t3-environments init -backend=false && terraform -chdir=/tmp/paas-t3-env/tf-modules-nix/t3-environments test
+terraform -chdir=/tmp/paas-t3-env/tf-modules-nix/t3-projects init -backend=false && terraform -chdir=/tmp/paas-t3-env/tf-modules-nix/t3-projects test
 ```
 
 ### Terragrunt (4-layer apply sequence)

@@ -18,12 +18,61 @@ type fakeT3 struct {
 	links        []peerLink
 	mints        int
 	githubTokens map[string]string // host -> token, like the server's secret store
+	projects     []project
+	clones       int
 	srv          *httptest.Server
 }
 
 func newFakeT3(t *testing.T) *fakeT3 {
 	f := &fakeT3{t: t, githubTokens: map[string]string{}}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/projects", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer test-token" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"projects": f.projects, "updatedAt": "2026-12-29T00:00:00Z"})
+	})
+	mux.HandleFunc("POST /api/projects/mutate", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer test-token" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		var p struct {
+			Type, CommandID, ProjectID, Title, WorkspaceRoot string
+		}
+		_ = json.NewDecoder(r.Body).Decode(&p)
+		if p.CommandID == "" || p.ProjectID == "" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		switch p.Type {
+		case "project.create":
+			rec := project{ID: p.ProjectID, Title: p.Title, WorkspaceRoot: p.WorkspaceRoot,
+				CreatedAt: "2026-12-29T00:00:00Z", UpdatedAt: "2026-12-29T00:00:00Z"}
+			f.projects = append(f.projects, rec)
+			_ = json.NewEncoder(w).Encode(rec)
+		case "project.update", "project.delete":
+			for i, rec := range f.projects {
+				if rec.ID != p.ProjectID {
+					continue
+				}
+				if p.Type == "project.delete" {
+					// Unregister only: the fake has no filesystem, mirroring
+					// the server keeping the workspace files.
+					f.projects = append(f.projects[:i], f.projects[i+1:]...)
+					_ = json.NewEncoder(w).Encode(rec)
+				} else {
+					f.projects[i].Title = p.Title
+					_ = json.NewEncoder(w).Encode(f.projects[i])
+				}
+				return
+			}
+			w.WriteHeader(http.StatusNotFound)
+		default:
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	})
 	mux.HandleFunc("POST /api/auth/pairing-token", func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer test-token" {
 			w.WriteHeader(http.StatusUnauthorized)
@@ -117,6 +166,26 @@ func (f *fakeT3) dispatch(method string, payload json.RawMessage) (any, string) 
 			}
 		}
 		return map[string]bool{"removed": false}, ""
+	case "sourceControl.cloneRepository":
+		var p struct{ Provider, Repository, RemoteURL, DestinationPath, Protocol string }
+		_ = json.Unmarshal(payload, &p)
+		if p.DestinationPath == "" || (p.Repository == "" && p.RemoteURL == "") {
+			return nil, "bad clone request"
+		}
+		f.clones++
+		if p.Repository != "" {
+			parts := strings.SplitN(p.Repository, "/", 2)
+			for i, rec := range f.projects {
+				if rec.WorkspaceRoot == p.DestinationPath {
+					f.projects[i].RepositoryIdentity = &struct {
+						Provider string `json:"provider"`
+						Owner    string `json:"owner"`
+						Name     string `json:"name"`
+					}{Provider: "github", Owner: parts[0], Name: parts[1]}
+				}
+			}
+		}
+		return map[string]any{"cwd": p.DestinationPath, "remoteUrl": p.RemoteURL}, ""
 	case "server.updateSettings":
 		var p struct {
 			Patch struct {
@@ -214,6 +283,42 @@ func TestClientGithubTokenCycle(t *testing.T) {
 	}
 }
 
+func TestClientProjectCycle(t *testing.T) {
+	f := newFakeT3(t)
+	c := newClient(f.srv.URL, f.srv.URL, "test-token")
+	ctx := context.Background()
+
+	created, err := c.mutateProject(ctx, map[string]any{
+		"type": "project.create", "commandId": "cmd-1", "projectId": "proj-1",
+		"title": "demo", "workspaceRoot": "/tmp/ws/demo", "createWorkspaceRootIfMissing": true,
+	})
+	if err != nil || created.ID != "proj-1" {
+		t.Fatalf("create = %+v, %v", created, err)
+	}
+	if err := c.cloneRepository(ctx, "org-404/demo", "", "/tmp/ws/demo", "https"); err != nil {
+		t.Fatal(err)
+	}
+	projects, err := c.projects(ctx)
+	if err != nil || len(projects) != 1 || projects[0].repoName() != "org-404/demo" {
+		t.Fatalf("projects after clone = %+v, %v", projects, err)
+	}
+	updated, err := c.mutateProject(ctx, map[string]any{
+		"type": "project.update", "commandId": "cmd-2", "projectId": "proj-1", "title": "renamed",
+	})
+	if err != nil || updated.Title != "renamed" {
+		t.Fatalf("update = %+v, %v", updated, err)
+	}
+	if _, err := c.mutateProject(ctx, map[string]any{
+		"type": "project.delete", "commandId": "cmd-3", "projectId": "proj-1",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	projects, _ = c.projects(ctx)
+	if len(projects) != 0 || f.clones != 1 {
+		t.Fatalf("after delete: projects = %+v, clones = %d", projects, f.clones)
+	}
+}
+
 func TestClientAuthAndProtocolErrors(t *testing.T) {
 	f := newFakeT3(t)
 	ctx := context.Background()
@@ -224,6 +329,9 @@ func TestClientAuthAndProtocolErrors(t *testing.T) {
 	}
 	if _, err := bad.list(ctx); err == nil {
 		t.Fatal("list with bad token must fail")
+	}
+	if _, err := bad.projects(ctx); err == nil || !strings.Contains(err.Error(), "401") {
+		t.Fatalf("projects with bad token: %v", err)
 	}
 
 	c := newClient(f.srv.URL, f.srv.URL, "test-token")

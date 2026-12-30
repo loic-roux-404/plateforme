@@ -145,10 +145,111 @@ func (c *client) githubTokenPresent(ctx context.Context, host string) (bool, err
 	return ok && string(v) != `""` && string(v) != "null", nil
 }
 
+// project mirrors the server's project record (GET /api/projects,
+// POST /api/projects/mutate). repositoryIdentity is nil until the workspace
+// holds a git checkout the server has scanned.
+type project struct {
+	ID                 string `json:"id"`
+	Title              string `json:"title"`
+	WorkspaceRoot      string `json:"workspaceRoot"`
+	RepositoryIdentity *struct {
+		Provider string `json:"provider"`
+		Owner    string `json:"owner"`
+		Name     string `json:"name"`
+	} `json:"repositoryIdentity"`
+	CreatedAt string `json:"createdAt"`
+	UpdatedAt string `json:"updatedAt"`
+}
+
+func (p project) repoName() string {
+	if p.RepositoryIdentity == nil {
+		return ""
+	}
+	return p.RepositoryIdentity.Owner + "/" + p.RepositoryIdentity.Name
+}
+
+// api runs one JSON request against the server's HTTP API (Bearer session).
+func (c *client) api(ctx context.Context, method, path string, body any, out any) error {
+	var rdr io.Reader
+	if body != nil {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		rdr = bytes.NewReader(raw)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, rdr)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("%s %s: HTTP %d: %s", method, path, resp.StatusCode, truncate(string(raw), 300))
+	}
+	if out != nil {
+		if err := json.Unmarshal(raw, out); err != nil {
+			return fmt.Errorf("%s %s: decode: %w", method, path, err)
+		}
+	}
+	return nil
+}
+
+// projects lists the server's projects (scope orchestration:read).
+func (c *client) projects(ctx context.Context) ([]project, error) {
+	var out struct {
+		Projects []project `json:"projects"`
+	}
+	if err := c.api(ctx, "GET", "/api/projects", nil, &out); err != nil {
+		return nil, err
+	}
+	return out.Projects, nil
+}
+
+// mutateProject runs one project.create / project.update / project.delete
+// command (scope orchestration:operate). project.delete unregisters only —
+// the workspace files stay on disk (verified against t3 0.1.17).
+func (c *client) mutateProject(ctx context.Context, payload map[string]any) (project, error) {
+	var out project
+	err := c.api(ctx, "POST", "/api/projects/mutate", payload, &out)
+	return out, err
+}
+
+// cloneRepository clones a git repository into destinationPath through the
+// server's own source-control integration (scope source-control:write). The
+// RPC completes only when the clone finishes, so it gets a long timeout.
+// repository ("owner/name") resolves through the server's GitHub token;
+// remoteURL is a plain git URL alternative (no token needed for public or
+// local repositories). destinationPath must exist and be empty, or already
+// hold the same repository.
+func (c *client) cloneRepository(ctx context.Context, repository, remoteURL, destinationPath, protocol string) error {
+	payload := map[string]any{"destinationPath": destinationPath, "protocol": protocol}
+	if repository != "" {
+		payload["provider"] = "github"
+		payload["repository"] = repository
+	}
+	if remoteURL != "" {
+		payload["remoteUrl"] = remoteURL
+	}
+	return c.rpcTimeout(ctx, "sourceControl.cloneRepository", payload, nil, 10*time.Minute)
+}
+
 // rpc runs one orchestration call over a fresh WebSocket: issue a ticket over
 // HTTP (Bearer), upgrade with ?orchestrationProtocol=2&wsTicket=…, send one
 // Request, await its Exit. One connection per call keeps applies stateless.
 func (c *client) rpc(ctx context.Context, tag string, payload any, out any) error {
+	return c.rpcTimeout(ctx, tag, payload, out, 30*time.Second)
+}
+
+func (c *client) rpcTimeout(ctx context.Context, tag string, payload any, out any, timeout time.Duration) error {
 	req, err := http.NewRequestWithContext(ctx, "POST", c.baseURL+"/api/auth/websocket-ticket", nil)
 	if err != nil {
 		return err
@@ -186,7 +287,7 @@ func (c *client) rpc(ctx context.Context, tag string, payload any, out any) erro
 	q.Set("wsTicket", ticket.Ticket)
 	wsURL.RawQuery = q.Encode()
 
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	conn, _, err := websocket.Dial(ctx, wsURL.String(), nil)
 	if err != nil {

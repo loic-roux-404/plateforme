@@ -284,3 +284,64 @@ run "rejects_empty_github_token" {
   }
   expect_failures = [var.github_tokens]
 }
+
+# Org-repo fan-out (nested t3-projects module). The github provider is mocked;
+# repository lists are overridden per run, so no GitHub call happens.
+mock_provider "github" {}
+
+run "empty_org_list_creates_no_projects" {
+  command = plan
+  assert {
+    condition     = length(output.projects) == 0
+    error_message = "the empty default org list must create no projects"
+  }
+}
+
+run "org_list_registers_repos_on_every_environment" {
+  command = plan
+  variables {
+    github_orgs  = ["org-404"]
+    github_token = "ghp-test"
+    workspace_roots = {
+      contabo-master-0 = "/home/admin/github.com"
+      windows-8-phone  = "/Users/operator/github.com"
+    }
+  }
+  override_data {
+    target          = module.projects[0].data.github_repositories.org["org-404"]
+    values          = { full_names = ["org-404/alpha"] }
+    override_during = plan
+  }
+  # project_id is computed: mock it so the output map is known at plan.
+  override_resource {
+    target          = module.projects[0].t3_project.repo
+    values          = { project_id = "mock-project-id" }
+    override_during = plan
+  }
+  assert {
+    condition     = length(output.projects) == 2
+    error_message = "one repository on two environments must derive two projects"
+  }
+}
+
+run "org_list_without_token_refused" {
+  command = plan
+  variables {
+    github_orgs = ["org-404"]
+    workspace_roots = {
+      contabo-master-0 = "/home/admin/github.com"
+      windows-8-phone  = "/Users/operator/github.com"
+    }
+  }
+  expect_failures = [var.github_orgs]
+}
+
+run "org_list_missing_workspace_root_refused" {
+  command = plan
+  variables {
+    github_orgs     = ["org-404"]
+    github_token    = "ghp-test"
+    workspace_roots = { contabo-master-0 = "/home/admin/github.com" }
+  }
+  expect_failures = [var.github_orgs]
+}

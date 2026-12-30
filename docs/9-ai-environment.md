@@ -381,6 +381,24 @@ needs the `settings:write` scope on both bearer sessions — the node's Nix
 activation reissues its session when the scope is missing; the desktop
 session must be reissued once with the command below.
 
+The same unit also registers **organization repositories as projects on
+every environment** (`t3_project`, nested `tf-modules-nix/t3-projects`
+module). `github_orgs` is the activation switch — the wrapper unit lists
+`["org-404", "loic-roux-404"]`; the empty default creates nothing. Each
+repository found by GitHub search (`user:<account>`, private repos included
+via `github_token`) lands at `<workspace_root>/<owner>/<repo>` on each
+machine: an existing checkout at that path is adopted, a missing one is
+cloned through the server's own source-control integration
+(`sourceControl.cloneRepository`, protocol `https` with the server's GitHub
+token). `path_overrides` maps renamed repositories to their legacy directory
+names; `ignored_repos` skips repositories. Registration needs
+`orchestration:operate` and cloning `source-control:write` on both bearer
+sessions (the node reissues automatically; the desktop command below
+includes them). Destroy unregisters only — checkouts stay on disk. Sync
+between the two machines stays git push/pull: T3 matches cross-environment
+projects by repository, so agents on either side can work the same repo
+(`environmentId` on the thread tools).
+
 The topology is the wrapper unit `terragrunt/t3/contabo` (installed by
 `paas init` / `make update`), applied from the desktop:
 
@@ -390,6 +408,7 @@ The topology is the wrapper unit `terragrunt/t3/contabo` (installed by
 t3 environment name                            # the desktop's T3 environment name
 t3 auth session issue --scope access:read --scope access:write \
   --scope orchestration:read --scope settings:write \
+  --scope orchestration:operate --scope source-control:write \
   --ttl 8760h --label terraform --token-only | pbcopy
 sops secrets/prod.yaml   # add: t3_desktop_token: "<paste>"
                          #      t3_desktop_name:  "<t3 environment name>"

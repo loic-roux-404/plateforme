@@ -141,6 +141,50 @@ variable "inbound_ceilings" {
   }
 }
 
+variable "github_orgs" {
+  description = <<-EOT
+    GitHub accounts (organization or user) whose repositories become T3
+    projects on EVERY environment, via the nested t3-projects module. The
+    activation switch: the empty default creates nothing. When set,
+    github_token must be present and workspace_roots must cover every
+    environment slug.
+  EOT
+  type        = list(string)
+  default     = []
+  validation {
+    condition = length(var.github_orgs) == 0 || (
+      var.github_token != ""
+      && alltrue([for k in keys(var.environments) : contains(keys(var.workspace_roots), k)])
+    )
+    error_message = "github_orgs needs github_token and a workspace_roots entry for every environment."
+  }
+}
+
+variable "github_token" {
+  description = "GitHub PAT for enumerating the org repositories (github provider data source). The same operator PAT the wrapper already keeps as gh_token; distinct from github_tokens, which writes each server's source-control token."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "workspace_roots" {
+  description = "Absolute checkout root per environment slug: each repository lands at <root>/<owner>/<repo> on that machine (desktop ~/github.com, node /home/admin/github.com)."
+  type        = map(string)
+  default     = {}
+}
+
+variable "ignored_repos" {
+  description = "Repository full names (owner/name) the org fan-out skips."
+  type        = list(string)
+  default     = []
+}
+
+variable "path_overrides" {
+  description = "Repository full name -> relative path under the workspace root, for checkouts whose directory differs from the GitHub name (renamed repos). Applies on every environment."
+  type        = map(string)
+  default     = {}
+}
+
 variable "force_relink" {
   description = "Re-mint and re-link every edge even when an unexpired link with the same access already exists. Use after a peer revoked the session or to renew before the 30-day inactivity expiry."
   type        = bool

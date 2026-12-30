@@ -52,6 +52,25 @@ resource "t3_github_token" "github" {
   token       = var.github_tokens[each.key]
 }
 
+# GitHub account list for the org-repo fan-out (t3-projects). The github
+# provider only enumerates repositories (data source); empty token = the
+# module stays inactive and the provider is never called.
+provider "github" {
+  token = var.github_token
+}
+
+# Organization repositories as projects on every environment. github_orgs
+# is the activation switch: the empty default creates nothing.
+module "projects" {
+  source = "../t3-projects"
+  count  = length(var.github_orgs) > 0 ? 1 : 0
+
+  github_orgs     = var.github_orgs
+  workspace_roots = var.workspace_roots
+  ignored_repos   = var.ignored_repos
+  path_overrides  = var.path_overrides
+}
+
 resource "t3_peer_link" "edge" {
   for_each = local.edges
 

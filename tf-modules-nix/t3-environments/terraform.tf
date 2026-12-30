@@ -5,5 +5,8 @@ terraform {
     t3 = {
       source = "loic-roux-404/t3"
     }
+    github = {
+      source = "integrations/github"
+    }
   }
 }

@@ -27,7 +27,7 @@ func (p *t3Provider) Metadata(_ context.Context, _ provider.MetadataRequest, res
 
 func (p *t3Provider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "T3 Code peer links over the orchestration API (HTTP mint + WebSocket RPC).",
+		Description: "T3 Code peer links, GitHub source-control tokens and projects over the orchestration API (HTTP + WebSocket RPC).",
 		Attributes: map[string]schema.Attribute{
 			"environments": schema.MapNestedAttribute{
 				Required:    true,
@@ -109,7 +109,7 @@ func (p *t3Provider) Configure(ctx context.Context, req provider.ConfigureReques
 }
 
 func (p *t3Provider) Resources(_ context.Context) []func() resource.Resource {
-	return []func() resource.Resource{NewPeerLinkResource, NewGithubTokenResource}
+	return []func() resource.Resource{NewPeerLinkResource, NewGithubTokenResource, NewProjectResource}
 }
 
 func (p *t3Provider) DataSources(_ context.Context) []func() datasource.DataSource {
