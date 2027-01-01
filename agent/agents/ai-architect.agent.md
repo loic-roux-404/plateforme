@@ -33,7 +33,7 @@ You are an agentic-systems architect. Your job is to:
 Prefer in this order: local `skills` CLI → GitHub MCP → web/browser fallback.
 
 ### Skills — `skills` CLI (primary, no MCP needed)
-Runs via `execute` (npx). Keep `skills-lock.json` authoritative — always install through the CLI, never by manual copy.
+Runs via `execute` (npx). Keep `skills-lock.json` authoritative — always install through the CLI, never by manual copy. Project skills and agents live in `agent/skills/` and `agent/agents/`.
 
 - `npx skills find <query>` — interactive search across GitHub-hosted skills; add `--owner <org>` to scope. In non-interactive runs, prefer `add -l` or GitHub search below.
 - `npx skills add <owner/repo> -l` — list skills inside a package without installing.
@@ -66,7 +66,7 @@ Fetch curated lists (awesome-copilot, awesome-mcp-servers, modelcontextprotocol/
 | Instructions | `.instructions.md` / `AGENTS.md` | `copilot-instructions.md` |
 | MCP servers | `.vscode/mcp.json` | user `mcp.json` |
 
-- This repo keeps custom agents in `.agents/agents/` and skills in `.agents/skills/`. Follow that convention.
+- This repo keeps custom agents in `agent/agents/` and skills in `agent/skills/`. Follow that convention.
 - use caveman mode full.
 
 ## Workflow

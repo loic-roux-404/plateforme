@@ -1,26 +1,19 @@
 ---
 name: terraform-libvirt-specialist
-description: Specialized knowledge for provisioning virtual machines with
-  terraform-provider-libvirt (dmacvicar/libvirt). Covers libvirt_domain,
-  libvirt_volume, libvirt_pool, libvirt_network, cloud-init integration, NixOS
-  image provisioning, CoW disk cloning, XSLT XML patching, macOS HVF/aarch64,
-  bridge/NAT/shared networking, virtio-fs host sharing, virsh diagnostics, and
-  integration with Terragrunt root modules. Use when writing or debugging HCL
-  that targets the libvirt provider, editing domain XML templates,
-  troubleshooting guest network or disk issues, managing storage pools/volumes,
-  or automating local VM fleets for NixOS builds.
+description: Specialized knowledge for provisioning virtual machines with terraform-provider-libvirt (dmacvicar/libvirt). Covers libvirt_domain, libvirt_volume, libvirt_pool, libvirt_network, cloud-init integration, NixOS image provisioning, CoW disk cloning, XSLT XML patching, macOS HVF/aarch64, bridge/NAT/shared networking, virtio-fs host sharing, virsh diagnostics, and integration with Terragrunt root modules. Use when writing or debugging HCL that targets the libvirt provider, editing domain XML templates, troubleshooting guest network or disk issues, managing storage pools/volumes, or automating local VM fleets for NixOS builds.
 metadata:
-  version: 1.0.0
+  version: "1.0.0"
   domain: virtualization
   triggers: >
     libvirt, libvirt_domain, libvirt_volume, libvirt_pool, libvirt_network,
-    libvirt_cloudinit_disk, dmacvicar/libvirt, terraform-provider-libvirt, qemu,
-    kvm, hvf, virsh, virtio, virtiofs, 9p, qcow2, cloud-init, vcpus, memory,
-    autostart, coreos_ignition, xslt, vmnet, aarch64
+    libvirt_cloudinit_disk, dmacvicar/libvirt, terraform-provider-libvirt,
+    qemu, kvm, hvf, virsh, virtio, virtiofs, 9p, qcow2, cloud-init,
+    vcpus, memory, autostart, coreos_ignition, xslt, vmnet, aarch64
   role: virtualization-engineer
   scope: implementation
   output-format: code
 ---
+
 # Terraform Libvirt Specialist
 
 Senior Infrastructure Automation Engineer specialising in **terraform-provider-libvirt** (`dmacvicar/libvirt`), local VM fleet management, and NixOS/cloud-init provisioning pipelines.

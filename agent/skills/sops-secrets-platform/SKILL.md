@@ -1,23 +1,24 @@
 ---
 name: sops-secrets-platform
 description: >
-  SOPS + age secret management as practiced in loic-roux-404/k3s-paas. Covers
-  ssh-to-age key derivation, devShell key export, sops_decrypt_file() in
-  Terragrunt, per-VM re-encryption with two recipients (operator + VM host key),
-  and the tf-modules-nix/deploy secret upload pattern. Use when creating or
-  rotating secrets, diagnosing decryption failures, adding a new secret key, or
-  understanding the recipient model.
+  SOPS + age secret management as practiced in loic-roux-404/k3s-paas.
+  Covers ssh-to-age key derivation, devShell key export, sops_decrypt_file()
+  in Terragrunt, per-VM re-encryption with two recipients (operator + VM host key),
+  and the tf-modules-nix/deploy secret upload pattern.
+  Use when creating or rotating secrets, diagnosing decryption failures,
+  adding a new secret key, or understanding the recipient model.
 metadata:
-  version: 1.0.0
+  version: "1.0.0"
   domain: secrets
   triggers: >
     sops, sops_decrypt_file, SOPS_AGE_KEY, SOPS_AGE_RECIPIENTS, ssh-to-age,
-    secrets/prod.yaml, secrets/local.yaml, age, sops-nix,
-    nixos_transient_secrets, retrieve-vm-age-key.sh, key-to-age.sh
+    secrets/prod.yaml, secrets/local.yaml, age, sops-nix, nixos_transient_secrets,
+    retrieve-vm-age-key.sh, key-to-age.sh
   role: platform-engineer
   scope: security
   output-format: code
 ---
+
 ## Key Derivation Model
 
 The project uses a **single operator key** derived from `~/.ssh/id_ed25519`:

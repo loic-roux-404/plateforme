@@ -45,11 +45,12 @@ cntb-login:
 		--oauth2-password "$$oauth2_pass"
 
 skills-update:
-	@npx skills update -y && npx skills add ./.agents/local-skills -a '*' -y
+	@npx skills update -y && npx skills add ./agent -a '*' -y
 
 agents-update:
-	@mkdir -p .github/agents .claude/agents
-	@cp .agents/local-skills/agents/*.agent.md .github/agents/
-	@cp .agents/local-skills/agents/*.agent.md .claude/agents/
+	@mkdir -p .github/agents .claude/agents .agents/agents
+	@cp agent/agents/*.agent.md .github/agents/
+	@cp agent/agents/*.agent.md .claude/agents/
+	@cp agent/agents/*.agent.md .agents/agents/
 
 .PHONY: fmt bootstrap nixos-local login cntb-login skills-update agents-update $(TERRAGRUNT_FILES)

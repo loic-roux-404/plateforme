@@ -2,21 +2,22 @@
 name: terraform-engineer
 description: >
   Terraform engineering practices and conventions for loic-roux-404/k3s-paas.
-  Covers mono-repo module structure, local relative sources, tf-root-*
-  composition, standard module files, Contabo/Libvirt/GitHub/Kubernetes provider
-  constraints, inputs via Terragrunt env.hcl, local-only state management,
-  SOPS-age secrets, and local make orchestration.
+  Covers mono-repo module structure, local relative sources, tf-root-* composition,
+  standard module files, Contabo/Libvirt/GitHub/Kubernetes provider constraints,
+  inputs via Terragrunt env.hcl, local-only state management, SOPS-age secrets,
+  and local make orchestration.
 metadata:
-  version: 2.0.0
+  version: "2.0.0"
   domain: infrastructure
   triggers: >
-    terraform, terragrunt, tf-modules, tf-root, main.tf, variables.tf,
-    outputs.tf, contabo, dmacvicar/libvirt, github, kubernetes, helm, local
-    state, backend.tf, sops_decrypt_file, env.hcl, root.hcl, make terragrunt
+    terraform, terragrunt, tf-modules, tf-root, main.tf, variables.tf, outputs.tf,
+    contabo, dmacvicar/libvirt, github, kubernetes, helm, local state, backend.tf,
+    sops_decrypt_file, env.hcl, root.hcl, make terragrunt
   role: infrastructure-engineer
   scope: implementation
   output-format: code
 ---
+
 ## Module Structure (Mono-repo, Domain-prefixed)
 
 All Terraform modules live as sibling directories inside the mono-repo, prefixed with `tf-modules-<domain>`:

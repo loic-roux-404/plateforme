@@ -367,8 +367,8 @@ remote environment's **Settings → Connections**.
 The whole topology — environments, client exposure and bidirectional machine
 links with per-direction access — is declared in
 `tf-modules-nix/t3-environments` and managed by `terraform-provider-t3`
-(`tf-providers/t3`, built by `nix build .#t3-provider`, wired through the
-devShell's `TF_CLI_CONFIG_FILE` dev_overrides). Create mints a one-time
+(`tf-providers/t3`, built by `nix build .#t3-provider`, wired through
+home-manager's `~/.terraformrc` dev_overrides). Create mints a one-time
 pairing code on the target over HTTP and links from the source over the
 WebSocket orchestration API; destroy unlinks and ends the session at the
 peer. No SSH, no remote CLI, no codes in state or logs.
@@ -607,9 +607,10 @@ definition.
 | `parallel-search` | Web search and retrieval | Uses `PARALLEL_API_KEY` directly as an HTTP header |
 | `chrome-devtools` | Browser automation and diagnostics | Separate VS Code instance of the Chrome DevTools MCP server |
 
-Agent source definitions live in `.agents/local-skills/agents/`.
-`make agents-update` mirrors them into `.github/agents/` for VS Code and
-`.claude/agents/` for Claude Code. The role and routing catalog is in
+Agent source definitions live in `agent/agents/`.
+The default dev shell runs `make skills-update agents-update`: skills install
+through `skills-lock.json`, while agents are mirrored into `.github/agents/`,
+`.claude/agents/` and `.agents/agents/`. The role and routing catalog is in
 `AGENTS.md`.
 
 ### Plugins and skills
@@ -626,9 +627,12 @@ Additional Nix-provided skills:
 - `architecture-and-design`
 - `react`
 - `implementation-functional-patterns`
+- `implementation-design-patterns`
 
-Project skills and custom agents remain available from the project in addition
-to these global entries.
+Repository skills install from `agent/skills/` through `skills-lock.json`.
+Adding a skill needs a new directory there, then `nix develop` or `make
+skills-update`. Project checkouts also keep their own skills and agents
+available in addition to these global entries.
 
 ### Permission layers
 
@@ -675,7 +679,7 @@ curl -fsS http://127.0.0.1:4000/health/liveliness
 curl -fsS http://127.0.0.1:4000/v1/models
 
 # Probe every locally served model id and fail if one does not answer
-S=.agents/local-skills/zen-model-onboarding/scripts/zen-models.py
+S=agent/skills/zen-model-onboarding/scripts/zen-models.py
 $S gateway
 $S gateway --json
 

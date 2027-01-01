@@ -216,7 +216,7 @@ locals {
   ai_enabled = var.litellm_base_url != ""
 
   # Zen ids the gateway serves verbatim (nixpkgs/litellm-gateway.nix zenModels);
-  # token windows measured against Zen (.agents/local-skills/zen-model-onboarding).
+  # token windows measured against Zen (agent/skills/zen-model-onboarding).
   zen_default_model = "kimi-k3.1-pro"
   zen_fast_model    = "deepseek-v4.1-flash"
 

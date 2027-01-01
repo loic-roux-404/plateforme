@@ -16,7 +16,6 @@
         # (handoff §4g: mesh api_endpoint first, port second).
         allowedTCPPorts = lib.mkForce [
           22
-          80
           443
           6443
         ];

@@ -52,7 +52,7 @@ The bundled [zen-models.py](scripts/zen-models.py) wraps every probe below. Pref
 over ad-hoc curl — it reads the key without printing it and normalizes the results.
 
 ```bash
-S=.agents/local-skills/zen-model-onboarding/scripts/zen-models.py
+S=agent/skills/zen-model-onboarding/scripts/zen-models.py
 $S list                 # catalog ids right now
 $S list --base both     # Go plan vs full catalog, side by side
 $S configured           # catalog vs litellm.nix zenModels: missing + stale

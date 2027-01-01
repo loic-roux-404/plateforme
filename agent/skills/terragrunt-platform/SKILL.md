@@ -1,14 +1,14 @@
 ---
 name: terragrunt-platform
 description: >
-  Terragrunt orchestration conventions for loic-roux-404/k3s-paas. Covers the
-  four-layer apply sequence (cloud → network → paas → apps), env.hcl + root.hcl
-  pattern, sops_decrypt_file() inline secret injection, local state backend, the
-  ARCH env var pattern, and Makefile targets. Use when adding a new environment,
-  wiring a new tf-module into a Terragrunt root, debugging state or secret
-  issues, or reasoning about apply order dependencies.
+  Terragrunt orchestration conventions for loic-roux-404/k3s-paas.
+  Covers the four-layer apply sequence (cloud → network → paas → apps),
+  env.hcl + root.hcl pattern, sops_decrypt_file() inline secret injection,
+  local state backend, the ARCH env var pattern, and Makefile targets.
+  Use when adding a new environment, wiring a new tf-module into a Terragrunt root,
+  debugging state or secret issues, or reasoning about apply order dependencies.
 metadata:
-  version: 1.0.0
+  version: "1.0.0"
   domain: infrastructure
   triggers: >
     terragrunt, terragrunt.hcl, env.hcl, root.hcl, find_in_parent_folders,
@@ -18,6 +18,7 @@ metadata:
   scope: implementation
   output-format: code
 ---
+
 ## Repository Layout
 
 This is a **mono-repo** with clear separation between live config (`terragrunt/`) and reusable modules (`tf-modules-*`, `tf-root-*`):

@@ -1,64 +1,14 @@
 {
   "skills": {
     "agent-designer": {
-      "computedHash": "ca3ad29c89ab2f8009b5c3ed58363a39326d900455f7ef1f58cb527403d8048f",
-      "source": "./.agents/local-skills",
+      "computedHash": "f14e20ce3f32fc110f22c32710f560a2117cf8e7965d6ca758a3cdf33a61376d",
+      "source": "./agent",
       "sourceType": "local"
     },
-    "cavecrew": {
-      "commit": "95227c7c981aa64e97c2398cb3d704e2612fe4b7",
-      "computedHash": "55bbb33aeafb1281bb668a9f1372823ab04713b57de4a1f27e39cb84c8cfac63",
-      "skillPath": "skills/cavecrew/SKILL.md",
-      "source": "juliusbrussee/caveman",
-      "sourceType": "github"
-    },
-    "caveman": {
-      "commit": "95227c7c981aa64e97c2398cb3d704e2612fe4b7",
-      "computedHash": "b51af74aacdadbc3c2d6bb79f05db58dc521854b87f7ffabd48faf286a81ed31",
-      "skillPath": "skills/caveman/SKILL.md",
-      "source": "juliusbrussee/caveman",
-      "sourceType": "github"
-    },
-    "caveman-commit": {
-      "commit": "95227c7c981aa64e97c2398cb3d704e2612fe4b7",
-      "computedHash": "2c1472fb59eedd3cfba0b6512dc470a00287343ade421db55c21a6fb52afbe86",
-      "skillPath": "skills/caveman-commit/SKILL.md",
-      "source": "juliusbrussee/caveman",
-      "sourceType": "github"
-    },
-    "caveman-compress": {
-      "commit": "95227c7c981aa64e97c2398cb3d704e2612fe4b7",
-      "computedHash": "fe66a5fe14b80da85b027dcefccf5618aa5cf84ec2c21b7b1e454c489618c259",
-      "skillPath": "skills/caveman-compress/SKILL.md",
-      "source": "juliusbrussee/caveman",
-      "sourceType": "github"
-    },
-    "caveman-help": {
-      "commit": "95227c7c981aa64e97c2398cb3d704e2612fe4b7",
-      "computedHash": "6a3e3d37fa03b4aa0622a6aec14446a243619c1539ad419e065dc8b1cd70aacd",
-      "skillPath": "skills/caveman-help/SKILL.md",
-      "source": "juliusbrussee/caveman",
-      "sourceType": "github"
-    },
-    "caveman-review": {
-      "commit": "95227c7c981aa64e97c2398cb3d704e2612fe4b7",
-      "computedHash": "c55908f8ee0dca0e59690e939dfd4a877bd9361897ae5fced096274a77509154",
-      "skillPath": "skills/caveman-review/SKILL.md",
-      "source": "juliusbrussee/caveman",
-      "sourceType": "github"
-    },
-    "caveman-stats": {
-      "commit": "95227c7c981aa64e97c2398cb3d704e2612fe4b7",
-      "computedHash": "d251db3bb634d4359fd378ff0e09df17681cf304929bcc3b88d3a25553c32ba2",
-      "skillPath": "skills/caveman-stats/SKILL.md",
-      "source": "juliusbrussee/caveman",
-      "sourceType": "github"
-    },
-    "gemini-interactions-api": {
-      "computedHash": "",
-      "skillPath": "skills/gemini-interactions-api/SKILL.md",
-      "source": "google-gemini/gemini-skills",
-      "sourceType": "github"
+    "github": {
+      "computedHash": "a106b144f6ad462dc1ea6164b9227b2d497864fa340b4fe98dac6527176e577b",
+      "source": "./agent",
+      "sourceType": "local"
     },
     "karpathy-guidelines": {
       "commit": "2c606141936f1eeef17fa3043a72095b4765b9c2",
@@ -69,47 +19,47 @@
     },
     "libvirt-0.9-migration": {
       "computedHash": "7c32b0fdebe990b4db2054304e05234db2eb3be8a5aaed6ab11aa01f763a2ff2",
-      "source": "./.agents/local-skills",
+      "source": "./agent",
       "sourceType": "local"
     },
     "nix-platform": {
       "computedHash": "b8294cbca5f8a6aa9b7b93cad744c6b5f9ef95100be0bab30e26703a43cd3fe9",
-      "source": "./.agents/local-skills",
+      "source": "./agent",
       "sourceType": "local"
     },
     "paas-debug-loop": {
-      "computedHash": "50f1ade0d2bc46b0cee886ea18d9934b3d6977297cc4e6c0cdae724757ab626f",
-      "source": "./.agents/local-skills",
+      "computedHash": "9aabba4b367e96b5c542a73411d273064f7648589dc6e2c327ca2a7f9d31119a",
+      "source": "./agent",
       "sourceType": "local"
     },
     "sops-secrets-platform": {
       "computedHash": "6e958e01792a40694b96e8e35988edbe79405ee70ad4350a3b770fd35bc2ae7b",
-      "source": "./.agents/local-skills",
+      "source": "./agent",
       "sourceType": "local"
     },
     "terraform-engineer": {
       "computedHash": "71c682fec8b6510ff5aa975fb391a24ddd3c105233f685c4d578abbcba4fc80a",
-      "source": "./.agents/local-skills",
+      "source": "./agent",
       "sourceType": "local"
     },
     "terraform-libvirt-specialist": {
       "computedHash": "8f27ca1749e4482350f155333a0d455fd4c0566a89de6a9557c4274f061d97e4",
-      "source": "./.agents/local-skills",
+      "source": "./agent",
       "sourceType": "local"
     },
     "terraform-style-guide": {
       "computedHash": "3c2e3f88a17861033132590fecb5e1fb2f2b75803f5830eccb76c59c2cb86fcc",
-      "source": "./.agents/local-skills",
+      "source": "./agent",
       "sourceType": "local"
     },
     "terragrunt-platform": {
       "computedHash": "37f783a1c2a710fa4a25b30c54781b0ca9ccd581c781640605a2d4abd6a1fd06",
-      "source": "./.agents/local-skills",
+      "source": "./agent",
       "sourceType": "local"
     },
     "zen-model-onboarding": {
-      "computedHash": "481d0ea1e041e24394db4ed50668a38544a955d675bf95c8f922af0d73a18d22",
-      "source": "./.agents/local-skills",
+      "computedHash": "23890a624c6baf3b213b00a0af6b819f1f78df023c2354e6091ca364710dfcf3",
+      "source": "./agent",
       "sourceType": "local"
     }
   },

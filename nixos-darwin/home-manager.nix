@@ -20,6 +20,7 @@
 
 let
   gopath = "${config.home.homeDirectory}/Developer/go";
+  t3ProviderPkg = pkgs.callPackage ../nixpkgs/t3-provider.nix { };
 
   shellAliases = {
     gco = "git checkout";
@@ -82,6 +83,8 @@ in
     kubectl
     kubelogin-oidc
     kubernetes-helm
+    # Unpublished custom provider; Terraform finds it via ~/.terraformrc below.
+    t3ProviderPkg
     # NetBird peer for the operator machine: `make login` runs `netbird up`.
     unstablePkgs.netbird
 
@@ -146,6 +149,16 @@ in
     # in every project). Sourced from the ponytail repo so it stays in sync on flake update.
     # NOTE: ~/.copilot/copilot-instructions.md is NOT managed here — it is owned by `rtk init -g`.
     ".github/copilot-instructions.md".source = "${inputs.ponytail}/.github/copilot-instructions.md";
+    # Unpublished provider: use the nix-built binary without a devShell or
+    # TF_CLI_CONFIG_FILE. direct {} keeps registry installs for other providers.
+    ".terraformrc".text = ''
+      provider_installation {
+        dev_overrides {
+          "loic-roux-404/t3" = "${t3ProviderPkg}/bin"
+        }
+        direct {}
+      }
+    '';
   };
 
   #---------------------------------------------------------------------

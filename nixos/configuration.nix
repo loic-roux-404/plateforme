@@ -80,7 +80,6 @@ in
     firewall = {
       allowedTCPPorts = [
         22
-        80
         443
         2379 # etcd server client API
         2380 # etcd server peer API

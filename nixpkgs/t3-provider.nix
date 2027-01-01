@@ -1,6 +1,6 @@
 # terraform-provider-t3: manages T3 Code peer links over the orchestration
 # API (HTTP pairing-token mint + WebSocket RPC), no SSH and no remote CLI.
-# Consumed through terraform dev_overrides (devShell TF_CLI_CONFIG_FILE);
+# Consumed through terraform dev_overrides (home-manager ~/.terraformrc);
 # never published to a registry. Wire protocol verified against t3 0.1.17.
 { buildGoModule, lib }:
 buildGoModule {

@@ -81,7 +81,7 @@ let
   # ModelProtocolUnsupported. That rules out grok-4.x, gpt-*-luna,
   # claude-haiku-5-5 and every muse-* model, including muse-wonder-1.0,
   # which is also outside the Go plan (it only answers /zen/v1/responses).
-  # See .agents/local-skills/zen-model-onboarding.
+  # See agent/skills/zen-model-onboarding.
   zenModels = [
     "kimi-k3.1-pro" # frontier tier: planning / complex reasoning only
     "deepseek-v4.1-flash" # workhorse tier

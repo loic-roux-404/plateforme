@@ -1,27 +1,27 @@
 ---
 name: nix-platform
 description: >
-  Nix practices for loic-roux-404/k3s-paas split between nix-darwin (macOS dev
-  workstation) and NixOS (server/VM images). Covers flake structure,
-  nixos-generators qcow2 builds, srvos base modules, paas.* option namespace,
-  home-manager integration, sops-nix, nix-darwin libvirt/dnsmasq/pebble launchd
-  daemons, linux-builder cross-compilation, devShell conventions, and nix-darwin
-  bootstrap. Use when modifying NixOS configs, adding packages to the devShell,
-  changing the paas.* option schema, building new qcow2 images, debugging
-  nix-darwin daemons, or reasoning about cross-compilation for aarch64-linux on
-  Apple Silicon.
+  Nix practices for loic-roux-404/k3s-paas split between nix-darwin (macOS dev workstation)
+  and NixOS (server/VM images). Covers flake structure, nixos-generators qcow2 builds,
+  srvos base modules, paas.* option namespace, home-manager integration, sops-nix,
+  nix-darwin libvirt/dnsmasq/pebble launchd daemons, linux-builder cross-compilation,
+  devShell conventions, and nix-darwin bootstrap.
+  Use when modifying NixOS configs, adding packages to the devShell, changing the paas.*
+  option schema, building new qcow2 images, debugging nix-darwin daemons, or reasoning
+  about cross-compilation for aarch64-linux on Apple Silicon.
 metadata:
-  version: 1.0.0
+  version: "1.0.0"
   domain: nix
   triggers: >
-    nix, nixos, nix-darwin, flake.nix, nixosConfigurations,
-    darwinConfigurations, nixos-generators, srvos, sops-nix, home-manager, paas,
-    mkDarwinSystem, launchd, linux-builder, nix build, nix develop,
-    nixos-rebuild, qcow2, plateforme-secrets, nixos-options, nixpkgs-srvos
+    nix, nixos, nix-darwin, flake.nix, nixosConfigurations, darwinConfigurations,
+    nixos-generators, srvos, sops-nix, home-manager, paas, mkDarwinSystem,
+    launchd, linux-builder, nix build, nix develop, nixos-rebuild, qcow2,
+    plateforme-secrets, nixos-options, nixpkgs-srvos
   role: platform-engineer
   scope: implementation
   output-format: code
 ---
+
 # Nix Platform Specialist
 
 ## Flake Structure

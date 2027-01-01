@@ -30,7 +30,7 @@ in
     # Only 22/80/443 stay public long-term; 6443 stays open until the prod
     # window closes it in BOTH lists (also contabo-master-0; handoff §4g:
     # mesh api_endpoint first, port second).
-    allowedTCPPorts = lib.mkForce [ 22 80 443 6443 ];
+    allowedTCPPorts = lib.mkForce [ 22 443 6443 ];
     # Single node: no cross-node VXLAN (8472). 51820 = NetBird WireGuard; the
     # client's openFirewall (default true) adds it to this same option, so an
     # empty mkForce here would silently drop direct peer connections.

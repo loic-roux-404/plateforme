@@ -308,11 +308,11 @@ curl -s https://opencode.ai/zen/v1/models      # full catalog
 ```
 
 A model listed only in the full catalog is usually not reachable here. Use the
-`zen-model-onboarding` skill (`.agents/local-skills/zen-model-onboarding/`) — it wraps
+`zen-model-onboarding` skill (`agent/skills/zen-model-onboarding/`) — it wraps
 the probes and the wiring steps:
 
 ```bash
-S=.agents/local-skills/zen-model-onboarding/scripts/zen-models.py
+S=agent/skills/zen-model-onboarding/scripts/zen-models.py
 $S configured   # catalog vs litellm.nix: missing + stale ids
 $S probe        # capability matrix for every catalog id
 $S gateway      # what the running gateway actually answers

@@ -1,3 +1,8 @@
+---
+name: github
+description: Use when a GitHub operation needs the gh CLI or gh API, including issues, pull requests, repositories, releases, Actions, search or raw file access.
+---
+
 # Replacing GitHub MCP tools with `gh` / `gh api`
 
 Every tool exposed by the GitHub MCP server can be replaced by the GitHub CLI.

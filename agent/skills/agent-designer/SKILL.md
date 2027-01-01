@@ -1,11 +1,9 @@
 ---
 name: agent-designer
-description: Create and iterate on VS Code custom agents (.agent.md) for this
-  repo. Use when building a new subagent, refining an existing agent, deciding
-  between agent vs instructions vs skill, adding debug playbooks / constraints /
-  toolings, making an agent portable across projects, or moving repo-specific
-  details into AGENTS.md.
+description: "Create and iterate on VS Code custom agents (.agent.md) for this repo. Use when building a new subagent, refining an existing agent, deciding between agent vs instructions vs skill, adding debug playbooks / constraints / toolings, making an agent portable across projects, or moving repo-specific details into AGENTS.md."
+argument-hint: "Describe the agent you want to build or the customization pain point (e.g. agent hallucinating file layout, missing debug steps, tools too broad)..."
 ---
+
 # Agent Designer
 
 Design effective **custom agents** (`.agent.md`) by iterating with the requester. Focus on *agent behavior*, not on a specific technology. Use this skill whenever the user wants a new subagent, wants to fix hallucination/context-loss in an existing agent, or wants to make an agent reusable in another project.
@@ -44,7 +42,7 @@ Generalize these into a custom agent.
 ### 3. Determine scope
 
 Ask where the customization should live:
-- **Workspace**: `.github/agents/` or `.agents/skills/` (team-shared, version-controlled)
+- **Workspace**: `agent/agents/` or `agent/skills/` (team-shared, version-controlled)
 - **User profile**: `{{VSCODE_USER_PROMPTS_FOLDER}}/` (personal, roams with settings)
 
 ### 4. Draft the agent file
@@ -132,7 +130,7 @@ Ask about:
 
 ### 7. Validate and summarize
 
-- Confirm the file is at the right path (`.github/agents/<name>.agent.md` or `.agents/skills/<name>/SKILL.md`).
+- Confirm the file is at the right path (`agent/agents/<name>.agent.md` or `agent/skills/<name>/SKILL.md`).
 - Verify YAML frontmatter syntax (`---` markers, quoted `description`, `name` matches folder/filename).
 - Summarize what the agent does.
 - Suggest 3–5 example prompts to try it.

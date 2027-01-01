@@ -58,6 +58,7 @@ secrets
 .github/skills/
 
 # Agents managed locally via `make agents-update`
+.agents/agents/
 .claude/agents/
 .github/agents/
 .claude/skills

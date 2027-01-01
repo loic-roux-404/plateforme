@@ -210,7 +210,7 @@ terraform -chdir=/tmp/paas-netbird-mod/netbird init -backend=false && terraform 
 # t3 serve instances, real apply/idempotent plan/destroy; needs nix+t3+terraform).
 # Node bearer-session activation (fake t3/runuser, no root):
 tests/t3-terraform-session.sh
-# Module plan-level tests (mock provider; dev_overrides from the devShell):
+# Module plan-level tests (mock provider; dev_overrides from home-manager):
 mkdir -p /tmp/paas-t3-env/tf-modules-nix && cp -R tf-modules-nix/t3-environments tf-modules-nix/t3-projects /tmp/paas-t3-env/tf-modules-nix/
 terraform -chdir=/tmp/paas-t3-env/tf-modules-nix/t3-environments init -backend=false && terraform -chdir=/tmp/paas-t3-env/tf-modules-nix/t3-environments test
 terraform -chdir=/tmp/paas-t3-env/tf-modules-nix/t3-projects init -backend=false && terraform -chdir=/tmp/paas-t3-env/tf-modules-nix/t3-projects test
@@ -443,7 +443,7 @@ New failure modes go to trail learnings too (`trail note`), not back into this l
 
 ## Related Skills
 
-This repository has custom skills in `.agents/skills/`:
+This repository has custom skills in `agent/skills/`. Source is the single folder `agent/` (`agent/skills/`, `agent/agents/`). Local installation uses `skills-lock.json` and `make skills-update`.
 - `caveman*` - Token-efficient communication modes
 - `cntb` - Contabo info retrieval via the `cntb` CLI (single source of truth for Contabo subscription info; no Contabo API/web console)
 - `libvirt` - libvirt VM provisioning expertise
@@ -455,18 +455,14 @@ This repository has custom skills in `.agents/skills/`:
 
 ## Custom Agents
 
-Custom agent sources live in `.agents/local-skills/agents/` (`.agent.md`, committed like the rest of `local-skills`). Each agent has a focused role and a minimal tool set. All agents load the `caveman` skill for token-efficient output; reviewers also load `caveman-review`.
+Custom agent sources live in `agent/agents/` (`.agent.md`). Each agent has a focused role and a minimal tool set. All agents load the `caveman` skill for token-efficient output; reviewers also load `caveman-review`.
 
-`make agents-update` copies them verbatim into two **gitignored mirrors**: `.github/agents/` (VS Code) and `.claude/agents/` (Claude Code). The `agents/` subdir is ignored by `npx skills add`, so `make skills-update` is unaffected. The same source file serves both runtimes, so the frontmatter is bilingual:
+The default dev shell runs `make skills-update agents-update`. Skills are installed through `skills-lock.json`; agents are copied into the gitignored `.github/agents/`, `.claude/agents/` and `.agents/agents/` mirrors. The same source file serves both runtimes, so the frontmatter is bilingual:
 
 - `name` — kebab-case (Claude requirement, harmless in VS Code)
 - `tools` — union of both vocabularies: VS Code names (`read`, `execute`, `search`, `web`, `agent`, extension ids, `mcp-server/*`) + Claude names (`Read`, `Bash`, `Grep`, `Glob`, `Agent`, `WebSearch`, `WebFetch`, `mcp__chrome-devtools`); each runtime ignores names it doesn't know
 - `model` — **omitted**: one scalar cannot be valid for both runtimes. Claude subagents take `CLAUDE_CODE_SUBAGENT_MODEL` (glm flash); VS Code falls back to its default model
 - `permissionMode` / `argument-hint` / `skills` — VS Code-only keys, ignored by Claude
-
-```bash
-make agents-update   # cp .agents/local-skills/agents/*.agent.md -> .github/agents/ + .claude/agents/
-```
 
 | Agent | Role | When to use |
 |-------|------|-------------|

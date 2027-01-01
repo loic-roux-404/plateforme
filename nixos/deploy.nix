@@ -130,7 +130,15 @@ with config.paas;
   security.polkit.enable = lib.mkIf mesh.enable true;
 
   # the apiserver answers on the mesh (the public list drops 6443 in phase 3)
-  networking.firewall.interfaces.wt0.allowedTCPPorts = lib.mkIf mesh.enable [ 6443 ];
+  networking.firewall.interfaces.wt0.allowedTCPPorts = lib.mkIf mesh.enable [ 
+    80
+    443
+    2379 # etcd server client API
+    2380 # etcd server peer API
+    6443 # kube-apiserver
+    9345 # RKE2 supervisor / node registration
+    10250 # kubelet logs/metrics
+   ];
 
   networking = {
     useNetworkd = true;

@@ -4,21 +4,22 @@ description: >
   Migration cookbook for terraform-provider-libvirt 0.8.x → 0.9.x (dmacvicar).
   Covers the 0.9.0 schema rewrite (generated, XML-mirroring schema), the 0.9.1
   attr renames, resource-by-resource HCL conversion, XSLT removal via
-  qemu:commandline native support, state migration strategy, and validation. Use
-  when migrating tf-modules-cloud/libvirt (or any libvirt_* HCL) from 0.8.3 to
-  0.9.9, debugging "Invalid or unknown key" errors after a provider bump, or
-  reviewing a libvirt 0.9 migration diff.
+  qemu:commandline native support, state migration strategy, and validation.
+  Use when migrating tf-modules-cloud/libvirt (or any libvirt_* HCL) from 0.8.3
+  to 0.9.9, debugging "Invalid or unknown key" errors after a provider bump,
+  or reviewing a libvirt 0.9 migration diff.
 metadata:
-  version: 1.0.0
+  version: "1.0.0"
   domain: virtualization
   triggers: >
-    libvirt 0.9, libvirt migration, provider upgrade, dmacvicar/libvirt, schema
-    rewrite, xml block removed, xslt removed, cloudinit removed, accessmode,
-    base_volume_id, libvirt_volume backing_store, qemu:commandline
+    libvirt 0.9, libvirt migration, provider upgrade, dmacvicar/libvirt,
+    schema rewrite, xml block removed, xslt removed, cloudinit removed,
+    accessmode, base_volume_id, libvirt_volume backing_store, qemu:commandline
   role: virtualization-engineer
   scope: implementation
   output-format: cookbook
 ---
+
 # Libvirt Provider 0.8.x → 0.9.9 Migration Cookbook
 
 Target: `dmacvicar/libvirt` **0.8.3 → 0.9.9** in `tf-modules-cloud/libvirt`.
